@@ -2124,23 +2124,23 @@ html.g-open .dockin{animation:g-open-dock .5s cubic-bezier(.2,.8,.2,1) .3s both}
 .step:active,.drow:active,.step [role=button]:active,.drow [role=button]:active{scale:1}
 :is(.aqchip,.aqgo,.calnav,.cday,.ctl,.dchip,.dhead.dopen,.dock .tab,.dockgo,.gcard[data-jump],.gset,.lback,.lfchip,.plitem,.selact:not(:disabled),.selx,.shact,.shclose,.shdone,.shtimer,.tcb,.tcgo,.trchip,.trgo,.unbulk,.undone,.unnt,.untimer,button.dwhen.dbtn,button.dwhen.dsomeday,button.ladd.aqopen):active{scale:1}
 </style>
-<!-- suite:css v10 · shared by Kitchen, Grocery, Lift, DishLog, Protocol, Rail, Game Log, Playback — edit tools/suite.py in the kitchen repo, not here -->
+<!-- suite:css v11 · shared by Kitchen, Grocery, Lift, DishLog, Protocol, Rail, Game Log, Playback — edit tools/suite.py in the kitchen repo, not here -->
 <style id="suite-css">
 /* App colors come from each app's home-screen icon, so the bar, the icon and
    the page all agree. The tab for every app carries its own color, so the
    whole set reads as one color-coded system wherever you are in it. */
 .sx-bar{
-  --sx-kitchen:#7A2E1E; --sx-grocery:#2D5840; --sx-lift:#A8522B; --sx-dishlog:#6A2347; --sx-protocol:#1E3550; --sx-rail:#3A2A63; --sx-gamelog:#242B5C; --sx-playback:#124C50;
+  --sx-kitchen:#7A2E1E; --sx-grocery:#2D5840; --sx-lift:#A8522B; --sx-dishlog:#6A2347; --sx-protocol:#1E3550; --sx-rail:#3A2A63; --sx-gamelog:#242B5C; --sx-playback:#7B2482;
   --sx-on:#FFF8EF;
   --sx-paper:#FAF6F0; --sx-ink:#1F1A14; --sx-dim:#7D7262; --sx-line:#DDD3C2; --sx-hover:#EFE7DA;
 }
 @media (prefers-color-scheme:dark){ .sx-bar:not(.sx-light){
-  --sx-kitchen:#E8987C; --sx-grocery:#7CC39A; --sx-lift:#EE9C66; --sx-dishlog:#DD8DB2; --sx-protocol:#5FE6B0; --sx-rail:#B9A6F2; --sx-gamelog:#F5B63F; --sx-playback:#6FD3C6;
+  --sx-kitchen:#E8987C; --sx-grocery:#7CC39A; --sx-lift:#EE9C66; --sx-dishlog:#DD8DB2; --sx-protocol:#5FE6B0; --sx-rail:#B9A6F2; --sx-gamelog:#F5B63F; --sx-playback:#E58AE8;
   --sx-on:#15120E;
   --sx-paper:#17140F; --sx-ink:#F1EADF; --sx-dim:#A0947F; --sx-line:#3B342B; --sx-hover:#2A251E;
 }}
 .sx-bar.sx-dark{
-  --sx-kitchen:#E8987C; --sx-grocery:#7CC39A; --sx-lift:#EE9C66; --sx-dishlog:#DD8DB2; --sx-protocol:#5FE6B0; --sx-rail:#B9A6F2; --sx-gamelog:#F5B63F; --sx-playback:#6FD3C6;
+  --sx-kitchen:#E8987C; --sx-grocery:#7CC39A; --sx-lift:#EE9C66; --sx-dishlog:#DD8DB2; --sx-protocol:#5FE6B0; --sx-rail:#B9A6F2; --sx-gamelog:#F5B63F; --sx-playback:#E58AE8;
   --sx-on:#15120E;
 }
 /* layout tokens every app's own layout lines up with. No width cap: on a
@@ -2478,7 +2478,7 @@ html.g-open .dockin{animation:g-open-dock .5s cubic-bezier(.2,.8,.2,1) .3s both}
     <a class="sx-cell" style="--c:var(--sx-protocol)" href="./" aria-current="page"><img src="apple-touch-icon.png?v=20261017p" alt="" width="54" height="54" decoding="async"><b>Protocol</b></a>
     <a class="sx-cell" style="--c:var(--sx-rail)" href="https://frostie4life9.github.io/the-rail/"><img src="https://frostie4life9.github.io/the-rail/icons/rail-180.png?v=1" alt="" width="54" height="54" decoding="async"><b>Rail</b></a>
     <a class="sx-cell" style="--c:var(--sx-gamelog)" href="https://frostie4life9.github.io/gamelog/"><img src="https://frostie4life9.github.io/gamelog/apple-touch-icon.png?v=20261021a" alt="" width="54" height="54" decoding="async"><b>Game Log</b></a>
-    <a class="sx-cell" style="--c:var(--sx-playback)" href="https://frostie4life9.github.io/playback/"><img src="https://frostie4life9.github.io/playback/apple-touch-icon.png?v=20261021a" alt="" width="54" height="54" decoding="async"><b>Playback</b></a>
+    <a class="sx-cell" style="--c:var(--sx-playback)" href="https://frostie4life9.github.io/playback/"><img src="https://frostie4life9.github.io/playback/apple-touch-icon.png?v=20261123h" alt="" width="54" height="54" decoding="async"><b>Playback</b></a>
 </div></div>
 <div class="sx-ideas" id="sx-ideas" hidden><div class="sx-ipop" role="dialog" aria-label="Ideas">
   <div class="sx-ih"><b>Ideas</b><span class="sx-ist" id="sx-ist" role="status" aria-live="polite"></span></div>
@@ -2549,26 +2549,6 @@ html.g-open .dockin{animation:g-open-dock .5s cubic-bezier(.2,.8,.2,1) .3s both}
     if(!rows.length) return '';
     return ['## '+LABEL].concat(rows.map(function(x){ return '- '+x.text; })).join(String.fromCharCode(10));
   }
-
-  /* ---- one-time starter ideas for Protocol, gathered from earlier chats. Ids are fixed, so a deleted one stays deleted. ---- */
-  var SEED1=[
-    'Assignments sync on their own: read the private Canvas calendar link through the sync Worker so school lists fill automatically (check if Learning Suite has a similar link)',
-    'Add to Someday without opening the app: a Siri / share-sheet Shortcut that sends the idea to the Someday list through the Worker',
-    'Morning notification from the Reminders shortcut: "Today: 3 assignments, 2 extras, Exam 2 Wednesday"',
-    'Weekly look-back on Sundays next to Plan the week: days the protocol was finished, what got set aside most, Someday ideas done vs. still waiting',
-    'Skip patterns in Streak & history, like "Floss set aside 5 of the last 7 days", to show what to make optional or reschedule',
-    'Lock screen widget: next step and streak only, so the app rarely needs opening',
-    'Swap the last native date pickers (routine start dates, late-task move panel) for the in-app calendar grid',
-    'Fold the long explanations on the Products and Monthly cost settings pages behind a small info button so controls come first',
-    'Back Tap shortcut to open the app straight from the widget (the Scriptable app always opens first on a widget tap)'
-  ];
-  (function(){
-    if(APP!=='protocol') return;
-    var FLAG=KEY+'_seed1'; try{ if(localStorage.getItem(FLAG)) return; }catch(e){}
-    var a=load(), have={}, n=Date.now(); a.forEach(function(x){ have[x.id]=1; });
-    SEED1.forEach(function(t,i){ var id='seed1-'+i; if(!have[id]) a.push({id:id,text:t,done:0,deleted:0,t:n-i,u:n-i}); });
-    put(a); try{ localStorage.setItem(FLAG,'1'); }catch(e){}
-  })();
 
   /* ---- sync: saved here first, then sent in the background. Failing is fine; it tries again on the next change. ---- */
   var busy=false, again=false, timer=null;
@@ -14061,6 +14041,7 @@ document.getElementById('bkrestore').addEventListener('click',()=>{
    rather than presenting a guess as a date. The letter on 09.15-a is order
    only; whether other builds preceded it that day is also not recorded. */
 const CHANGELOG=[
+  {v:'2026.11.23-a', note:"APP BAR: Playback's tile in the app bar shows its new icon and orchid color."},
   {v:'2026.11.21-a', note:"PLAN IT FOR TODAY, KEEP ITS DUE DATE. Swipe an assignment right on the By date list and tap Today, and a copy now shows under Today, marked planned today, with a due Mon (or whatever day) button where the time usually sits. The original stays right where it was, on the day it is due, so dragging it to today is no longer the only way to see it there and its due date never moves. It is the same item, not a duplicate: tick either one and both tick, and it still shows on today's board as before. Swipe right again and tap Not today to take the copy off. A ticked copy stays for the rest of the day and is gone tomorrow; one you did not finish carries over to the next day's Today until you finish it or take it off. The open count at the top does not count it twice, and Plan the week, the study planner and the school count are unchanged. Late work is already at the top, so it gets no copy. No Worker update."},
   {v:'2026.11.18-c', note:"SHOWER BUTTON HAS ITS OWN TIME. The Shower done button in the list and the Finish shower button on the Up Next tile now carry a done-by time: the day's start plus every step above the shower plus all the shower steps added up, so it is the time you should be out. It turns orange once you are past it. When you tap the button the time becomes when you actually finished (green). Tapping the button also now stamps each shower step with that time, so their chips show when you finished instead of the target, and the step after the shower measures its pace from the end of it. Like every target it appears once your day has started. No Worker update."},
   {v:'2026.11.18-b', note:"UP NEXT: BRING BACK BUTTON AND A COMING-UP LIST. The Up Next tile now has the Bring back up in button beside Not today, so you can push the step you are looking at without finding its row. Under the tile, the next three steps show smaller and fainter. When you finish, set aside or push the current step, the one that was next scrolls up and grows into the tile while the rest of the list slides up a place. No Worker update."},
