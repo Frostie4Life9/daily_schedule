@@ -10031,6 +10031,7 @@ function courseHex(t){
    never see it twice. A copy that is ticked goes at once; the
    original still shows, ticked, under its due day. Late work is already at the top, so it gets no copy. */
 function planCopies(B){
+  const t=today();
   return [].concat(B.tomorrow,B.week,B.fortnight,B.later,B.none)
     .filter(r=>!r.task && !r.routine && r.pin && !r.done)
     .map(r=>Object.assign({},r,{plan:true, realDue:r.due, due:t}));
@@ -14043,6 +14044,7 @@ document.getElementById('bkrestore').addEventListener('click',()=>{
    rather than presenting a guess as a date. The letter on 09.15-a is order
    only; whether other builds preceded it that day is also not recorded. */
 const CHANGELOG=[
+  {v:'2026.12.01-a', note:"FIX: planning an assignment for today (swipe right, Today) showed nothing under Today. The 2026.11.28 change broke the planned-today copy so it failed to draw; it shows again, marked planned today, and still clears the moment you tick it. No Worker update."},
   {v:'2026.11.28-a', note:"PLANNED TODAY CLEARS WHEN DONE. Ticking something you planned for today now takes it off the list instead of leaving it there struck through. Late work you planned and finished goes straight to Done (it used to sit under Late for good, because the plan kept holding it), and the planned-today copy under Today disappears the moment you tick it; the original still shows, ticked, under its due day until that day passes. Things simply due today still hold their place, ticked, for the rest of the day. No Worker update."},
   {v:'2026.11.23-a', note:"APP BAR: Playback's tile in the app bar shows its new icon and orchid color."},
   {v:'2026.11.21-a', note:"PLAN IT FOR TODAY, KEEP ITS DUE DATE. Swipe an assignment right on the By date list and tap Today, and a copy now shows under Today, marked planned today, with a due Mon (or whatever day) button where the time usually sits. The original stays right where it was, on the day it is due, so dragging it to today is no longer the only way to see it there and its due date never moves. It is the same item, not a duplicate: tick either one and both tick, and it still shows on today's board as before. Swipe right again and tap Not today to take the copy off. A ticked copy stays for the rest of the day and is gone tomorrow; one you did not finish carries over to the next day's Today until you finish it or take it off. The open count at the top does not count it twice, and Plan the week, the study planner and the school count are unchanged. Late work is already at the top, so it gets no copy. No Worker update."},
