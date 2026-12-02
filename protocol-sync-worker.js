@@ -57,7 +57,9 @@
    ========================================================= */
 
 const KEYNAME = 'state';
-const MAX_BYTES = 512 * 1024;
+/* KV holds values up to 25 MiB. 512 KB was an arbitrary early cap that a few
+   months of history outgrew (Dec 2026, HTTP 413). 4 MB leaves years of room. */
+const MAX_BYTES = 4 * 1024 * 1024;
 const MAX_ICS = 5 * 1024 * 1024;
 
 const CORS = {

@@ -13753,6 +13753,14 @@ function syncPush(keepalive){
   if(keepalive) opt.keepalive=true;   /* survive the tab being backgrounded */
   return fetch(c.url,opt)
     .then(r=>{
+      if(r.status===413){
+        /* Too big for the Worker. Say how big and what is taking the room,
+           so the fix is obvious instead of a bare status code. */
+        const kb=n=>Math.round(n/1024)+' KB';
+        const big=Object.keys(S).map(k=>[k,JSON.stringify(S[k]||'').length])
+          .sort((a,b)=>b[1]-a[1]).slice(0,3).map(x=>x[0]+' '+kb(x[1])).join(', ');
+        throw new Error('too big ('+kb(body.length)+'; '+big+')');
+      }
       if(!r.ok) throw new Error('HTTP '+r.status);
       /* Confirmed. Clean only for the revision that actually landed — if you
          checked something else while this was in flight, mtime has moved past
@@ -14044,6 +14052,7 @@ document.getElementById('bkrestore').addEventListener('click',()=>{
    rather than presenting a guess as a date. The letter on 09.15-a is order
    only; whether other builds preceded it that day is also not recorded. */
 const CHANGELOG=[
+  {v:'2026.12.02-a', note:"FIX: Sync showed HTTP 413 and stopped pushing. Your saved state had grown past the Worker's 512 KB limit; the limit is now 4 MB (KV allows 25 MB), so pushes land again with nothing lost \u2014 the unsent changes were kept on this device the whole time. If it ever does hit the limit, Sync now says how big it is and which parts are largest instead of a bare 413. WORKER UPDATE (auto-deploys from main)."},
   {v:'2026.12.01-a', note:"FIX: planning an assignment for today (swipe right, Today) showed nothing under Today. The 2026.11.28 change broke the planned-today copy so it failed to draw; it shows again, marked planned today, and still clears the moment you tick it. No Worker update."},
   {v:'2026.11.28-a', note:"PLANNED TODAY CLEARS WHEN DONE. Ticking something you planned for today now takes it off the list instead of leaving it there struck through. Late work you planned and finished goes straight to Done (it used to sit under Late for good, because the plan kept holding it), and the planned-today copy under Today disappears the moment you tick it; the original still shows, ticked, under its due day until that day passes. Things simply due today still hold their place, ticked, for the rest of the day. No Worker update."},
   {v:'2026.11.23-a', note:"APP BAR: Playback's tile in the app bar shows its new icon and orchid color."},
