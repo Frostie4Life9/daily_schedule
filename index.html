@@ -8117,6 +8117,13 @@ function grNum(v){
   const s=String(v).replace(/,/g,'').trim(); if(!s) return null;
   const n=parseFloat(s); return isFinite(n)?n:null;
 }
+function grAgo(iso){
+  const t=Date.parse(iso); if(!isFinite(t)) return '';
+  const m=Math.round((Date.now()-t)/60000);
+  if(m<1) return 'just now'; if(m<60) return m+'m ago';
+  const h=Math.round(m/60); if(h<36) return h+'h ago';
+  return Math.round(h/24)+'d ago';
+}
 function grFmt(n){ if(n==null) return ''; return String(Math.round(n*100)/100); }
 function grPct(p){ return (p==null||!isFinite(p))?'\u2014':(Math.round(p*10)/10)+'%'; }
 function grCourses(){
@@ -8162,7 +8169,9 @@ function grCourse(lid){
   const weighted=Object.keys(w).some(k=>+w[k]>0);
   const groups={};
   let tE=0, tP=0, n=0;
+  const dropped=grDrops(lid);
   rows.forEach(r=>{
+    if(dropped.has(r.id)) return;
     const k=weighted?(r.grp||'Other'):'All';
     const g=groups[k]||(groups[k]={k:k,E:0,P:0,R:0,w:weighted?(+w[k]||0):100});
     if(r.pts>0){
@@ -8180,8 +8189,32 @@ function grCourse(lid){
   let A=0, B=0;
   gs.forEach(g=>{ const T=g.P+g.R; if(T>0){ A+=g.w*g.E/T; B+=g.w*g.R/T; } else B+=g.w; });
   const unweighted=weighted?rows.filter(r=>!(+w[r.grp||'Other']>0)).length:0;
-  return {rows:rows, weighted:weighted, pct:den>0?num/den*100:null, n:n, tE:tE, tP:tP,
+  return {rows:rows, weighted:weighted, pct:den>0?num/den*100:null, n:n, tE:tE, tP:tP, dropped:dropped,
           Wt:Wt, A:Wt?A/Wt:0, B:Wt?B/Wt:0, unweighted:unweighted};
+}
+/* Which scores do not count. Two sources: a row the school itself marked
+   dropped (Learning Suite writes "(dropped)" on it), and a group rule like
+   "drop the lowest 2" (Canvas hands these over; set one by hand under Drops).
+   A rule drops the lowest-percentage graded scores in that group, never one
+   Canvas lists as never-drop, and always leaves at least one score standing.
+   Canvas picks drops to give you the best total, which on equal-sized work is
+   the same thing; on mixed sizes it can differ by a hair. */
+function grDrops(lid){
+  const G=grState(), cfg=G.course[lid]||{}, rules=cfg.drop||{}, out=new Set();
+  const rows=G.rows.filter(r=>r.lid===lid);
+  rows.forEach(r=>{ if(r.drop) out.add(r.id); });
+  Object.keys(rules).forEach(g=>{
+    const ru=rules[g]||{}, low=+ru.low||0, high=+ru.high||0, keep=ru.keep||[];
+    if(!(low>0 || high>0)) return;
+    const key=String(g).toLowerCase();
+    const pool=rows.filter(r=>!out.has(r.id) && r.got!=null && r.pts>0 && String(r.grp||'').toLowerCase()===key && !(r.cv && keep.indexOf(r.cv)>-1))
+                   .sort((a,b)=>a.got/a.pts-b.got/b.pts);
+    const graded=rows.filter(r=>!out.has(r.id) && r.got!=null && r.pts>0 && String(r.grp||'').toLowerCase()===key).length;
+    let room=Math.max(0,graded-1);
+    for(let i=0;i<low && i<pool.length && room>0;i++,room--) out.add(pool[i].id);
+    for(let i=pool.length-1,k=0;k<high && i>=0 && room>0;i--){ if(out.has(pool[i].id)) continue; out.add(pool[i].id); k++; room--; }
+  });
+  return out;
 }
 /* What would it take to finish at `target` percent? */
 function grNeed(c,target){
@@ -8255,22 +8288,212 @@ function grImport(lid,list){
   list.forEach(a=>{
     if(!a.text || !(a.pts>0)) return;
     const item=l && (l.items||[]).find(i=>norm(i.text)===norm(a.text) && (!a.due || !itemDue(i) || itemDue(i)===a.due));
-    let r=G.rows.find(x=>x.lid===lid && ((item && x.it===item.id) || norm(x.text)===norm(a.text)));
+    let r=(a.cv && G.rows.find(x=>x.lid===lid && x.cv===a.cv)) ||
+          G.rows.find(x=>x.lid===lid && ((item && x.it===item.id) || norm(x.text)===norm(a.text)));
     if(r){
       if(a.got!=null) r.got=a.got;
+      else if(a.sync && r.cv && a.cv===r.cv) r.got=null;   /* Canvas took a score back (regrade, hidden) */
       r.pts=a.pts;
-      if(a.grp && !r.grp) r.grp=a.grp;
+      if(a.grp && (!r.grp || a.sync)) r.grp=a.grp;
+      if(a.sync){ r.text=a.text; if(a.drop) r.drop=true; else delete r.drop; }
+      if(a.cv) r.cv=a.cv;
       if(item && !r.it){ r.it=item.id; linked++; }
       updated++;
     } else {
       r={id:newId('g'), lid:lid, text:a.text, got:(a.got==null?null:a.got), pts:a.pts, t:Date.now()};
       if(a.grp) r.grp=a.grp;
+      if(a.cv) r.cv=a.cv;
+      if(a.drop) r.drop=true;
       if(item){ r.it=item.id; linked++; }
       G.rows.push(r); added++;
     }
     r.u=Date.now();
   });
   return {added:added, updated:updated, linked:linked};
+}
+
+/* ---- the grade grabber ----
+   One bookmark for both schools. On Canvas it asks Canvas' own API for every
+   current course (your scores, the groups, their weights and drop rules),
+   using the sign-in already in that tab, so there is no token to make or
+   lose. On Learning Suite, which has no API for students, it reads the
+   Grades page in front of it. Either way it writes one block that starts
+   PROTOCOL-GRADES and is pasted into the box below. Nothing goes through the
+   sync Worker. */
+function grGrabber(){
+  /* Runs on the Canvas or Learning Suite page, signed in as you. Nothing is
+     sent anywhere: it builds one block of text for the Grades paste box. */
+  var HEAD='PROTOCOL-GRADES 1';
+  function txt(e){ return ((e&&(e.innerText||e.textContent))||'').replace(/\s+/g,' ').trim(); }
+  function ui(msg,body){
+    var old=document.getElementById('pgrab'); if(old) old.remove();
+    var w=document.createElement('div'); w.id='pgrab';
+    w.style.cssText='position:fixed;z-index:2147483647;left:4%;top:4%;width:92%;max-height:90%;overflow:auto;background:#fff;color:#000;border:3px solid #06c;border-radius:10px;padding:12px;font:14px -apple-system,sans-serif;box-sizing:border-box;';
+    var p=document.createElement('div'); p.textContent=msg; p.style.cssText='margin-bottom:10px;white-space:pre-wrap;'; w.appendChild(p);
+    var ta=null;
+    if(body){
+      ta=document.createElement('textarea'); ta.value=body; ta.readOnly=true;
+      ta.style.cssText='width:100%;height:160px;font:12px monospace;box-sizing:border-box;margin-bottom:10px;'; w.appendChild(ta);
+      var c=document.createElement('button'); c.textContent='Copy for Protocol';
+      c.style.cssText='width:100%;padding:14px;font:600 15px sans-serif;background:#06c;color:#fff;border:0;border-radius:8px;margin-bottom:8px;';
+      c.onclick=function(){ var ok=false; ta.focus(); ta.select(); ta.setSelectionRange(0,ta.value.length);
+        try{ ok=document.execCommand('copy'); }catch(e){}
+        try{ if(navigator.clipboard){ navigator.clipboard.writeText(ta.value); ok=true; } }catch(e){}
+        c.textContent=ok?'Copied. Paste it in Protocol, Settings, Grades':'Select the box and copy it by hand'; };
+      w.appendChild(c);
+    }
+    var x=document.createElement('button'); x.textContent='Close';
+    x.style.cssText='width:100%;padding:10px;font:14px sans-serif;background:#eee;color:#000;border:0;border-radius:8px;';
+    x.onclick=function(){ w.remove(); }; w.appendChild(x);
+    document.body.appendChild(w);
+  }
+  function pair(s){
+    var m=/(-?\d+(?:\.\d+)?)\s*\/\s*(\d+(?:\.\d+)?)/.exec(s); if(m) return {got:+m[1],pts:+m[2]};
+    m=/(?:^|\s)(?:-+|–|—)\s*\/\s*(\d+(?:\.\d+)?)/.exec(s); if(m) return {got:null,pts:+m[1]};
+    return null;
+  }
+  var host=location.hostname;
+  /* ---------- Canvas: its own API, with the session you are signed in with ---------- */
+  if(/instructure\.com$|canvas/i.test(host) || (window.ENV && window.ENV.DOMAIN_ROOT_ACCOUNT_ID)){
+    ui('Reading your Canvas grades…');
+    var get=function(path){
+      return fetch(path,{credentials:'same-origin',headers:{Accept:'application/json'}}).then(function(r){
+        if(!r.ok) throw new Error(path.split('?')[0]+' '+r.status);
+        var next=null, link=r.headers.get('Link')||'';
+        link.split(',').forEach(function(p){ var m=/<([^>]+)>;\s*rel="next"/.exec(p); if(m) next=m[1]; });
+        return r.text().then(function(t){ var d=JSON.parse(t.replace(/^while\(1\);/,''));
+          return next ? get(next).then(function(more){ return d.concat(more); }) : d; });
+      });
+    };
+    get('/api/v1/courses?enrollment_state=active&include[]=total_scores&per_page=100').then(function(cs){
+      cs=cs.filter(function(c){ return c && c.id && c.name && !c.access_restricted_by_date; });
+      return Promise.all(cs.map(function(c){
+        return get('/api/v1/courses/'+c.id+'/assignment_groups?include[]=assignments&include[]=submission&exclude_response_fields[]=description&per_page=100')
+          .then(function(gs){ return {c:c,gs:gs}; }, function(e){ return {c:c,gs:[],err:String(e.message||e)}; });
+      }));
+    }).then(function(all){
+      var out={src:'canvas',host:host,at:new Date().toISOString(),courses:[]}, n=0, bad=[];
+      all.forEach(function(x){
+        var c=x.c, en=(c.enrollments||[]).filter(function(e){ return /student/i.test(e.type||e.role||''); })[0]||{};
+        var co={id:String(c.id),name:c.name,code:c.course_code||'',weighted:!!c.apply_assignment_group_weights,
+                cur:en.computed_current_score==null?null:en.computed_current_score,groups:[],rows:[]};
+        if(x.err) bad.push(c.course_code||c.name);
+        (x.gs||[]).forEach(function(g){
+          var r=g.rules||{};
+          co.groups.push({name:g.name,w:+g.group_weight||0,low:+r.drop_lowest||0,high:+r.drop_highest||0,
+                          keep:(r.never_drop||[]).map(String)});
+          (g.assignments||[]).forEach(function(a){
+            if(a.omit_from_final_grade || a.workflow_state==='unpublished') return;
+            var s=a.submission||{}, pts=+a.points_possible||0;
+            if(!(pts>0) || s.excused) return;
+            var got=(s.score==null||s.workflow_state==='pending_review')?null:+s.score;
+            co.rows.push({id:String(a.id),text:a.name,grp:g.name,got:got,pts:pts,due:a.due_at||null,late:!!s.late,miss:!!s.missing});
+            n++;
+          });
+        });
+        out.courses.push(co);
+      });
+      ui(out.courses.length+' courses, '+n+' assignments'+(bad.length?'\nCould not read: '+bad.join(', '):'')+'\nTap Copy, then paste in Protocol under Settings, Grades.',
+         HEAD+'\n'+JSON.stringify(out));
+    }).catch(function(e){ ui('Canvas would not hand over grades ('+(e.message||e)+'). Make sure you are signed in on this tab, then tap again.'); });
+    return;
+  }
+  /* ---------- Learning Suite: read the Grades page itself ---------- */
+  var rows=[], seen={};
+  function add(t,p,dropped,grp){
+    t=String(t||'').replace(/\(dropped\)/ig,'').replace(/\s+/g,' ').trim();
+    if(!t || !p || !(p.pts>0) || t.length>160) return;
+    if(/^(total|overall|final grade|course grade|grade)\b/i.test(t)) return;
+    var k=t+'|'+p.got+'|'+p.pts; if(seen[k]) return; seen[k]=1;
+    var r={text:t,got:p.got,pts:p.pts}; if(grp) r.grp=grp; if(dropped) r.drop=true; rows.push(r);
+  }
+  var trs=document.querySelectorAll('tr'), catCol=-1;
+  trs.forEach(function(tr){
+    var c=tr.querySelectorAll('td,th'); if(c.length<2) return;
+    var heads=[].map.call(c,function(x){ return txt(x).toLowerCase(); });
+    var ci=heads.indexOf('category'); if(ci>0 && tr.querySelector('th')){ catCol=ci; return; }
+    var t=txt(c[0]), p=null;
+    for(var i=1;i<c.length;i++){ var s=txt(c[i]); if(!p) p=pair(s); }
+    if(p) add(t,p,/dropped/i.test(txt(tr)),catCol>0&&c[catCol]?txt(c[catCol]):'');
+  });
+  var mode='table';
+  if(!rows.length){
+    mode='scan';
+    document.querySelectorAll('body *').forEach(function(e){
+      if(e.children.length) return;
+      var s=txt(e); if(!s || s.length>30) return;
+      var p=pair(s); if(!p) return;
+      var row=e, best='';
+      for(var up=0;up<6 && row.parentElement;up++){
+        row=row.parentElement; if(txt(row).length>400) break;
+        var a=row.querySelector('a'); var s2=a?txt(a):'';
+        if(s2 && !pair(s2) && s2.length>1){ best=s2; break; }
+      }
+      if(best) add(best,p,/dropped/i.test(txt(row)),'');
+    });
+  }
+  if(!rows.length){ ui('No scores found on this page. Open a course in Learning Suite, go to Grades, then tap again. (rows '+trs.length+')'); return; }
+  var h=document.querySelector('h1,h2,.course-title,[class*=courseTitle],[class*=course-title]');
+  var name=(txt(h)||document.title||'Learning Suite').slice(0,120);
+  var out={src:'ls',host:host,at:new Date().toISOString(),courses:[{id:'',name:name,code:'',groups:[],rows:rows}]};
+  var dn=rows.filter(function(r){ return r.drop; }).length;
+  ui(name+'\n'+rows.length+' scores'+(dn?', '+dn+' dropped':'')+' (mode '+mode+')\nTap Copy, then paste in Protocol under Settings, Grades.', HEAD+'\n'+JSON.stringify(out));
+}
+const GRADE_BOOKMARKLET='javascript:'+encodeURIComponent('('+grGrabber.toString()+')();void 0');
+let GRPEND=null;      /* a grabbed block waiting for you to place a course or two */
+function grSyncParse(text){
+  const t=String(text||'').trim();
+  const m=/^PROTOCOL-GRADES\s+1\s*\n([\s\S]+)$/.exec(t); if(!m) return null;
+  try{ const d=JSON.parse(m[1]); return (d && Array.isArray(d.courses)) ? d : null; }catch(e){ return null; }
+}
+function grSyncKey(src,c){ return src+':'+(c.id?c.id:cvKey(c.name)); }
+/* Where a grabbed course goes: what you picked before, then the Canvas
+   course map the assignment feed already uses, then the Learning Suite feed
+   with that name, then a guess from the name. */
+function grSyncPlace(src,c){
+  const G=grState(); G.map=G.map||{};
+  const k=grSyncKey(src,c), had=G.map[k];
+  if(had==='skip' || (had && listById(had))) return had;
+  const cm=(S.canvas&&S.canvas.map)||{};
+  if(src==='canvas'){ const v=cm[cvKey(c.name)]; if(v && v!=='skip' && listById(v)) return v; }
+  if(src==='ls'){
+    const n=cvKey(c.name);
+    const f=lsFeeds().find(f=>f.list && f.list!=='skip' && listById(f.list) && f.name && (cvKey(f.name)===n || (cvKey(f.name).length>=4 && n.indexOf(cvKey(f.name))>-1)));
+    if(f) return f.list;
+  }
+  return cvGuess(c.name) || (c.code?cvGuess(c.code):null) || null;
+}
+function grSyncApply(d,picks){
+  const G=grState(); G.map=G.map||{};
+  const src=d.src==='ls'?'ls':'canvas';
+  let courses=0, added=0, updated=0, skipped=0;
+  d.courses.forEach(c=>{
+    const k=grSyncKey(src,c), lid=picks&&picks[k]!==undefined?picks[k]:grSyncPlace(src,c);
+    if(!lid || lid==='skip' || !listById(lid)){ if(lid==='skip') G.map[k]='skip'; skipped++; return; }
+    G.map[k]=lid;
+    const cfg=G.course[lid]||(G.course[lid]={});
+    if(src==='canvas'){
+      const gs=(c.groups||[]);
+      if(c.weighted && gs.some(g=>g.w>0)){ cfg.w={}; gs.forEach(g=>{ if(g.w>0) cfg.w[g.name]=g.w; }); cfg.wsrc='canvas'; }
+      else if(cfg.wsrc==='canvas'){ delete cfg.w; delete cfg.wsrc; }
+      const dr={}; gs.forEach(g=>{ if(g.low>0 || g.high>0) dr[g.name]={low:g.low, high:g.high, keep:g.keep||[]}; });
+      if(Object.keys(dr).length){ cfg.drop=dr; cfg.dsrc='canvas'; } else if(cfg.dsrc==='canvas'){ delete cfg.drop; delete cfg.dsrc; }
+      if(c.cur!=null) cfg.cur=+c.cur; else delete cfg.cur;
+    }
+    cfg.sync={src:src, at:d.at||new Date().toISOString()};
+    const r=grImport(lid,(c.rows||[]).map(x=>({text:x.text, grp:x.grp||'', got:x.got==null?null:+x.got, pts:+x.pts,
+      due:x.due?String(x.due).slice(0,10):null, cv:src==='canvas'&&x.id?String(x.id):null, drop:!!x.drop, sync:true})));
+    added+=r.added; updated+=r.updated; courses++;
+  });
+  return {courses:courses, added:added, updated:updated, skipped:skipped};
+}
+function grSyncRun(d){
+  const src=d.src==='ls'?'ls':'canvas';
+  const open=d.courses.filter(c=>!grSyncPlace(src,c));
+  if(open.length){ GRPEND={d:d}; paintGrades(); toast('Pick a list for '+open.length+' course'+(open.length>1?'s':'')); return; }
+  const r=grSyncApply(d,null); GRPEND=null;
+  save(S); grRepaint();
+  toast(r.courses+' course'+(r.courses===1?'':'s')+' synced \u00b7 '+(r.added?r.added+' new, ':'')+r.updated+' updated');
 }
 
 /* ---- the score sheet: one assignment, or a score added by hand ---- */
@@ -8372,8 +8595,8 @@ document.addEventListener('click',e=>{
 
 /* ---- the Grades settings page ---- */
 const GROPEN=new Set();
-function grRowScore(r){
-  if(r.got!=null && r.pts>0) return `<span class="grrs">${esc(grFmt(r.got))}/${esc(grFmt(r.pts))}<i>${esc(grPct(r.got/r.pts*100))}</i></span>`;
+function grRowScore(r,dropped){
+  if(r.got!=null && r.pts>0) return `<span class="grrs${dropped?' dr':''}">${esc(grFmt(r.got))}/${esc(grFmt(r.pts))}<i>${dropped?'dropped':esc(grPct(r.got/r.pts*100))}</i></span>`;
   return `<span class="grrs up">\u2014/${esc(grFmt(r.pts||0))}<i>upcoming</i></span>`;
 }
 function grCardHTML(l){
@@ -8383,10 +8606,14 @@ function grCardHTML(l){
   const big=c.pct==null?`<div class="grbig"><b class="grnone">\u2014</b></div>`:`<div class="grbig"><b>${esc(grPct(c.pct))}</b><span>${esc(grLetter(c.pct))}</span></div>`;
   const sub=c.n?`${c.n} scored \u00b7 ${esc(grFmt(c.tE))}/${esc(grFmt(c.tP))} pts${c.weighted?' \u00b7 weighted by group':''}`:
     (c.rows.length?'Nothing graded yet':'No scores yet');
+  const dn=c.dropped.size;
+  const syncLine=cfg.sync?`<div class="grsub grsync">${cfg.sync.src==='ls'?'Learning Suite':'Canvas'} sync ${esc(grAgo(cfg.sync.at))}`+
+    (cfg.cur!=null?` \u00b7 Canvas shows ${esc(grPct(+cfg.cur))}`+(c.pct!=null&&Math.abs(c.pct-cfg.cur)>=0.5?' (they differ: check weights)':''):'')+
+    (dn?` \u00b7 ${dn} dropped`:'')+`</div>`:(dn?`<div class="grsub grsync">${dn} dropped</div>`:'');
   const rows=c.rows.slice().sort((a,b)=>(b.u||b.t||0)-(a.u||a.t||0));
   const list=rows.length?rows.map(r=>
     `<button class="grrow" type="button" data-gredit="${esc(r.id)}" data-glid="${esc(l.id)}"><span class="grrl">${esc(r.text)}</span>`+
-    `${r.grp?`<span class="grrg">${esc(r.grp)}</span>`:''}${grRowScore(r)}</button>`).join(''):
+    `${r.grp?`<span class="grrg">${esc(r.grp)}</span>`:''}${grRowScore(r,c.dropped.has(r.id))}</button>`).join(''):
     `<p class="grhint">Nothing yet. Swipe a ticked assignment left and tap Score, or add one here.</p>`;
   const groups=grGroups(l.id);
   const wrows=groups.map(g=>
@@ -8406,7 +8633,7 @@ function grCardHTML(l){
   return `<div class="grc" data-grc="${esc(l.id)}">`+
     `<div class="grchead"><i class="grdot" style="background:${hex}"></i>`+
     `<div class="grname"><b>${esc(code)}</b><span>${esc(l.name)}</span></div>${big}</div>`+
-    `<div class="grsub">${sub}</div>`+
+    `<div class="grsub">${sub}</div>`+syncLine+
     `<details class="grdet" data-grk="${esc(l.id)}:s"${open('s')}><summary>Scores${rows.length?' ('+rows.length+')':''}</summary><div class="grin">${list}`+
       `<button class="reset grbtn" type="button" data-gradd="${esc(l.id)}">Add a score</button></div></details>`+
     `<details class="grdet" data-grk="${esc(l.id)}:w"${open('w')}><summary>Weights</summary><div class="grin">`+
@@ -8416,6 +8643,11 @@ function grCardHTML(l){
       `<button class="reset grbtn" type="button" data-grwadd="${esc(l.id)}">Add</button></div>`+
       (c.weighted?`<button class="reset grbtn" type="button" data-grwclear="${esc(l.id)}">Go back to total points</button>`:'')+
     `</div></details>`+
+    (groups.length?`<details class="grdet" data-grk="${esc(l.id)}:d"${open('d')}><summary>Drops${dn?' ('+dn+')':''}</summary><div class="grin">`+
+      `<p class="grhint">How many of the lowest scores each group drops, from your syllabus.${cfg.dsrc==='canvas'?' Filled in from Canvas; a sync puts its rules back.':''}</p>`+
+      groups.map(g=>{ const dv=((cfg.drop||{})[g]||{}).low||0;
+        return `<label class="grwrow"><span>${esc(g)}</span><input type="text" inputmode="numeric" data-grd="${esc(l.id)}" data-grdg="${esc(g)}" value="${dv>0?dv:''}" placeholder="0" aria-label="Lowest scores dropped in ${esc(g)}"><i>lowest</i></label>`; }).join('')+
+    `</div></details>`:'')+
     `<details class="grdet" data-grk="${esc(l.id)}:t"${open('t')}><summary>What do I need?</summary><div class="grin">`+
       `<div class="grtg">${GR_TARGETS.map(([n,v])=>`<button type="button" class="grchip${v===tg?' on':''}" data-grtg="${v}" data-glid="${esc(l.id)}">${esc(n)}<i>${v}%</i></button>`).join('')}</div>`+
       `<p class="grans">${ans}</p>`+
@@ -8432,9 +8664,25 @@ function paintGrades(){
     return;
   }
   const sel=document.getElementById('grpsel'), keep=sel?sel.value:'', txt=document.getElementById('grptxt'), keepTxt=txt?txt.value:'';
-  m.innerHTML=cs.map(grCardHTML).join('')+
+  let pend='';
+  if(GRPEND){
+    const d=GRPEND.d, src=d.src==='ls'?'ls':'canvas';
+    pend=`<div class="grc grpaste grpend"><div class="grname"><b>WHERE DO THESE GO?</b></div>`+
+      `<p class="grhint">Pick the list for each course once. Protocol remembers it for every sync after this.</p>`+
+      d.courses.map(c=>{ const k=grSyncKey(src,c), g=grSyncPlace(src,c);
+        return `<label class="grl">${esc(c.name)}<select data-grpk="${esc(k)}">`+
+          `<option value=""${g?'':' selected'}>Pick a list\u2026</option>`+
+          (S.lists||[]).map(l=>`<option value="${esc(l.id)}"${g===l.id?' selected':''}>${esc(listCode(l.name))} \u00b7 ${esc(l.name)}</option>`).join('')+
+          `<option value="skip"${g==='skip'?' selected':''}>Not a class I track</option></select></label>`; }).join('')+
+      `<button class="reset grbtn" type="button" id="grpfin">Finish sync</button>`+
+      `<button class="reset grbtn" type="button" id="grpcan">Cancel</button></div>`;
+  }
+  m.innerHTML=pend+cs.map(grCardHTML).join('')+
+    `<div class="grc grpaste"><div class="grname"><b>SYNC FROM CANVAS OR LEARNING SUITE</b></div>`+
+    `<p class="grhint">Copy the grade grabber and save it as a bookmark. Then, signed in: on Canvas, tap it on any page and it reads <b>every</b> course at once; on Learning Suite, open a course\u2019s Grades page and tap it. Tap <b>Copy for Protocol</b> and paste below. Weights and drop rules come over from Canvas too.</p>`+
+    `<button class="reset grbtn" type="button" id="grgrab">Copy the grade grabber</button></div>`+
     `<div class="grc grpaste"><div class="grname"><b>PASTE SCORES</b></div>`+
-    `<p class="grhint">One per line like <i>Quiz 3  18/20  Quizzes</i>, or paste a Canvas grades page. Ungraded work shown as <i>-/20</i> is kept as upcoming.</p>`+
+    `<p class="grhint">Paste what the grabber copied (the course is picked for you), or one per line like <i>Quiz 3  18/20  Quizzes</i>, or a Canvas grades page. Ungraded work shown as <i>-/20</i> is kept as upcoming.</p>`+
     `<select id="grpsel" aria-label="Course">${cs.map(l=>`<option value="${esc(l.id)}">${esc(listCode(l.name))} \u00b7 ${esc(l.name)}</option>`).join('')}</select>`+
     `<textarea id="grptxt" rows="4" placeholder="Quiz 3  18/20  Quizzes" spellcheck="false" autocapitalize="off" autocorrect="off"></textarea>`+
     `<button class="reset grbtn" type="button" id="grpgo">Import scores</button></div>`;
@@ -8466,8 +8714,42 @@ function paintGrades(){
     b=e.target.closest('[data-grwclear]');
     if(b){ const c=cfgOf(b.dataset.grwclear); const was=c.w; delete c.w; save(S); paintGrades();
       toast('Using total points',()=>{ cfgOf(b.dataset.grwclear).w=was; save(S); paintGrades(); }); return; }
+    if(e.target.closest('#grgrab')){
+      let ok=false;
+      try{ if(navigator.clipboard){ navigator.clipboard.writeText(GRADE_BOOKMARKLET); ok=true; } }catch(err){}
+      if(!ok){
+        const ta=document.createElement('textarea'); ta.value=GRADE_BOOKMARKLET;
+        ta.style.cssText='position:fixed;left:5%;top:20%;width:90%;height:40%;z-index:99;';
+        document.body.appendChild(ta); ta.select();
+        try{ ok=document.execCommand('copy'); }catch(err){}
+        setTimeout(()=>ta.remove(), ok?0:20000);
+      }
+      toast(ok?'Copied \u00b7 make a bookmark and paste this in as its address':'Select the box and copy it by hand');
+      return;
+    }
+    if(e.target.closest('#grpcan')){ GRPEND=null; paintGrades(); return; }
+    if(e.target.closest('#grpfin')){
+      if(!GRPEND) return;
+      const picks={}; let miss=0;
+      m.querySelectorAll('[data-grpk]').forEach(s=>{ if(s.value) picks[s.dataset.grpk]=s.value; else miss++; });
+      if(miss){ toast('Pick a list for every course, or Not a class I track'); return; }
+      const r=grSyncApply(GRPEND.d,picks); GRPEND=null;
+      save(S); grRepaint();
+      toast(r.courses+' course'+(r.courses===1?'':'s')+' synced \u00b7 '+(r.added?r.added+' new, ':'')+r.updated+' updated');
+      return;
+    }
     if(e.target.closest('#grpgo')){
       const lid=document.getElementById('grpsel').value, txt=document.getElementById('grptxt').value;
+      const sd=grSyncParse(txt);
+      if(sd){
+        /* A Learning Suite block holds one course, named from the page. If
+           nothing matches that name, the course picked above is the answer. */
+        if(sd.src==='ls' && sd.courses.length===1 && !grSyncPlace('ls',sd.courses[0]) && lid){
+          const G=grState(); G.map=G.map||{}; G.map[grSyncKey('ls',sd.courses[0])]=lid;
+        }
+        document.getElementById('grptxt').value='';
+        grSyncRun(sd); return;
+      }
       const found=parseGradeText(txt);
       if(!found.length){ toast('No scores found \u2014 try Quiz 3  18/20'); return; }
       const r=grImport(lid,found);
@@ -8477,6 +8759,13 @@ function paintGrades(){
     }
   });
   m.addEventListener('change',e=>{
+    const d=e.target.closest('[data-grd]');
+    if(d){
+      const c=cfgOf(d.dataset.grd), v=Math.max(0,Math.floor(grNum(d.value)||0)), g=d.dataset.grdg;
+      c.drop=c.drop||{};
+      if(v>0) c.drop[g]=Object.assign({},c.drop[g]||{},{low:v}); else if(c.drop[g]){ c.drop[g].low=0; if(!(c.drop[g].high>0)) delete c.drop[g]; }
+      GROPEN.add(d.dataset.grd+':d'); save(S); paintGrades(); return;
+    }
     const i=e.target.closest('[data-grw]'); if(!i) return;
     const c=cfgOf(i.dataset.grw), v=grNum(i.value);
     c.w=c.w||{};
@@ -14052,6 +14341,7 @@ document.getElementById('bkrestore').addEventListener('click',()=>{
    rather than presenting a guess as a date. The letter on 09.15-a is order
    only; whether other builds preceded it that day is also not recorded. */
 const CHANGELOG=[
+  {v:'2026.12.02-b', note:"GRADE SYNC FROM CANVAS AND LEARNING SUITE. Settings, Grades has a new Copy the grade grabber button. Save what it copies as a bookmark. On Canvas, signed in, tap the bookmark on any page: it asks Canvas for every current course at once, using the sign-in already in that tab (no token to make), and brings each assignment\u2019s score, points, group and due date, the group weights, and the drop rules like \u201Cdrop the lowest 2 quizzes\u201D. On Learning Suite, open a course\u2019s Grades page and tap it; it reads the scores off the page and keeps anything marked dropped. Tap Copy for Protocol and paste into the box under Grades. The first time, Protocol asks which list each course goes in (it guesses from your Canvas and Learning Suite links) and remembers. Syncing again updates scores in place, matched by Canvas\u2019 own id, so a renamed assignment is not doubled. DROPS: each course now has a Drops setting (filled from Canvas, or set from your syllabus), dropped scores show struck through and stop counting, and the card says how many. Each synced course also shows the percent Canvas itself reports, and flags it when Protocol\u2019s number differs by half a point or more. A curve a professor applies by hand is not in either system, so it will not show here. The Learning Suite reader was written without seeing that page\u2019s layout and has not been tried on a real course yet. No Worker update."},
   {v:'2026.12.02-a', note:"FIX: Sync showed HTTP 413 and stopped pushing. Your saved state had grown past the Worker's 512 KB limit; the limit is now 4 MB (KV allows 25 MB), so pushes land again with nothing lost \u2014 the unsent changes were kept on this device the whole time. If it ever does hit the limit, Sync now says how big it is and which parts are largest instead of a bare 413. WORKER UPDATE (auto-deploys from main)."},
   {v:'2026.12.01-a', note:"FIX: planning an assignment for today (swipe right, Today) showed nothing under Today. The 2026.11.28 change broke the planned-today copy so it failed to draw; it shows again, marked planned today, and still clears the moment you tick it. No Worker update."},
   {v:'2026.11.28-a', note:"PLANNED TODAY CLEARS WHEN DONE. Ticking something you planned for today now takes it off the list instead of leaving it there struck through. Late work you planned and finished goes straight to Done (it used to sit under Late for good, because the plan kept holding it), and the planned-today copy under Today disappears the moment you tick it; the original still shows, ticked, under its due day until that day passes. Things simply due today still hold their place, ticked, for the rest of the day. No Worker update."},
@@ -14453,6 +14743,12 @@ header.gh .title{ font-family:'Fraunces',Georgia,serif; font-style:italic; font-
 .grpaste select{display:block;}
 .grpaste textarea{height:auto;padding:10px 12px;line-height:1.4;resize:vertical;}
 .grpaste .grbtn{margin-bottom:12px;}
+.grsync{margin-top:-4px;color:var(--dimmer);font-size:11.5px;}
+.grrs.dr{color:var(--dimmer);text-decoration:line-through;}
+.grrs.dr i{text-decoration:none;}
+.grpend{border-color:rgba(167,139,250,.55);}
+.grpend .grl{display:block;font-size:13px;color:var(--dim);margin-bottom:10px;}
+.grpend .grl select{margin-top:6px;}
 .destact.dscoreact,.dscoreact{background:#4A3F12;color:#FFE9A0;}
 .dgr{color:var(--school);margin-left:2px;font-family:'Geist Mono',ui-monospace,monospace;font-size:12px;}
 </style>
