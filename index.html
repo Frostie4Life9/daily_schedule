@@ -8176,7 +8176,9 @@ function grCourse(lid,ov){
   let rows=base;
   if(ov){
     rows=base.map(r=>{
-      if(r.got!=null || r.xc || !(r.pts>0)) return r;
+      if(r.got!=null || !(r.pts>0)) return r;
+      /* Upcoming extra credit: counts only when the what-if says you will do it. */
+      if(r.xc){ const v=ov.vals?ov.vals[r.id]:null; return (v!=null && isFinite(+v))?Object.assign({},r,{got:+v/100*r.pts}):r; }
       if(ov.drop && ov.drop[r.id]) return null;
       if(ov.solve && ov.solve.indexOf(r.id)>-1) return Object.assign({},r,{got:(+ov.x||0)/100*r.pts});
       const v=ov.vals?ov.vals[r.id]:null;
@@ -8245,7 +8247,7 @@ function grDrops(lid,rowsIn){
    with drops and weights applied exactly as for the real grade. */
 function grWhatIf(lid){
   const cfg=grState().course[lid]||{}, vals={};
-  const up=new Set(grState().rows.filter(r=>r.lid===lid && r.got==null && !r.xc && r.pts>0).map(r=>r.id));
+  const up=new Set(grState().rows.filter(r=>r.lid===lid && r.got==null && r.pts>0).map(r=>r.id));
   Object.keys(cfg.wi||{}).forEach(k=>{ if(up.has(k)) vals[k]=cfg.wi[k]; });
   const drop={}; Object.keys(cfg.wid||{}).forEach(k=>{ if(up.has(k)) drop[k]=1; });
   /* Solve can sit on several assignments at once: they are solved for the
@@ -8939,10 +8941,12 @@ function grCardHTML(l){
 function grWhatIfHTML(l,c,tg,tl){
   const up=c.rows.filter(r=>r.got==null && !r.xc && r.pts>0)
     .sort((a,b)=>String(a.due||'9').localeCompare(String(b.due||'9')) || a.text.localeCompare(b.text));
-  if(!up.length) return '';
+  const xcs=c.rows.filter(r=>r.got==null && r.xc && r.pts>0)
+    .sort((a,b)=>String(a.due||'9').localeCompare(String(b.due||'9')) || a.text.localeCompare(b.text));
+  if(!up.length && !xcs.length) return '';
   const wi=grWhatIf(l.id), res=grWiRes(l,up,tg,tl,wi);
   return `<div class="grwi" data-grwibox="${esc(l.id)}"><div class="grname"><b>WHAT IF</b></div>`+
-    `<p class="grhint">Type the points you expect on any upcoming work, or drag its slider. Tap <b>Drop</b> to take one out of the grade entirely (an optional final, or one your syllabus drops). Tap <b>Solve</b> on what you want worked out (pick two, like an exam and the final, and it finds one score that works for both). Then drag the other sliders and the answer moves with them; anything left blank is left out.</p>`+
+    `<p class="grhint">Type the points you expect on any upcoming work, or drag its slider. Tap <b>Drop</b> to take one out of the grade entirely (an optional final, or one your syllabus drops). Tap <b>Solve</b> on what you want worked out (pick two, like an exam and the final, and it finds one score that works for both). Then drag the other sliders and the answer moves with them; anything left blank is left out.${xcs.length?' Tap <b>Count it</b> on extra credit you plan to do.':''}</p>`+
     up.map(r=>{ const on=!!(wi.solve && wi.solve.indexOf(r.id)>-1), v=wi.vals[r.id], dr=!!wi.drop[r.id];
       if(dr) return `<div class="grwirow dr"><span class="grwin">${esc(r.text)}${r.grp?`<small>${esc(r.grp)}</small>`:''}</span>`+
         `<span class="grwidr">dropped</span>`+
@@ -8955,6 +8959,10 @@ function grWhatIfHTML(l,c,tg,tl){
         `<button type="button" class="grsv" data-grwdrop="${esc(l.id)}" data-grsid="${esc(r.id)}" aria-label="Drop ${esc(r.text)}">Drop</button>`+
         `<button type="button" class="grsv${on?' on':''}" data-grsolve="${esc(l.id)}" data-grsid="${esc(r.id)}">${on?'Solving':'Solve'}</button></div>`+
         (on?'':`<input type="range" class="grwisl${v!=null?'':' unset'}" min="0" max="100" step="0.5" value="${v!=null?Math.max(0,Math.min(100,+v)):100}" data-grwsl="${esc(l.id)}" data-grwid="${esc(r.id)}" data-grwp="${esc(String(r.pts))}" aria-label="Percent on ${esc(r.text)}">`); }).join('')+
+    (xcs.length?`<div class="grname grwixh"><b>EXTRA CREDIT</b></div>`+xcs.map(r=>{ const on=wi.vals[r.id]!=null;
+      return `<div class="grwirow${on?' on':''}"><span class="grwin">${esc(r.text)}${r.grp?`<small>${esc(r.grp)}</small>`:''}</span>`+
+        `<span class="grwipc">+${esc(grFmt(r.pts))}</span>`+
+        `<button type="button" class="grsv${on?' on':''}" data-grwxc="${esc(l.id)}" data-grsid="${esc(r.id)}" aria-pressed="${on}">${on?'Counted':'Count it'}</button></div>`; }).join(''):'')+
     `<p class="grans grwires">${res}</p>`+
     (wi.any?`<button class="reset grbtn" type="button" data-grwiclr="${esc(l.id)}">Clear what-if</button>`:'')+
   `</div>`;
@@ -9051,6 +9059,10 @@ function paintGrades(){
     b=e.target.closest('[data-gredit]'); if(b){ grSheetOpen({lid:b.dataset.glid, id:b.dataset.gredit}); return; }
     b=e.target.closest('[data-grtg]');
     if(b){ cfgOf(b.dataset.glid).tg=+b.dataset.grtg; save(S); paintGrades(); return; }
+    b=e.target.closest('[data-grwxc]');
+    if(b){ const c=cfgOf(b.dataset.grwxc), id=b.dataset.grsid; c.wi=c.wi||{};
+      if(c.wi[id]!=null) delete c.wi[id]; else c.wi[id]=100;
+      GROPEN.add(b.dataset.grwxc+':t'); save(S); paintGrades(); return; }
     b=e.target.closest('[data-grsolve]');
     if(b){ const c=cfgOf(b.dataset.grsolve), id=b.dataset.grsid;
       const cur=Array.isArray(c.solve)?c.solve:(c.solve?[c.solve]:[]);
@@ -14733,6 +14745,7 @@ document.getElementById('bkrestore').addEventListener('click',()=>{
    rather than presenting a guess as a date. The letter on 09.15-a is order
    only; whether other builds preceded it that day is also not recorded. */
 const CHANGELOG=[
+  {v:'2026.12.03-m', note:"WHAT IF: extra credit you have not done yet (like the TA and student-rating evaluations) now shows under its own EXTRA CREDIT heading. Tap Count it and Solve and the sliders take it into account, so the score you need drops by what those points are worth. No Worker update."},
   {v:'2026.12.03-l', note:"WHAT IF: every upcoming assignment now has a slider under it. Drag it to try a score and the points, the percent and the answer update as you drag. With Solve on the Final, drag Exam 4 to 75 and it reads \u201Cyou need __/140 on the Final for an A\u201D right away. A faded slider means nothing is set for that one yet; it only counts once you move it. No Worker update."},
   {v:'2026.12.03-k', note:"WHAT IF: Solve now works on more than one assignment at once. Tap Solve on Exam 4 and on the Final, and it finds the one percent that, scored on both, keeps the grade you picked, and gives it in points for each (\u201C89.2% on both: 89.2/100 on Exam 4, 124.8/140 on the Final\u201D). Drop rules still apply, so if one of them would be your lowest exam it is dropped the way your syllabus says. No Worker update."},
   {v:'2026.12.03-j', note:"WHAT IF: a Drop button on each upcoming assignment takes it out of the grade entirely, so you can see where you land without it (an optional final, or one your syllabus will drop). Undrop puts it back. It works alongside Solve and the points you type, and Clear what-if resets it. No Worker update."},
@@ -15164,6 +15177,7 @@ header.gh .title{ font-family:'Fraunces',Georgia,serif; font-style:italic; font-
 .grwisl{display:block;width:100%;height:28px;margin:2px 0 6px;accent-color:#A78BFA;touch-action:pan-y;}
 .grwisl.unset{opacity:.35;}
 .grwires:empty{display:none;}
+.grwixh{margin-top:12px;}
 .grsv{height:36px;padding:0 10px;border-radius:18px;border:1px solid rgba(255,255,255,.12);background:#15171C;color:var(--dim);font:inherit;font-size:12.5px;cursor:pointer;}
 .grsv.on{border-color:rgba(167,139,250,.55);color:var(--school);}
 .grrs.dr{color:var(--dimmer);text-decoration:line-through;}
