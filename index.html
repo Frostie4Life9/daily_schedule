@@ -8468,6 +8468,41 @@ function grLsRead(){
     var i=html.indexOf('[{"sectionNumber"'), cp=html.lastIndexOf('currentPeriod');
     if(i<0 || cp<0) throw new Error('signed out, or Learning Suite changed its Grade Summary page');
     var j=html.lastIndexOf(']',cp), all=JSON.parse(html.slice(i,j+1));
+    /* A course whose professor keeps grades outside the summary ("gradebook
+       not set up", yet the course's own Grades tab has scores) carries no
+       scores here. Its Grades page holds the same gradebook as a script
+       object, so read that instead. */
+    function grab(t,at){
+      var k=t.indexOf('{',at), depth=0, q=null, e=false, n=k;
+      for(;n<t.length;n++){ var ch=t[n];
+        if(q){ if(e) e=false; else if(ch==='\\') e=true; else if(ch===q) q=null; continue; }
+        if(ch==='"'||ch==="'"||ch==='`'){ q=ch; continue; }
+        if(ch==='{'||ch==='['){ depth++; } else if(ch==='}'||ch===']'){ depth--; if(depth===0) break; } }
+      return t.slice(k,n+1);
+    }
+    function parseSad(t){
+      var m=/(?:const|let|var)\s+studentAssignmentsData\s*=\s*\{/.exec(t||''); if(!m) return null;
+      var raw=grab(t,m.index);
+      var js=raw.replace(/^(\s*)([A-Za-z_]\w*)\s*:/gm,'$1"$2":').replace(/,(\s*[}\]])/g,'$1').replace(/:\s*'([^']*)'/g,function(x,v){ return ':'+JSON.stringify(v); });
+      try{ var o=JSON.parse(js); return (o && o.categories && Array.isArray(o.scores) && o.scores.length) ? o : null; }catch(e){ return null; }
+    }
+    /* Learning Suite only serves a course's Grades page to some of its
+       session links, so a fetch can bounce to the course home. If you are ON
+       that Grades page right now, its data is already in front of us. */
+    var here=null;
+    try{ var hc=/cid-[^\/]+/.exec(location.pathname);
+      if(hc && /\/gradebook\//.test(location.pathname)){ var hg=parseSad([].map.call(document.scripts,function(x){ return x.textContent; }).join('\n')); if(hg) here={cid:hc[0], gd:hg}; } }catch(e){}
+    function coursePage(c){
+      var cid=/cid-[^\/]+/.exec(c.href||''); if(!cid) return Promise.resolve(null);
+      if(here && here.cid===cid[0]) return Promise.resolve(here.gd);
+      return fetch(base+'/'+cid[0]+'/student/gradebook/assignments',{credentials:'same-origin'}).then(function(r){ return r.ok?r.text():''; })
+        .then(parseSad).catch(function(){ return null; });
+    }
+    return Promise.all(all.map(function(c){
+      var gd=c.gradeData;
+      if(gd && gd.categories && !(gd.scores||[]).length && (gd.assignments||[]).length) return coursePage(c).then(function(o){ if(o) c.gradeData=o; return c; });
+      return c;
+    })).then(function(all){
     var out={src:'ls',host:location.hostname,at:new Date().toISOString(),courses:[]};
     all.forEach(function(c){
       var gd=c.gradeData; if(!gd || !gd.categories) return;
@@ -8508,10 +8543,14 @@ function grLsRead(){
       });
       var cur=uw?(den>0?num/den*100:null):(tW>0?tE/tW*100:null);
       if(cur!=null) co.cur=Math.round(cur*100)/100;
+      /* No scores at all means we could not see them this time, not that
+         they are gone: leave the course out rather than blank it. */
+      if(!co.rows.some(function(r){ return r.got!=null; })) return;
       out.courses.push(co);
     });
     if(!out.courses.length) throw new Error('no Learning Suite course has a gradebook this term');
     return out;
+    });
   });
 }
 const GRADE_BOOKMARKLET='javascript:'+encodeURIComponent('('+grGrabber.toString()+')('+grLsRead.toString()+');void 0');
@@ -8540,7 +8579,8 @@ function grUserscript(){
     '  var WORKER='+JSON.stringify(sc.url.replace(/\/+$/,''))+', KEY='+JSON.stringify(sc.key)+';',
     '  var EVERY=30*60*1000, last=0;',
     '  try{ last=+localStorage.getItem("protocolLsGrades")||0; }catch(e){}',
-    '  if(Date.now()-last<EVERY) return;',
+    '  var onGrades=/\\/gradebook\\//.test(location.pathname);   /* a course Grades page always sends: it may be the only place some scores are */',
+    '  if(!onGrades && Date.now()-last<EVERY) return;',
     '  if(!/^\\/\\./.test(location.pathname)) return;   /* not signed in yet */',
     '  function badge(t,bad){ var b=document.createElement("div"); b.textContent=t;',
     '    b.style.cssText="position:fixed;z-index:2147483647;right:12px;bottom:12px;padding:8px 12px;border-radius:8px;font:13px sans-serif;color:#fff;background:"+(bad?"#b3261e":"#1f6f43")+";box-shadow:0 2px 8px rgba(0,0,0,.3)";',
@@ -8548,6 +8588,11 @@ function grUserscript(){
     '  var send=(typeof GM_xmlhttpRequest!=="undefined")?GM_xmlhttpRequest:(typeof GM!=="undefined"&&GM.xmlHttpRequest);',
     '  if(!send){ badge("Protocol: this userscript app cannot send requests", true); return; }',
     '  ('+grLsRead.toString()+')().then(function(d){',
+    '    /* Keep the last good copy of each course, so one only visible from its own Grades page is not lost on the next run elsewhere. */',
+    '    var cache={}; try{ cache=JSON.parse(localStorage.getItem("protocolLsCourses")||"{}"); }catch(e){}',
+    '    var have={}; d.courses.forEach(function(c){ have[c.id]=1; cache[c.id]=c; });',
+    '    Object.keys(cache).forEach(function(k){ if(!have[k]) d.courses.push(cache[k]); });',
+    '    try{ localStorage.setItem("protocolLsCourses",JSON.stringify(cache)); }catch(e){}',
     '    send({method:"POST", url:WORKER+"/lsgrades", data:JSON.stringify(d),',
     '      headers:{"content-type":"application/json","x-sync-key":KEY},',
     '      onload:function(r){ if(r.status===200){ try{ localStorage.setItem("protocolLsGrades",String(Date.now())); }catch(e){} badge("Protocol: Learning Suite grades sent"); }',
@@ -14626,6 +14671,7 @@ document.getElementById('bkrestore').addEventListener('click',()=>{
    rather than presenting a guess as a date. The letter on 09.15-a is order
    only; whether other builds preceded it that day is also not recorded. */
 const CHANGELOG=[
+  {v:'2026.12.03-g', note:"Learning Suite: courses whose professor keeps grades on the course\u2019s own Grades tab instead of the gradebook (Grade Summary says \u201Cgradebook not set up\u201D, like PHSCS 107) now come through too. Learning Suite only hands that page out from some links, so the userscript also reads it whenever you open that course\u2019s Grades tab, sends right away even inside its 30-minute wait, and remembers the course so later runs from other pages keep it. A course with no scores visible is left out of a run instead of having its scores blanked. Re-copy the userscript (Settings, Grades) and paste it over the old one in Tampermonkey. No Worker update."},
   {v:'2026.12.03-f', note:"WHAT IF, per assignment. Under each course\u2019s What do I need?, every upcoming assignment is listed. Type the score you expect on any of them, and tap Solve on the one you want worked out: Protocol finds the lowest score on it that reaches the grade you picked, with that course\u2019s weights and drops applied exactly as for the real grade. Anything left blank is left out, which is how you ask about skipping an optional final. Without Solve, it shows where those scores would leave you. Clear what-if resets it. No Worker update."},
   {v:'2026.12.03-e', note:"LEARNING SUITE GRADES, ALL COURSES, ON THEIR OWN. Learning Suite\u2019s Grade Summary page carries every course\u2019s whole gradebook, so the reader now takes it from there instead of guessing at one course\u2019s table: every assignment, score, category weight and drop rule, for all your Learning Suite courses at once, from any Learning Suite page. Checked against Learning Suite\u2019s own numbers (CHEM 106 94.84%, CHEM 107 91.39%, to the hundredth). New under Settings, Grades: a userscript for Tampermonkey (or the Userscripts app on iPhone) that does this by itself whenever you open Learning Suite and leaves the grades on your Worker, so Protocol files them the next time it opens with no tapping or pasting. The bookmark does the same thing by hand. Grades also learned two things Learning Suite uses: an assignment can carry its own weight inside its category (CHEM 107\u2019s exams), or every assignment can count equally; and extra credit adds to what you earned without adding to what is possible. Each synced course shows Learning Suite\u2019s own percent beside Protocol\u2019s. WORKER UPDATE (auto-deploys from main)."},
   {v:'2026.12.03-d', note:"FIX: Canvas auto-sync failed with 403. Canvas refuses API calls that carry no User-Agent, and the Worker was not sending one; it now does. A Canvas refusal also now shows Canvas' own reason. WORKER UPDATE (auto-deploys from main)."},
