@@ -61,6 +61,11 @@
       .instructure.com), never comes back out, and is not stored in your
       synced state. Without it, /grades answers 404 {notoken:true}.
 
+   LEARNING SUITE GRADES (added 2026-12-03)
+      POST /lsgrades with header x-sync-key and the JSON the Learning Suite
+      userscript builds ({"src":"ls","courses":[...]}). Kept in KV under
+      "lsgrades" (latest only, 1 MB cap). GET /lsgrades hands it to the app.
+
    Verify it works: opening the URL in a browser should return
    {"error":"unauthorized"} — that is the correct response. It means
    the Worker is live and refusing requests without the key.
@@ -358,6 +363,21 @@ export default {
     if (url.pathname === '/grades') {
       if (request.method !== 'GET') return reply({ error: 'method not allowed' }, 405);
       return canvasGrades(env);
+    }
+
+    // ---- Learning Suite grades, left here by the userscript ----
+    if (url.pathname === '/lsgrades') {
+      if (request.method === 'GET') {
+        const v = await env.STATE.get('lsgrades');
+        return new Response(v || 'null', { headers: Object.assign({ 'content-type': 'application/json', 'cache-control': 'no-store' }, CORS) });
+      }
+      if (request.method !== 'POST' && request.method !== 'PUT') return reply({ error: 'method not allowed' }, 405);
+      const body = await request.text();
+      if (body.length > 1024 * 1024) return reply({ error: 'payload too large' }, 413);
+      let d; try { d = JSON.parse(body); } catch (e) { return reply({ error: 'body is not valid JSON' }, 400); }
+      if (!d || d.src !== 'ls' || !Array.isArray(d.courses)) return reply({ error: 'not a Learning Suite grades block' }, 400);
+      await env.STATE.put('lsgrades', body);
+      return reply({ ok: true, courses: d.courses.length });
     }
 
     // ---- Someday inbox (Siri / share sheet) ----

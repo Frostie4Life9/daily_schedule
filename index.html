@@ -8173,16 +8173,23 @@ function grCourse(lid){
   rows.forEach(r=>{
     if(dropped.has(r.id)) return;
     const k=weighted?(r.grp||'Other'):'All';
-    const g=groups[k]||(groups[k]={k:k,E:0,P:0,R:0,w:weighted?(+w[k]||0):100});
-    if(r.pts>0){
-      if(r.got!=null){ g.E+=r.got; g.P+=r.pts; tE+=r.got; tP+=r.pts; n++; }
-      else g.R+=r.pts;
-    }
+    const g=groups[k]||(groups[k]={k:k,E:0,P:0,R:0,x:0,w:weighted?(+w[k]||0):100});
+    /* A row's say in its group is its points, unless the school weights it
+       otherwise (Learning Suite can give each assignment its own weight, or
+       weight them all equally): then r.w is that weight and the score is
+       scaled to it. Extra credit adds to what you earned and never to what
+       is possible. */
+    const eff=(r.w!=null && isFinite(+r.w)) ? +r.w : r.pts;
+    if(!(r.pts>0) || !(eff>0)) return;
+    if(r.xc){ if(r.got!=null){ g.E+=r.got/r.pts*eff; g.x=1; tE+=r.got; n++; } return; }
+    if(r.got!=null){ g.E+=r.got/r.pts*eff; g.P+=eff; tE+=r.got; tP+=r.pts; n++; }
+    else g.R+=eff;
   });
   if(weighted) Object.keys(w).forEach(k=>{
     if(+w[k]>0 && !groups[k]) groups[k]={k:k,E:0,P:0,R:0,w:+w[k]};
   });
-  const gs=Object.keys(groups).map(k=>groups[k]).filter(g=>g.w>0);
+  /* A group holding nothing but extra credit is a bonus, not a share of the grade. */
+  const gs=Object.keys(groups).map(k=>groups[k]).filter(g=>g.w>0 && !(g.x && !g.P && !g.R));
   let num=0, den=0;
   gs.forEach(g=>{ if(g.P>0){ num+=g.w*g.E/g.P; den+=g.w; } });
   const Wt=gs.reduce((a,g)=>a+g.w,0);
@@ -8207,9 +8214,9 @@ function grDrops(lid){
     const ru=rules[g]||{}, low=+ru.low||0, high=+ru.high||0, keep=ru.keep||[];
     if(!(low>0 || high>0)) return;
     const key=String(g).toLowerCase();
-    const pool=rows.filter(r=>!out.has(r.id) && r.got!=null && r.pts>0 && String(r.grp||'').toLowerCase()===key && !(r.cv && keep.indexOf(r.cv)>-1))
+    const pool=rows.filter(r=>!out.has(r.id) && !r.xc && r.got!=null && r.pts>0 && String(r.grp||'').toLowerCase()===key && !(r.cv && keep.indexOf(r.cv)>-1))
                    .sort((a,b)=>a.got/a.pts-b.got/b.pts);
-    const graded=rows.filter(r=>!out.has(r.id) && r.got!=null && r.pts>0 && String(r.grp||'').toLowerCase()===key).length;
+    const graded=rows.filter(r=>!out.has(r.id) && !r.xc && r.got!=null && r.pts>0 && String(r.grp||'').toLowerCase()===key).length;
     let room=Math.max(0,graded-1);
     for(let i=0;i<low && i<pool.length && room>0;i++,room--) out.add(pool[i].id);
     for(let i=pool.length-1,k=0;k<high && i>=0 && room>0;i--){ if(out.has(pool[i].id)) continue; out.add(pool[i].id); k++; room--; }
@@ -8296,7 +8303,8 @@ function grImport(lid,list){
       else if(a.sync && r.cv && a.cv===r.cv) r.got=null;   /* Canvas took a score back (regrade, hidden) */
       r.pts=a.pts;
       if(a.grp && (!r.grp || a.sync)) r.grp=a.grp;
-      if(a.sync){ r.text=a.text; if(a.drop) r.drop=true; else delete r.drop; }
+      if(a.sync){ r.text=a.text; if(a.drop) r.drop=true; else delete r.drop;
+        if(a.w!=null) r.w=a.w; else delete r.w; if(a.xc) r.xc=true; else delete r.xc; }
       if(a.cv) r.cv=a.cv;
       if(item && !r.it){ r.it=item.id; linked++; }
       if(r.got!==was){ changed++; if(r.got!=null) scored++; }
@@ -8306,6 +8314,8 @@ function grImport(lid,list){
       if(a.grp) r.grp=a.grp;
       if(a.cv) r.cv=a.cv;
       if(a.drop) r.drop=true;
+      if(a.w!=null) r.w=a.w;
+      if(a.xc) r.xc=true;
       if(item){ r.it=item.id; linked++; }
       G.rows.push(r); added++; if(r.got!=null) scored++;
     }
@@ -8322,7 +8332,7 @@ function grImport(lid,list){
    Grades page in front of it. Either way it writes one block that starts
    PROTOCOL-GRADES and is pasted into the box below. Nothing goes through the
    sync Worker. */
-function grGrabber(){
+function grGrabber(lsRead){
   /* Runs on the Canvas or Learning Suite page, signed in as you. Nothing is
      sent anywhere: it builds one block of text for the Grades paste box. */
   var HEAD='PROTOCOL-GRADES 1';
@@ -8400,48 +8410,120 @@ function grGrabber(){
     }).catch(function(e){ ui('Canvas would not hand over grades ('+(e.message||e)+'). Make sure you are signed in on this tab, then tap again.'); });
     return;
   }
-  /* ---------- Learning Suite: read the Grades page itself ---------- */
-  var rows=[], seen={};
-  function add(t,p,dropped,grp){
-    t=String(t||'').replace(/\(dropped\)/ig,'').replace(/\s+/g,' ').trim();
-    if(!t || !p || !(p.pts>0) || t.length>160) return;
-    if(/^(total|overall|final grade|course grade|grade)\b/i.test(t)) return;
-    var k=t+'|'+p.got+'|'+p.pts; if(seen[k]) return; seen[k]=1;
-    var r={text:t,got:p.got,pts:p.pts}; if(grp) r.grp=grp; if(dropped) r.drop=true; rows.push(r);
-  }
-  var trs=document.querySelectorAll('tr'), catCol=-1;
-  trs.forEach(function(tr){
-    var c=tr.querySelectorAll('td,th'); if(c.length<2) return;
-    var heads=[].map.call(c,function(x){ return txt(x).toLowerCase(); });
-    var ci=heads.indexOf('category'); if(ci>0 && tr.querySelector('th')){ catCol=ci; return; }
-    var t=txt(c[0]), p=null;
-    for(var i=1;i<c.length;i++){ var s=txt(c[i]); if(!p) p=pair(s); }
-    if(p) add(t,p,/dropped/i.test(txt(tr)),catCol>0&&c[catCol]?txt(c[catCol]):'');
-  });
-  var mode='table';
-  if(!rows.length){
-    mode='scan';
-    document.querySelectorAll('body *').forEach(function(e){
-      if(e.children.length) return;
-      var s=txt(e); if(!s || s.length>30) return;
-      var p=pair(s); if(!p) return;
-      var row=e, best='';
-      for(var up=0;up<6 && row.parentElement;up++){
-        row=row.parentElement; if(txt(row).length>400) break;
-        var a=row.querySelector('a'); var s2=a?txt(a):'';
-        if(s2 && !pair(s2) && s2.length>1){ best=s2; break; }
-      }
-      if(best) add(best,p,/dropped/i.test(txt(row)),'');
-    });
-  }
-  if(!rows.length){ ui('No scores found on this page. Open a course in Learning Suite, go to Grades, then tap again. (rows '+trs.length+')'); return; }
-  var h=document.querySelector('h1,h2,.course-title,[class*=courseTitle],[class*=course-title]');
-  var name=(txt(h)||document.title||'Learning Suite').slice(0,120);
-  var out={src:'ls',host:host,at:new Date().toISOString(),courses:[{id:'',name:name,code:'',groups:[],rows:rows}]};
-  var dn=rows.filter(function(r){ return r.drop; }).length;
-  ui(name+'\n'+rows.length+' scores'+(dn?', '+dn+' dropped':'')+' (mode '+mode+')\nTap Copy, then paste in Protocol under Settings, Grades.', HEAD+'\n'+JSON.stringify(out));
+  /* ---------- Learning Suite: every course, from the Grade Summary page ---------- */
+  if(!/learningsuite\.byu\.edu$/i.test(host)){ ui('Open Canvas or Learning Suite, signed in, then tap this again.'); return; }
+  ui('Reading your Learning Suite grades\u2026');
+  lsRead().then(function(out){
+    var n=0; out.courses.forEach(function(c){ n+=c.rows.filter(function(r){ return r.got!=null; }).length; });
+    ui(out.courses.length+' Learning Suite course'+(out.courses.length===1?'':'s')+', '+n+' scores\n'+
+       out.courses.map(function(c){ return c.name+(c.cur!=null?'  '+c.cur+'%':''); }).join('\n')+
+       '\nTap Copy, then paste in Protocol under Settings, Grades.', HEAD+'\n'+JSON.stringify(out));
+  }).catch(function(e){ ui('Learning Suite would not hand over grades ('+(e.message||e)+'). Make sure you are signed in on this tab, then tap again.'); });
 }
-const GRADE_BOOKMARKLET='javascript:'+encodeURIComponent('('+grGrabber.toString()+')();void 0');
+function grLsRead(){
+  /* Runs on any Learning Suite page. The Grade Summary page carries every
+     current course's whole gradebook (assignments, scores, category weights,
+     drop rules) as JSON handed to its own script, so one fetch of that page
+     gives all of them. Returns a Promise of the same block the Canvas side
+     makes, or rejects with a reason. */
+  var seg=/^\/(\.[^\/]+)\//.exec(location.pathname);
+  var base=seg?'/'+seg[1]:'';
+  var unesc=function(s){ var d=document.createElement('textarea'); d.innerHTML=String(s==null?'':s); return d.value; };
+  return fetch(base+'/student/top/summary',{credentials:'same-origin'}).then(function(r){
+    if(!r.ok) throw new Error('Grade Summary answered '+r.status);
+    return r.text();
+  }).then(function(html){
+    var i=html.indexOf('[{"sectionNumber"'), cp=html.lastIndexOf('currentPeriod');
+    if(i<0 || cp<0) throw new Error('signed out, or Learning Suite changed its Grade Summary page');
+    var j=html.lastIndexOf(']',cp), all=JSON.parse(html.slice(i,j+1));
+    var out={src:'ls',host:location.hostname,at:new Date().toISOString(),courses:[]};
+    all.forEach(function(c){
+      var gd=c.gradeData; if(!gd || !gd.categories) return;
+      var sc={}; (gd.scores||[]).forEach(function(s){ if(!s.deleted) sc[s.assignmentID]=s; });
+      var cats={}, uw=!!gd.useCategoryWeights;
+      var co={id:String((gd.categories[0]||{}).courseID||c.href||c.displayString), name:unesc(c.displayString),
+              code:'', weighted:uw, groups:[], rows:[]};
+      gd.categories.forEach(function(k){
+        var t=unesc(k.title); cats[k.id]={t:t,eq:!!k.equalAssignWeight};
+        co.groups.push({name:t, w:uw?(+k.weight||0):0, low:+k.lowScoresToDrop||0, high:0, keep:[]});
+      });
+      /* What Learning Suite itself would show, worked out the same way it
+         does, so Protocol can say when the two disagree. */
+      var num=0, den=0, tE=0, tW=0;
+      gd.categories.forEach(function(k){
+        var g=co.groups.filter(function(x){ return x.name===cats[k.id].t; })[0], E=0, W=0, list=[];
+        gd.assignments.forEach(function(a){
+          if(a.categoryID!==k.id || !a.graded || a.includeScoreInFinalGrade===false) return;
+          var s=sc[a.gbAssignmentID]; if(s && s.excuse) return;
+          var pts=+a.points||0, xc=!!a.extraCredit;
+          if(!(pts>0)) return;
+          var w=uw?(cats[k.id].eq?1:(+a.weight||0)):pts;
+          var got=(s && s.score!=null && s.score!=='')?+s.score:null;
+          var id='ls:'+a.gbAssignmentID;
+          if(a.allowScoreDrop===false) g.keep.push(id);
+          var row={id:id,text:unesc(a.name),grp:cats[k.id].t,got:got,pts:pts,due:a.dueDate?String(a.dueDate).slice(0,10):null};
+          if(w!==pts) row.w=w;
+          if(xc) row.xc=true;
+          co.rows.push(row);
+          if(got!=null) list.push({got:got,pts:pts,w:w,xc:xc,keep:a.allowScoreDrop===false});
+        });
+        var norm=list.filter(function(x){ return !x.xc; });
+        var cand=norm.filter(function(x){ return !x.keep; }).sort(function(a,b){ return a.got/a.pts-b.got/b.pts; });
+        var nd=Math.min(g.low,Math.max(0,norm.length-1)), dropped=cand.slice(0,nd);
+        norm.forEach(function(x){ if(dropped.indexOf(x)<0){ E+=x.got/x.pts*x.w; W+=x.w; } });
+        list.forEach(function(x){ if(x.xc) E+=x.got/x.pts*x.w; });
+        if(uw){ if(W>0){ num+=g.w*E/W; den+=g.w; } } else { tE+=E; tW+=W; }
+      });
+      var cur=uw?(den>0?num/den*100:null):(tW>0?tE/tW*100:null);
+      if(cur!=null) co.cur=Math.round(cur*100)/100;
+      out.courses.push(co);
+    });
+    if(!out.courses.length) throw new Error('no Learning Suite course has a gradebook this term');
+    return out;
+  });
+}
+const GRADE_BOOKMARKLET='javascript:'+encodeURIComponent('('+grGrabber.toString()+')('+grLsRead.toString()+');void 0');
+/* The same Learning Suite reader as a userscript (Tampermonkey on a computer,
+   the Userscripts app in Safari on a phone). It runs by itself whenever you
+   open any Learning Suite page, at most every 30 minutes, and hands the
+   grades to your sync Worker, where Protocol picks them up next time it
+   opens. It carries your sync address and key, so it is built here rather
+   than published anywhere. */
+function grUserscript(){
+  const sc=syncCfg(); if(!sc.url || !sc.key) return null;
+  let host=''; try{ host=new URL(sc.url).hostname; }catch(e){ return null; }
+  return ['// ==UserScript==',
+    '// @name         Protocol: Learning Suite grades',
+    '// @namespace    protocol',
+    '// @version      1',
+    '// @description  Sends your Learning Suite grades to Protocol when you open Learning Suite.',
+    '// @match        https://learningsuite.byu.edu/*',
+    '// @grant        GM_xmlhttpRequest',
+    '// @grant        GM.xmlHttpRequest',
+    '// @connect      '+host,
+    '// @run-at       document-idle',
+    '// @noframes',
+    '// ==/UserScript==',
+    '(function(){',
+    '  var WORKER='+JSON.stringify(sc.url.replace(/\/+$/,''))+', KEY='+JSON.stringify(sc.key)+';',
+    '  var EVERY=30*60*1000, last=0;',
+    '  try{ last=+localStorage.getItem("protocolLsGrades")||0; }catch(e){}',
+    '  if(Date.now()-last<EVERY) return;',
+    '  if(!/^\\/\\./.test(location.pathname)) return;   /* not signed in yet */',
+    '  function badge(t,bad){ var b=document.createElement("div"); b.textContent=t;',
+    '    b.style.cssText="position:fixed;z-index:2147483647;right:12px;bottom:12px;padding:8px 12px;border-radius:8px;font:13px sans-serif;color:#fff;background:"+(bad?"#b3261e":"#1f6f43")+";box-shadow:0 2px 8px rgba(0,0,0,.3)";',
+    '    document.body.appendChild(b); setTimeout(function(){ b.remove(); }, bad?8000:3500); }',
+    '  var send=(typeof GM_xmlhttpRequest!=="undefined")?GM_xmlhttpRequest:(typeof GM!=="undefined"&&GM.xmlHttpRequest);',
+    '  if(!send){ badge("Protocol: this userscript app cannot send requests", true); return; }',
+    '  ('+grLsRead.toString()+')().then(function(d){',
+    '    send({method:"POST", url:WORKER+"/lsgrades", data:JSON.stringify(d),',
+    '      headers:{"content-type":"application/json","x-sync-key":KEY},',
+    '      onload:function(r){ if(r.status===200){ try{ localStorage.setItem("protocolLsGrades",String(Date.now())); }catch(e){} badge("Protocol: Learning Suite grades sent"); }',
+    '        else badge("Protocol: Worker answered "+r.status+(r.status===404?" (needs the update)":""), true); },',
+    '      onerror:function(){ badge("Protocol: could not reach your Worker", true); }});',
+    '  }).catch(function(e){ badge("Protocol: "+(e.message||e), true); });',
+    '})();'].join('\n');
+}
 let GRPEND=null;      /* a grabbed block waiting for you to place a course or two */
 function grSyncParse(text){
   const t=String(text||'').trim();
@@ -8474,17 +8556,21 @@ function grSyncApply(d,picks){
     if(!lid || lid==='skip' || !listById(lid)){ if(lid==='skip') G.map[k]='skip'; else open++; skipped++; return; }
     G.map[k]=lid;
     const cfg=G.course[lid]||(G.course[lid]={});
-    if(src==='canvas'){
-      const gs=(c.groups||[]);
-      if(c.weighted && gs.some(g=>g.w>0)){ cfg.w={}; gs.forEach(g=>{ if(g.w>0) cfg.w[g.name]=g.w; }); cfg.wsrc='canvas'; }
-      else if(cfg.wsrc==='canvas'){ delete cfg.w; delete cfg.wsrc; }
+    if(Array.isArray(c.groups)){
+      /* The school's own setup wins, but only over what a sync put there:
+         weights or drops you typed by hand are left alone until a school
+         actually sends some. */
+      const gs=c.groups;
+      if(c.weighted && gs.some(g=>g.w>0)){ cfg.w={}; gs.forEach(g=>{ if(g.w>0) cfg.w[g.name]=g.w; }); cfg.wsrc=src; }
+      else if(cfg.wsrc){ delete cfg.w; delete cfg.wsrc; }
       const dr={}; gs.forEach(g=>{ if(g.low>0 || g.high>0) dr[g.name]={low:g.low, high:g.high, keep:g.keep||[]}; });
-      if(Object.keys(dr).length){ cfg.drop=dr; cfg.dsrc='canvas'; } else if(cfg.dsrc==='canvas'){ delete cfg.drop; delete cfg.dsrc; }
-      if(c.cur!=null) cfg.cur=+c.cur; else delete cfg.cur;
+      if(Object.keys(dr).length){ cfg.drop=dr; cfg.dsrc=src; } else if(cfg.dsrc){ delete cfg.drop; delete cfg.dsrc; }
     }
+    if(c.cur!=null) cfg.cur=+c.cur; else delete cfg.cur;
     cfg.sync={src:src, at:d.at||new Date().toISOString()};
     const r=grImport(lid,(c.rows||[]).map(x=>({text:x.text, grp:x.grp||'', got:x.got==null?null:+x.got, pts:+x.pts,
-      due:x.due?String(x.due).slice(0,10):null, cv:src==='canvas'&&x.id?String(x.id):null, drop:!!x.drop, sync:true})));
+      due:x.due?String(x.due).slice(0,10):null, cv:x.id?String(x.id):null, drop:!!x.drop, sync:true,
+      w:(x.w!=null && isFinite(+x.w))?+x.w:null, xc:!!x.xc})));
     added+=r.added; updated+=r.updated; changed+=r.changed; scored+=r.scored; courses++;
   });
   return {courses:courses, added:added, updated:updated, skipped:skipped, changed:changed, scored:scored, open:open};
@@ -8528,7 +8614,7 @@ function gradesSync(manual){
       delete a.notoken; delete a.toldExpired; GRAUTOERR=null;
       const res=grSyncApply(d,null);
       a.last=Date.now(); a.n=res.courses;
-      if(res.open){ GRPEND={d:d}; }
+      if(res.open){ GRPEND={d:d}; } else if(GRPEND && GRPEND.d.src===d.src) GRPEND=null;
       save(S); grRepaint();
       const bits=[];
       if(res.scored) bits.push(res.scored+(res.scored===1?' new score':' new scores'));
@@ -8556,6 +8642,30 @@ function gradesSync(manual){
     })
     .then(v=>{ grAutoBusy=false; return v; });
 }
+let lsGrBusy=false;
+function lsGradesSync(manual){
+  const sc=syncCfg(), a=grAuto();
+  if(!sc.url || !sc.key || lsGrBusy || !window.fetch) return Promise.resolve('skip');
+  lsGrBusy=true;
+  return fetch(sc.url+'/lsgrades',{headers:{'x-sync-key':sc.key},cache:'no-store'})
+    .then(r=>r.ok?r.json():null)
+    .then(d=>{
+      if(!d || !Array.isArray(d.courses)){ if(manual) toast('Learning Suite: nothing sent yet. Open Learning Suite with the userscript on'); return 'none'; }
+      if(d.at===a.lsAt && !manual) return 'same';
+      const res=grSyncApply(d,null);
+      a.lsAt=d.at; a.lsLast=Date.now();
+      if(res.open) GRPEND={d:d}; else if(GRPEND && GRPEND.d.src===d.src) GRPEND=null;
+      save(S); grRepaint();
+      const bits=[];
+      if(res.scored) bits.push(res.scored+(res.scored===1?' new score':' new scores'));
+      if(res.open) bits.push('pick a list for '+res.open+(res.open===1?' course':' courses')+' (Settings, Grades)');
+      if(bits.length) toast('Learning Suite: '+bits.join(', '));
+      else if(manual) toast('Learning Suite: up to date as of '+grAgo(d.at));
+      return 'ok';
+    })
+    .catch(()=>'error')
+    .then(v=>{ lsGrBusy=false; return v; });
+}
 function grAutoHTML(){
   const a=grAuto(), on=a.last && !a.notoken;
   const stat=a.notoken?'Off \u2014 no Canvas token on your Worker yet.'
@@ -8568,7 +8678,16 @@ function grAutoHTML(){
       `1. In Canvas: Account, Settings, <b>+ New Access Token</b>. Purpose: Protocol. Expiry: as far out as it lets you (BYU caps it at 30 days, so this is a monthly redo). Copy the token (Canvas shows it once).<br>`+
       `2. In Cloudflare: Workers &amp; Pages, protocol-sync, Settings, Variables and Secrets, <b>Add</b>. Type Secret, name <b>CANVAS_TOKEN</b>, paste the token, Deploy.<br>`+
       `3. Tap Check now below.<br>The token stays on your Worker and is never stored in the app or your synced data. Delete it in Canvas any time to cut access.</p></div></details>`)+
-    `<button class="reset grbtn" type="button" id="grauto">Check now</button></div>`;
+    `<button class="reset grbtn" type="button" id="grauto">Check now</button></div>`+
+    `<div class="grc grpaste"><div class="grname"><b>LEARNING SUITE AUTO-SYNC</b></div>`+
+    `<p class="grhint">${a.lsAt?esc('On \u00b7 last sent from Learning Suite '+grAgo(a.lsAt)+'.'):'Off until the userscript sends its first batch.'} `+
+    `Learning Suite has no way in for a server, so a userscript does it from your browser: whenever you open any Learning Suite page, it reads every course\u2019s grades (at most every 30 minutes) and leaves them on your Worker for Protocol.</p>`+
+    `<details class="grdet"><summary>Set it up</summary><div class="grin"><p class="grhint">`+
+      `1. Install <b>Tampermonkey</b> in your computer\u2019s browser (or the free <b>Userscripts</b> app for Safari on iPhone).<br>`+
+      `2. Tap <b>Copy the userscript</b> below. In Tampermonkey: Create a new script, select all, paste, save.<br>`+
+      `3. Open Learning Suite. A green note in the corner says the grades were sent; Protocol files them the next time it opens.<br>`+
+      `The script holds your sync key, so keep it to your own devices.</p></div></details>`+
+    `<button class="reset grbtn" type="button" id="grus">Copy the userscript</button></div>`;
 }
 
 /* ---- the score sheet: one assignment, or a score added by hand ---- */
@@ -8671,7 +8790,7 @@ document.addEventListener('click',e=>{
 /* ---- the Grades settings page ---- */
 const GROPEN=new Set();
 function grRowScore(r,dropped){
-  if(r.got!=null && r.pts>0) return `<span class="grrs${dropped?' dr':''}">${esc(grFmt(r.got))}/${esc(grFmt(r.pts))}<i>${dropped?'dropped':esc(grPct(r.got/r.pts*100))}</i></span>`;
+  if(r.got!=null && r.pts>0) return `<span class="grrs${dropped?' dr':''}">${esc(grFmt(r.got))}/${esc(grFmt(r.pts))}<i>${dropped?'dropped':r.xc?'extra credit':esc(grPct(r.got/r.pts*100))}</i></span>`;
   return `<span class="grrs up">\u2014/${esc(grFmt(r.pts||0))}<i>upcoming</i></span>`;
 }
 function grCardHTML(l){
@@ -8683,7 +8802,7 @@ function grCardHTML(l){
     (c.rows.length?'Nothing graded yet':'No scores yet');
   const dn=c.dropped.size;
   const syncLine=cfg.sync?`<div class="grsub grsync">${cfg.sync.src==='ls'?'Learning Suite':'Canvas'} sync ${esc(grAgo(cfg.sync.at))}`+
-    (cfg.cur!=null?` \u00b7 Canvas shows ${esc(grPct(+cfg.cur))}`+(c.pct!=null&&Math.abs(c.pct-cfg.cur)>=0.5?' (they differ: check weights)':''):'')+
+    (cfg.cur!=null?` \u00b7 ${cfg.sync.src==='ls'?'Learning Suite':'Canvas'} shows ${esc(grPct(+cfg.cur))}`+(c.pct!=null&&Math.abs(c.pct-cfg.cur)>=0.5?' (they differ: check weights)':''):'')+
     (dn?` \u00b7 ${dn} dropped`:'')+`</div>`:(dn?`<div class="grsub grsync">${dn} dropped</div>`:'');
   const rows=c.rows.slice().sort((a,b)=>(b.u||b.t||0)-(a.u||a.t||0));
   const list=rows.length?rows.map(r=>
@@ -8755,7 +8874,7 @@ function paintGrades(){
   m.innerHTML=pend+cs.map(grCardHTML).join('')+
     grAutoHTML()+
     `<div class="grc grpaste"><div class="grname"><b>SYNC BY BOOKMARK</b></div>`+
-    `<p class="grhint">For Learning Suite, or Canvas without a token. Copy the grade grabber and save it as a bookmark. Then, signed in: on Canvas, tap it on any page and it reads <b>every</b> course at once; on Learning Suite, open a course\u2019s Grades page and tap it. Tap <b>Copy for Protocol</b> and paste below. Weights and drop rules come over from Canvas too.</p>`+
+    `<p class="grhint">For Learning Suite, or Canvas without a token. Copy the grade grabber and save it as a bookmark. Then, signed in: on Canvas, tap it on any page and it reads <b>every</b> course at once; on Learning Suite, tap it on any page and it reads every course too. Tap <b>Copy for Protocol</b> and paste below. Weights and drop rules come over from Canvas too.</p>`+
     `<button class="reset grbtn" type="button" id="grgrab">Copy the grade grabber</button></div>`+
     `<div class="grc grpaste"><div class="grname"><b>PASTE SCORES</b></div>`+
     `<p class="grhint">Paste what the grabber copied (the course is picked for you), or one per line like <i>Quiz 3  18/20  Quizzes</i>, or a Canvas grades page. Ungraded work shown as <i>-/20</i> is kept as upcoming.</p>`+
@@ -8803,7 +8922,22 @@ function paintGrades(){
       toast(ok?'Copied \u00b7 make a bookmark and paste this in as its address':'Select the box and copy it by hand');
       return;
     }
-    if(e.target.closest('#grauto')){ gradesSync(true); return; }
+    if(e.target.closest('#grauto')){ gradesSync(true).then(()=>lsGradesSync(true)); return; }
+    if(e.target.closest('#grus')){
+      const us=grUserscript();
+      if(!us){ toast('Set up Sync first: the script sends to your Worker'); return; }
+      let ok=false;
+      try{ if(navigator.clipboard){ navigator.clipboard.writeText(us); ok=true; } }catch(err){}
+      if(!ok){
+        const ta=document.createElement('textarea'); ta.value=us;
+        ta.style.cssText='position:fixed;left:5%;top:20%;width:90%;height:40%;z-index:99;';
+        document.body.appendChild(ta); ta.select();
+        try{ ok=document.execCommand('copy'); }catch(err){}
+        setTimeout(()=>ta.remove(), ok?0:20000);
+      }
+      toast(ok?'Copied \u00b7 paste it into a new Tampermonkey script':'Select the box and copy it by hand');
+      return;
+    }
     if(e.target.closest('#grpcan')){ GRPEND=null; paintGrades(); return; }
     if(e.target.closest('#grpfin')){
       if(!GRPEND) return;
@@ -14324,6 +14458,7 @@ function syncPull(){
       if(r!=='error' && digestStale()) syncPush();
       if(r!=='error') canvasSync(false);   /* after the pull, so it files into the newest state */
       if(r!=='error') gradesSync(false);
+      if(r!=='error') lsGradesSync(false);
       if(r!=='error') lsSync(false);
       if(r!=='error') inboxSync();         /* same reason */
     });
@@ -14343,6 +14478,7 @@ function syncPull(){
     if(r!=='error' && digestStale()) syncPush();
     if(r!=='error') canvasSync(false);
     if(r!=='error') gradesSync(false);
+    if(r!=='error') lsGradesSync(false);
     if(r!=='error') lsSync(false);
     if(r!=='error') inboxSync();
   });
@@ -14420,6 +14556,7 @@ document.getElementById('bkrestore').addEventListener('click',()=>{
    rather than presenting a guess as a date. The letter on 09.15-a is order
    only; whether other builds preceded it that day is also not recorded. */
 const CHANGELOG=[
+  {v:'2026.12.03-e', note:"LEARNING SUITE GRADES, ALL COURSES, ON THEIR OWN. Learning Suite\u2019s Grade Summary page carries every course\u2019s whole gradebook, so the reader now takes it from there instead of guessing at one course\u2019s table: every assignment, score, category weight and drop rule, for all your Learning Suite courses at once, from any Learning Suite page. Checked against Learning Suite\u2019s own numbers (CHEM 106 94.84%, CHEM 107 91.39%, to the hundredth). New under Settings, Grades: a userscript for Tampermonkey (or the Userscripts app on iPhone) that does this by itself whenever you open Learning Suite and leaves the grades on your Worker, so Protocol files them the next time it opens with no tapping or pasting. The bookmark does the same thing by hand. Grades also learned two things Learning Suite uses: an assignment can carry its own weight inside its category (CHEM 107\u2019s exams), or every assignment can count equally; and extra credit adds to what you earned without adding to what is possible. Each synced course shows Learning Suite\u2019s own percent beside Protocol\u2019s. WORKER UPDATE (auto-deploys from main)."},
   {v:'2026.12.03-d', note:"FIX: Canvas auto-sync failed with 403. Canvas refuses API calls that carry no User-Agent, and the Worker was not sending one; it now does. A Canvas refusal also now shows Canvas' own reason. WORKER UPDATE (auto-deploys from main)."},
   {v:'2026.12.03-c', note:"FIX: Canvas auto-sync kept saying there was no token after you had added one. Any failure after an earlier no-token answer reused that old message, so the real reason was hidden. Each check now reports its own result. No Worker update."},
   {v:'2026.12.03-b', note:"Canvas auto-sync: BYU caps student access tokens at 30 days, so the setup steps now say to pick the latest expiry it allows. When the token runs out, Protocol tells you once with a toast (even on a background check) and the Grades page says exactly what to redo: make a new token, paste it over CANVAS_TOKEN in Cloudflare. No Worker update."},
