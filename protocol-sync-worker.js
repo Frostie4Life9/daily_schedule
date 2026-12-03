@@ -213,9 +213,17 @@ async function canvasGet(host, token, path, budget) {
     if (budget.n-- <= 0) throw new Error('too many Canvas pages');
     const u = new URL(next);
     if (u.protocol !== 'https:' || u.hostname !== host) throw new Error('Canvas pointed somewhere else');
-    const r = await fetch(u.toString(), { headers: { authorization: 'Bearer ' + token, accept: 'application/json' }, redirect: 'manual' });
+    const r = await fetch(u.toString(), { headers: { authorization: 'Bearer ' + token, accept: 'application/json',
+      /* Canvas answers 403 to API calls with no User-Agent, and a Worker's
+         fetch sends none unless told to. */
+      'user-agent': 'protocol-sync/1.0 (personal grade sync)' }, redirect: 'manual' });
     if (r.status === 401) { const e = new Error('Canvas refused the token (expired or deleted?)'); e.code = 401; throw e; }
-    if (!r.ok) throw new Error('Canvas answered ' + r.status + ' for ' + path.split('?')[0]);
+    if (!r.ok) {
+      let why = '';
+      try { const t = (await r.text()).replace(/^while\(1\);/, ''); const j = JSON.parse(t);
+        why = (j.errors && j.errors[0] && j.errors[0].message) || j.message || ''; } catch (e) {}
+      throw new Error('Canvas answered ' + r.status + ' for ' + path.split('?')[0] + (why ? ': ' + String(why).slice(0, 160) : ''));
+    }
     const d = JSON.parse((await r.text()).replace(/^while\(1\);/, ''));
     out = out.concat(Array.isArray(d) ? d : [d]);
     next = null;
