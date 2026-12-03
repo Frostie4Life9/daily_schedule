@@ -51,6 +51,16 @@
       drop what it took. GET /inbox lists what is waiting. Each entry is
       capped at 300 characters and the inbox at 100 entries.
 
+   CANVAS GRADES (added 2026-12-03)
+      GET /grades with header x-sync-key (the SECRET). The Worker asks the
+      Canvas API for every current course (scores, groups, weights, drop
+      rules) and returns the same JSON the grade grabber bookmark makes.
+      Needs a Secret named CANVAS_TOKEN: Canvas > Account > Settings >
+      + New Access Token. The token only ever goes to CANVAS_HOST
+      (default byu.instructure.com; any other must end in
+      .instructure.com), never comes back out, and is not stored in your
+      synced state. Without it, /grades answers 404 {notoken:true}.
+
    Verify it works: opening the URL in a browser should return
    {"error":"unauthorized"} — that is the correct response. It means
    the Worker is live and refusing requests without the key.
@@ -192,6 +202,65 @@ async function lsFeed(request) {
   });
 }
 
+/* ---- Canvas grades, read with your own access token ---- */
+function canvasHost(env) {
+  const h = String(env.CANVAS_HOST || 'byu.instructure.com').trim().toLowerCase();
+  return /^[a-z0-9-]+(\.[a-z0-9-]+)*\.instructure\.com$/.test(h) ? h : null;
+}
+async function canvasGet(host, token, path, budget) {
+  let next = 'https://' + host + path, out = [];
+  while (next) {
+    if (budget.n-- <= 0) throw new Error('too many Canvas pages');
+    const u = new URL(next);
+    if (u.protocol !== 'https:' || u.hostname !== host) throw new Error('Canvas pointed somewhere else');
+    const r = await fetch(u.toString(), { headers: { authorization: 'Bearer ' + token, accept: 'application/json' }, redirect: 'manual' });
+    if (r.status === 401) { const e = new Error('Canvas refused the token (expired or deleted?)'); e.code = 401; throw e; }
+    if (!r.ok) throw new Error('Canvas answered ' + r.status + ' for ' + path.split('?')[0]);
+    const d = JSON.parse((await r.text()).replace(/^while\(1\);/, ''));
+    out = out.concat(Array.isArray(d) ? d : [d]);
+    next = null;
+    String(r.headers.get('link') || '').split(',').forEach(p => { const m = /<([^>]+)>;\s*rel="next"/.exec(p); if (m) next = m[1]; });
+  }
+  return out;
+}
+async function canvasGrades(env) {
+  const token = String(env.CANVAS_TOKEN || '').trim();
+  if (!token) return reply({ error: 'no Canvas token set on the Worker', notoken: true }, 404);
+  const host = canvasHost(env);
+  if (!host) return reply({ error: 'CANVAS_HOST must be a *.instructure.com address' }, 500);
+  const budget = { n: 40 };   /* the free plan allows 50 fetches per request */
+  let cs;
+  try { cs = await canvasGet(host, token, '/api/v1/courses?enrollment_state=active&include[]=total_scores&per_page=100', budget); }
+  catch (e) { return reply({ error: String(e.message || e), badtoken: e.code === 401 }, 502); }
+  cs = cs.filter(c => c && c.id && c.name && !c.access_restricted_by_date);
+  const out = { src: 'canvas', host: host, at: new Date().toISOString(), auto: true, courses: [] }, bad = [];
+  const all = await Promise.all(cs.map(c =>
+    canvasGet(host, token, '/api/v1/courses/' + c.id + '/assignment_groups?include[]=assignments&include[]=submission&exclude_response_fields[]=description&exclude_response_fields[]=rubric&per_page=100', budget)
+      .then(gs => ({ c: c, gs: gs }), e => ({ c: c, gs: [], err: String(e.message || e) }))));
+  all.forEach(x => {
+    const c = x.c, en = (c.enrollments || []).filter(e => /student/i.test(e.type || e.role || ''))[0] || {};
+    const co = { id: String(c.id), name: c.name, code: c.course_code || '', weighted: !!c.apply_assignment_group_weights,
+      cur: en.computed_current_score == null ? null : en.computed_current_score, groups: [], rows: [] };
+    if (x.err) { bad.push(c.course_code || c.name); co.err = x.err; }
+    (x.gs || []).forEach(g => {
+      const r = g.rules || {};
+      co.groups.push({ name: g.name, w: +g.group_weight || 0, low: +r.drop_lowest || 0, high: +r.drop_highest || 0, keep: (r.never_drop || []).map(String) });
+      (g.assignments || []).forEach(a => {
+        if (a.omit_from_final_grade || a.workflow_state === 'unpublished') return;
+        const sub = a.submission || {}, pts = +a.points_possible || 0;
+        if (!(pts > 0) || sub.excused) return;
+        const got = (sub.score == null || sub.workflow_state === 'pending_review') ? null : +sub.score;
+        co.rows.push({ id: String(a.id), text: a.name, grp: g.name, got: got, pts: pts, due: a.due_at || null, late: !!sub.late, miss: !!sub.missing });
+      });
+    });
+    out.courses.push(co);
+  });
+  if (bad.length) out.partial = bad;
+  return new Response(JSON.stringify(out), {
+    headers: Object.assign({ 'content-type': 'application/json', 'cache-control': 'no-store' }, CORS)
+  });
+}
+
 export default {
   async fetch(request, env) {
     if (request.method === 'OPTIONS') {
@@ -275,6 +344,12 @@ export default {
     if (url.pathname === '/lsfeed') {
       if (request.method !== 'GET') return reply({ error: 'method not allowed' }, 405);
       return lsFeed(request);
+    }
+
+    // ---- Canvas grades, with the CANVAS_TOKEN secret ----
+    if (url.pathname === '/grades') {
+      if (request.method !== 'GET') return reply({ error: 'method not allowed' }, 405);
+      return canvasGrades(env);
     }
 
     // ---- Someday inbox (Siri / share sheet) ----

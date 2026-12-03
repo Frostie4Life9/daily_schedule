@@ -8284,13 +8284,14 @@ function parseGradeText(text){
 function grImport(lid,list){
   const G=grState(), l=listById(lid);
   const norm=s=>String(s||'').toLowerCase().replace(/\s+/g,' ').trim();
-  let added=0, updated=0, linked=0;
+  let added=0, updated=0, linked=0, changed=0, scored=0;
   list.forEach(a=>{
     if(!a.text || !(a.pts>0)) return;
     const item=l && (l.items||[]).find(i=>norm(i.text)===norm(a.text) && (!a.due || !itemDue(i) || itemDue(i)===a.due));
     let r=(a.cv && G.rows.find(x=>x.lid===lid && x.cv===a.cv)) ||
           G.rows.find(x=>x.lid===lid && ((item && x.it===item.id) || norm(x.text)===norm(a.text)));
     if(r){
+      const was=r.got;
       if(a.got!=null) r.got=a.got;
       else if(a.sync && r.cv && a.cv===r.cv) r.got=null;   /* Canvas took a score back (regrade, hidden) */
       r.pts=a.pts;
@@ -8298,6 +8299,7 @@ function grImport(lid,list){
       if(a.sync){ r.text=a.text; if(a.drop) r.drop=true; else delete r.drop; }
       if(a.cv) r.cv=a.cv;
       if(item && !r.it){ r.it=item.id; linked++; }
+      if(r.got!==was){ changed++; if(r.got!=null) scored++; }
       updated++;
     } else {
       r={id:newId('g'), lid:lid, text:a.text, got:(a.got==null?null:a.got), pts:a.pts, t:Date.now()};
@@ -8305,11 +8307,11 @@ function grImport(lid,list){
       if(a.cv) r.cv=a.cv;
       if(a.drop) r.drop=true;
       if(item){ r.it=item.id; linked++; }
-      G.rows.push(r); added++;
+      G.rows.push(r); added++; if(r.got!=null) scored++;
     }
     r.u=Date.now();
   });
-  return {added:added, updated:updated, linked:linked};
+  return {added:added, updated:updated, linked:linked, changed:changed, scored:scored};
 }
 
 /* ---- the grade grabber ----
@@ -8466,10 +8468,10 @@ function grSyncPlace(src,c){
 function grSyncApply(d,picks){
   const G=grState(); G.map=G.map||{};
   const src=d.src==='ls'?'ls':'canvas';
-  let courses=0, added=0, updated=0, skipped=0;
+  let courses=0, added=0, updated=0, skipped=0, changed=0, scored=0, open=0;
   d.courses.forEach(c=>{
     const k=grSyncKey(src,c), lid=picks&&picks[k]!==undefined?picks[k]:grSyncPlace(src,c);
-    if(!lid || lid==='skip' || !listById(lid)){ if(lid==='skip') G.map[k]='skip'; skipped++; return; }
+    if(!lid || lid==='skip' || !listById(lid)){ if(lid==='skip') G.map[k]='skip'; else open++; skipped++; return; }
     G.map[k]=lid;
     const cfg=G.course[lid]||(G.course[lid]={});
     if(src==='canvas'){
@@ -8483,9 +8485,9 @@ function grSyncApply(d,picks){
     cfg.sync={src:src, at:d.at||new Date().toISOString()};
     const r=grImport(lid,(c.rows||[]).map(x=>({text:x.text, grp:x.grp||'', got:x.got==null?null:+x.got, pts:+x.pts,
       due:x.due?String(x.due).slice(0,10):null, cv:src==='canvas'&&x.id?String(x.id):null, drop:!!x.drop, sync:true})));
-    added+=r.added; updated+=r.updated; courses++;
+    added+=r.added; updated+=r.updated; changed+=r.changed; scored+=r.scored; courses++;
   });
-  return {courses:courses, added:added, updated:updated, skipped:skipped};
+  return {courses:courses, added:added, updated:updated, skipped:skipped, changed:changed, scored:scored, open:open};
 }
 function grSyncRun(d){
   const src=d.src==='ls'?'ls':'canvas';
@@ -8494,6 +8496,71 @@ function grSyncRun(d){
   const r=grSyncApply(d,null); GRPEND=null;
   save(S); grRepaint();
   toast(r.courses+' course'+(r.courses===1?'':'s')+' synced \u00b7 '+(r.added?r.added+' new, ':'')+r.updated+' updated');
+}
+
+/* ---- Canvas grades on their own: the Worker's /grades route ----
+   With a CANVAS_TOKEN secret on the Worker, the Worker reads Canvas for you
+   and this runs on open, at most every three hours, the same way the Canvas
+   feed does. Courses already placed file straight in; a new one waits under
+   Grades for you to pick its list. The token never reaches this device. */
+const GRADES_EVERY=3*3600*1000;
+let grAutoBusy=false, GRAUTOERR=null;
+function grAuto(){ const G=grState(); return G.auto||(G.auto={}); }
+function gradesSync(manual){
+  const sc=syncCfg(), a=grAuto();
+  if(!sc.url || !sc.key){ if(manual) toast('Auto-sync goes through your sync Worker. Set up Sync first'); return Promise.resolve('nosync'); }
+  if(!manual){
+    if(a.notoken && Date.now()-(a.tried||0)<24*3600*1000) return Promise.resolve('notoken');
+    if(a.last && Date.now()-a.last<GRADES_EVERY) return Promise.resolve('fresh');
+    if(Date.now()-(a.tried||0)<15*60000) return Promise.resolve('wait');
+  }
+  if(grAutoBusy || !window.fetch) return Promise.resolve('busy');
+  grAutoBusy=true; a.tried=Date.now();
+  if(manual){ GRAUTOERR=null; toast('Checking Canvas grades\u2026'); }
+  return fetch(sc.url+'/grades',{headers:{'x-sync-key':sc.key},cache:'no-store'})
+    .then(r=>r.text().then(t=>{
+      let j=null; try{ j=JSON.parse(t); }catch(e){}
+      if(!r.ok){ const e=new Error((j&&j.error)||('HTTP '+r.status)); e.notoken=!!(j&&j.notoken); throw e; }
+      if(!j || !Array.isArray(j.courses)) throw new Error('your Worker has not picked up the grades update yet');
+      return j;
+    }))
+    .then(d=>{
+      delete a.notoken; GRAUTOERR=null;
+      const res=grSyncApply(d,null);
+      a.last=Date.now(); a.n=res.courses;
+      if(res.open){ GRPEND={d:d}; }
+      save(S); grRepaint();
+      const bits=[];
+      if(res.scored) bits.push(res.scored+(res.scored===1?' new score':' new scores'));
+      if(res.open) bits.push('pick a list for '+res.open+(res.open===1?' course':' courses')+' (Settings, Grades)');
+      if(bits.length) toast('Grades: '+bits.join(', '));
+      else if(manual) toast('Grades: '+res.courses+' course'+(res.courses===1?'':'s')+' up to date');
+      return 'ok';
+    })
+    .catch(err=>{
+      GRAUTOERR=String((err&&err.message)||err||'failed');
+      if(/failed to fetch|load failed|networkerror/i.test(GRAUTOERR)) GRAUTOERR='could not reach your Worker';
+      if(err && err.notoken){ a.notoken=true; GRAUTOERR=null; }
+      save(S);
+      if(manual) toast(a.notoken?'No Canvas token on your Worker yet':'Grades: '+GRAUTOERR);
+      try{ paintGrades(); }catch(e){}
+      return 'error';
+    })
+    .then(v=>{ grAutoBusy=false; return v; });
+}
+function grAutoHTML(){
+  const a=grAuto(), on=a.last && !a.notoken;
+  const stat=a.notoken?'Off \u2014 no Canvas token on your Worker yet.'
+    : GRAUTOERR?'Last check failed: '+GRAUTOERR+'.'
+    : on?'On \u00b7 checked '+grAgo(new Date(a.last).toISOString())+', every few hours when you open the app.'
+    : 'Not checked yet.';
+  return `<div class="grc grpaste"><div class="grname"><b>CANVAS AUTO-SYNC</b></div>`+
+    `<p class="grhint">${esc(stat)}</p>`+
+    (on?'':`<details class="grdet"><summary>Turn it on</summary><div class="grin"><p class="grhint">`+
+      `1. In Canvas: Account, Settings, <b>+ New Access Token</b>. Purpose: Protocol. Leave the expiry blank or set it past the semester. Copy the token (Canvas shows it once).<br>`+
+      `2. In Cloudflare: Workers &amp; Pages, protocol-sync, Settings, Variables and Secrets, <b>Add</b>. Type Secret, name <b>CANVAS_TOKEN</b>, paste the token, Deploy.<br>`+
+      `3. Tap Check now below.<br>The token stays on your Worker and is never stored in the app or your synced data. Delete it in Canvas any time to cut access.</p></div></details>`)+
+    `<button class="reset grbtn" type="button" id="grauto">Check now</button></div>`;
 }
 
 /* ---- the score sheet: one assignment, or a score added by hand ---- */
@@ -8678,8 +8745,9 @@ function paintGrades(){
       `<button class="reset grbtn" type="button" id="grpcan">Cancel</button></div>`;
   }
   m.innerHTML=pend+cs.map(grCardHTML).join('')+
-    `<div class="grc grpaste"><div class="grname"><b>SYNC FROM CANVAS OR LEARNING SUITE</b></div>`+
-    `<p class="grhint">Copy the grade grabber and save it as a bookmark. Then, signed in: on Canvas, tap it on any page and it reads <b>every</b> course at once; on Learning Suite, open a course\u2019s Grades page and tap it. Tap <b>Copy for Protocol</b> and paste below. Weights and drop rules come over from Canvas too.</p>`+
+    grAutoHTML()+
+    `<div class="grc grpaste"><div class="grname"><b>SYNC BY BOOKMARK</b></div>`+
+    `<p class="grhint">For Learning Suite, or Canvas without a token. Copy the grade grabber and save it as a bookmark. Then, signed in: on Canvas, tap it on any page and it reads <b>every</b> course at once; on Learning Suite, open a course\u2019s Grades page and tap it. Tap <b>Copy for Protocol</b> and paste below. Weights and drop rules come over from Canvas too.</p>`+
     `<button class="reset grbtn" type="button" id="grgrab">Copy the grade grabber</button></div>`+
     `<div class="grc grpaste"><div class="grname"><b>PASTE SCORES</b></div>`+
     `<p class="grhint">Paste what the grabber copied (the course is picked for you), or one per line like <i>Quiz 3  18/20  Quizzes</i>, or a Canvas grades page. Ungraded work shown as <i>-/20</i> is kept as upcoming.</p>`+
@@ -8727,6 +8795,7 @@ function paintGrades(){
       toast(ok?'Copied \u00b7 make a bookmark and paste this in as its address':'Select the box and copy it by hand');
       return;
     }
+    if(e.target.closest('#grauto')){ gradesSync(true); return; }
     if(e.target.closest('#grpcan')){ GRPEND=null; paintGrades(); return; }
     if(e.target.closest('#grpfin')){
       if(!GRPEND) return;
@@ -14246,6 +14315,7 @@ function syncPull(){
       if(rollover()) rebuild();        /* only if the server agrees it's a new day */
       if(r!=='error' && digestStale()) syncPush();
       if(r!=='error') canvasSync(false);   /* after the pull, so it files into the newest state */
+      if(r!=='error') gradesSync(false);
       if(r!=='error') lsSync(false);
       if(r!=='error') inboxSync();         /* same reason */
     });
@@ -14264,6 +14334,7 @@ function syncPull(){
     if(rollover()) rebuild();
     if(r!=='error' && digestStale()) syncPush();
     if(r!=='error') canvasSync(false);
+    if(r!=='error') gradesSync(false);
     if(r!=='error') lsSync(false);
     if(r!=='error') inboxSync();
   });
@@ -14341,6 +14412,7 @@ document.getElementById('bkrestore').addEventListener('click',()=>{
    rather than presenting a guess as a date. The letter on 09.15-a is order
    only; whether other builds preceded it that day is also not recorded. */
 const CHANGELOG=[
+  {v:'2026.12.03-a', note:"CANVAS GRADES SYNC ON THEIR OWN. Put a Canvas access token on your sync Worker once (Settings, Grades, Canvas auto-sync, Turn it on has the three steps) and Protocol pulls every course\u2019s scores, weights and drop rules each time you open the app, at most every three hours, with no bookmark and no pasting. New scores get a toast. A course it has not seen before waits under Grades for you to pick its list, once. The token lives only on the Worker as a secret: it is never sent to the app or saved in your synced data, and the Worker only ever sends it to Canvas. Delete the token in Canvas to cut access at any time. Learning Suite still uses the bookmark, since it has no way in for a server. WORKER UPDATE (auto-deploys from main) plus a CANVAS_TOKEN secret you add in Cloudflare."},
   {v:'2026.12.02-b', note:"GRADE SYNC FROM CANVAS AND LEARNING SUITE. Settings, Grades has a new Copy the grade grabber button. Save what it copies as a bookmark. On Canvas, signed in, tap the bookmark on any page: it asks Canvas for every current course at once, using the sign-in already in that tab (no token to make), and brings each assignment\u2019s score, points, group and due date, the group weights, and the drop rules like \u201Cdrop the lowest 2 quizzes\u201D. On Learning Suite, open a course\u2019s Grades page and tap it; it reads the scores off the page and keeps anything marked dropped. Tap Copy for Protocol and paste into the box under Grades. The first time, Protocol asks which list each course goes in (it guesses from your Canvas and Learning Suite links) and remembers. Syncing again updates scores in place, matched by Canvas\u2019 own id, so a renamed assignment is not doubled. DROPS: each course now has a Drops setting (filled from Canvas, or set from your syllabus), dropped scores show struck through and stop counting, and the card says how many. Each synced course also shows the percent Canvas itself reports, and flags it when Protocol\u2019s number differs by half a point or more. A curve a professor applies by hand is not in either system, so it will not show here. The Learning Suite reader was written without seeing that page\u2019s layout and has not been tried on a real course yet. No Worker update."},
   {v:'2026.12.02-a', note:"FIX: Sync showed HTTP 413 and stopped pushing. Your saved state had grown past the Worker's 512 KB limit; the limit is now 4 MB (KV allows 25 MB), so pushes land again with nothing lost \u2014 the unsent changes were kept on this device the whole time. If it ever does hit the limit, Sync now says how big it is and which parts are largest instead of a bare 413. WORKER UPDATE (auto-deploys from main)."},
   {v:'2026.12.01-a', note:"FIX: planning an assignment for today (swipe right, Today) showed nothing under Today. The 2026.11.28 change broke the planned-today copy so it failed to draw; it shows again, marked planned today, and still clears the moment you tick it. No Worker update."},
