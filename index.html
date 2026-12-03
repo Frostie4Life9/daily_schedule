@@ -8164,12 +8164,26 @@ function grRemove(id){
    possible-but-not-graded-yet (R) per group. A (already banked) and B (how much
    of the grade is still open) describe the final grade as A + B * x, where x is
    the average fraction you score on the work that is left. */
-function grCourse(lid){
-  const G=grState(), rows=G.rows.filter(r=>r.lid===lid), cfg=G.course[lid]||{}, w=cfg.w||{};
+/* ov is a what-if: {vals:{rowId:percent}, solve:rowId, x:percent}. Upcoming
+   work with a value counts as if scored; the row being solved gets x; when
+   something is being solved, upcoming work left blank is left out entirely
+   (an optional final you will skip). */
+function grCourse(lid,ov){
+  const G=grState(), base=G.rows.filter(r=>r.lid===lid), cfg=G.course[lid]||{}, w=cfg.w||{};
+  let rows=base;
+  if(ov){
+    rows=base.map(r=>{
+      if(r.got!=null || r.xc || !(r.pts>0)) return r;
+      if(ov.solve && r.id===ov.solve) return Object.assign({},r,{got:(+ov.x||0)/100*r.pts});
+      const v=ov.vals?ov.vals[r.id]:null;
+      if(v!=null && isFinite(+v)) return Object.assign({},r,{got:+v/100*r.pts});
+      return ov.solve?null:r;
+    }).filter(Boolean);
+  }
   const weighted=Object.keys(w).some(k=>+w[k]>0);
   const groups={};
   let tE=0, tP=0, n=0;
-  const dropped=grDrops(lid);
+  const dropped=grDrops(lid,rows);
   rows.forEach(r=>{
     if(dropped.has(r.id)) return;
     const k=weighted?(r.grp||'Other'):'All';
@@ -8196,7 +8210,7 @@ function grCourse(lid){
   let A=0, B=0;
   gs.forEach(g=>{ const T=g.P+g.R; if(T>0){ A+=g.w*g.E/T; B+=g.w*g.R/T; } else B+=g.w; });
   const unweighted=weighted?rows.filter(r=>!(+w[r.grp||'Other']>0)).length:0;
-  return {rows:rows, weighted:weighted, pct:den>0?num/den*100:null, n:n, tE:tE, tP:tP, dropped:dropped,
+  return {rows:base, weighted:weighted, pct:den>0?num/den*100:null, n:n, tE:tE, tP:tP, dropped:dropped,
           Wt:Wt, A:Wt?A/Wt:0, B:Wt?B/Wt:0, unweighted:unweighted};
 }
 /* Which scores do not count. Two sources: a row the school itself marked
@@ -8206,9 +8220,9 @@ function grCourse(lid){
    Canvas lists as never-drop, and always leaves at least one score standing.
    Canvas picks drops to give you the best total, which on equal-sized work is
    the same thing; on mixed sizes it can differ by a hair. */
-function grDrops(lid){
+function grDrops(lid,rowsIn){
   const G=grState(), cfg=G.course[lid]||{}, rules=cfg.drop||{}, out=new Set();
-  const rows=G.rows.filter(r=>r.lid===lid);
+  const rows=rowsIn||G.rows.filter(r=>r.lid===lid);
   rows.forEach(r=>{ if(r.drop) out.add(r.id); });
   Object.keys(rules).forEach(g=>{
     const ru=rules[g]||{}, low=+ru.low||0, high=+ru.high||0, keep=ru.keep||[];
@@ -8222,6 +8236,24 @@ function grDrops(lid){
     for(let i=pool.length-1,k=0;k<high && i>=0 && room>0;i--){ if(out.has(pool[i].id)) continue; out.add(pool[i].id); k++; room--; }
   });
   return out;
+}
+/* What-if solve: the lowest score on one assignment that reaches target,
+   with drops and weights applied exactly as for the real grade. */
+function grWhatIf(lid){
+  const cfg=grState().course[lid]||{}, vals={};
+  const up=new Set(grState().rows.filter(r=>r.lid===lid && r.got==null && !r.xc && r.pts>0).map(r=>r.id));
+  Object.keys(cfg.wi||{}).forEach(k=>{ if(up.has(k)) vals[k]=cfg.wi[k]; });
+  const solve=cfg.solve && up.has(cfg.solve) ? cfg.solve : null;
+  return {vals:vals, solve:solve, any:!!(solve || Object.keys(vals).length)};
+}
+function grSolve(lid,target){
+  const wi=grWhatIf(lid); if(!wi.solve) return null;
+  const f=x=>{ const p=grCourse(lid,{vals:wi.vals, solve:wi.solve, x:x}).pct; return p==null?-1:p; };
+  if(f(0)>=target-1e-9) return {kind:'secured', at0:f(0)};
+  if(f(100)<target-1e-9) return {kind:'out', at100:f(100)};
+  let lo=0, hi=100;
+  for(let i=0;i<40;i++){ const mid=(lo+hi)/2; if(f(mid)>=target-1e-9) hi=mid; else lo=mid; }
+  return {kind:'need', x:Math.ceil(hi*10)/10};
 }
 /* What would it take to finish at `target` percent? */
 function grNeed(c,target){
@@ -8845,8 +8877,36 @@ function grCardHTML(l){
     `<details class="grdet" data-grk="${esc(l.id)}:t"${open('t')}><summary>What do I need?</summary><div class="grin">`+
       `<div class="grtg">${GR_TARGETS.map(([n,v])=>`<button type="button" class="grchip${v===tg?' on':''}" data-grtg="${v}" data-glid="${esc(l.id)}">${esc(n)}<i>${v}%</i></button>`).join('')}</div>`+
       `<p class="grans">${ans}</p>`+
+      grWhatIfHTML(l,c,tg,tl)+
       `<p class="grhint">Counts only the upcoming work you have added here. Cutoffs are the usual A 93, A- 90, B+ 87 \u2014 your syllabus wins.</p>`+
     `</div></details>`+
+  `</div>`;
+}
+function grWhatIfHTML(l,c,tg,tl){
+  const up=c.rows.filter(r=>r.got==null && !r.xc && r.pts>0)
+    .sort((a,b)=>String(a.due||'9').localeCompare(String(b.due||'9')) || a.text.localeCompare(b.text));
+  if(!up.length) return '';
+  const cfg=grState().course[l.id]||{}, wi=grWhatIf(l.id);
+  let res='';
+  if(wi.solve){
+    const name=(up.find(r=>r.id===wi.solve)||{}).text||'it';
+    const sv=grSolve(l.id,tg);
+    const lead=Object.keys(wi.vals).length?'With the scores above, and anything left blank left out,':'Leaving everything else blank out,';
+    if(sv.kind==='need') res=`${lead} you need <b>${esc(grPct(sv.x))}</b> on <b>${esc(name)}</b> for <b>${esc(tl)}</b> (${tg}%).`;
+    else if(sv.kind==='secured') res=`${lead} <b>${esc(tl)}</b> is yours even with a 0 on <b>${esc(name)}</b> (you would be at ${esc(grPct(sv.at0))}).`;
+    else res=`${lead} even 100% on <b>${esc(name)}</b> only reaches ${esc(grPct(sv.at100))}, short of <b>${esc(tl)}</b>.`;
+  } else if(wi.any){
+    const p=grCourse(l.id,{vals:wi.vals}).pct;
+    res=p==null?'':`With those scores you would be at <b>${esc(grPct(p))}</b> (${esc(grLetter(p))}), counting what is still blank as not done yet.`;
+  }
+  return `<div class="grwi"><div class="grname"><b>WHAT IF</b></div>`+
+    `<p class="grhint">Type the score you expect on any upcoming work. Tap <b>Solve</b> on the one you want worked out; anything left blank is then left out, like an optional final.</p>`+
+    up.map(r=>{ const on=wi.solve===r.id, v=wi.vals[r.id];
+      return `<div class="grwirow${on?' on':''}"><span class="grwin">${esc(r.text)}${r.grp?`<small>${esc(r.grp)}</small>`:''}</span>`+
+        (on?`<span class="grwiq">?</span>`:`<input type="text" inputmode="decimal" data-grwi="${esc(l.id)}" data-grwid="${esc(r.id)}" value="${v!=null?esc(grFmt(+v)):''}" placeholder="%" aria-label="Expected percent on ${esc(r.text)}">`)+
+        `<button type="button" class="grsv${on?' on':''}" data-grsolve="${esc(l.id)}" data-grsid="${esc(r.id)}">${on?'Solving':'Solve'}</button></div>`; }).join('')+
+    (res?`<p class="grans">${res}</p>`:'')+
+    (wi.any?`<button class="reset grbtn" type="button" data-grwiclr="${esc(l.id)}">Clear what-if</button>`:'')+
   `</div>`;
 }
 function paintGrades(){
@@ -8897,6 +8957,12 @@ function paintGrades(){
     b=e.target.closest('[data-gredit]'); if(b){ grSheetOpen({lid:b.dataset.glid, id:b.dataset.gredit}); return; }
     b=e.target.closest('[data-grtg]');
     if(b){ cfgOf(b.dataset.glid).tg=+b.dataset.grtg; save(S); paintGrades(); return; }
+    b=e.target.closest('[data-grsolve]');
+    if(b){ const c=cfgOf(b.dataset.grsolve), id=b.dataset.grsid;
+      if(c.solve===id) delete c.solve; else { c.solve=id; if(c.wi) delete c.wi[id]; }
+      GROPEN.add(b.dataset.grsolve+':t'); save(S); paintGrades(); return; }
+    b=e.target.closest('[data-grwiclr]');
+    if(b){ const c=cfgOf(b.dataset.grwiclr); delete c.wi; delete c.solve; GROPEN.add(b.dataset.grwiclr+':t'); save(S); paintGrades(); return; }
     b=e.target.closest('[data-grwadd]');
     if(b){
       const lid=b.dataset.grwadd, card=b.closest('.grc');
@@ -8970,6 +9036,10 @@ function paintGrades(){
     }
   });
   m.addEventListener('change',e=>{
+    const wi=e.target.closest('[data-grwi]');
+    if(wi){ const c=cfgOf(wi.dataset.grwi), v=grNum(wi.value); c.wi=c.wi||{};
+      if(v!=null && v>=0) c.wi[wi.dataset.grwid]=v; else delete c.wi[wi.dataset.grwid];
+      GROPEN.add(wi.dataset.grwi+':t'); save(S); paintGrades(); return; }
     const d=e.target.closest('[data-grd]');
     if(d){
       const c=cfgOf(d.dataset.grd), v=Math.max(0,Math.floor(grNum(d.value)||0)), g=d.dataset.grdg;
@@ -14556,6 +14626,7 @@ document.getElementById('bkrestore').addEventListener('click',()=>{
    rather than presenting a guess as a date. The letter on 09.15-a is order
    only; whether other builds preceded it that day is also not recorded. */
 const CHANGELOG=[
+  {v:'2026.12.03-f', note:"WHAT IF, per assignment. Under each course\u2019s What do I need?, every upcoming assignment is listed. Type the score you expect on any of them, and tap Solve on the one you want worked out: Protocol finds the lowest score on it that reaches the grade you picked, with that course\u2019s weights and drops applied exactly as for the real grade. Anything left blank is left out, which is how you ask about skipping an optional final. Without Solve, it shows where those scores would leave you. Clear what-if resets it. No Worker update."},
   {v:'2026.12.03-e', note:"LEARNING SUITE GRADES, ALL COURSES, ON THEIR OWN. Learning Suite\u2019s Grade Summary page carries every course\u2019s whole gradebook, so the reader now takes it from there instead of guessing at one course\u2019s table: every assignment, score, category weight and drop rule, for all your Learning Suite courses at once, from any Learning Suite page. Checked against Learning Suite\u2019s own numbers (CHEM 106 94.84%, CHEM 107 91.39%, to the hundredth). New under Settings, Grades: a userscript for Tampermonkey (or the Userscripts app on iPhone) that does this by itself whenever you open Learning Suite and leaves the grades on your Worker, so Protocol files them the next time it opens with no tapping or pasting. The bookmark does the same thing by hand. Grades also learned two things Learning Suite uses: an assignment can carry its own weight inside its category (CHEM 107\u2019s exams), or every assignment can count equally; and extra credit adds to what you earned without adding to what is possible. Each synced course shows Learning Suite\u2019s own percent beside Protocol\u2019s. WORKER UPDATE (auto-deploys from main)."},
   {v:'2026.12.03-d', note:"FIX: Canvas auto-sync failed with 403. Canvas refuses API calls that carry no User-Agent, and the Worker was not sending one; it now does. A Canvas refusal also now shows Canvas' own reason. WORKER UPDATE (auto-deploys from main)."},
   {v:'2026.12.03-c', note:"FIX: Canvas auto-sync kept saying there was no token after you had added one. Any failure after an earlier no-token answer reused that old message, so the real reason was hidden. Each check now reports its own result. No Worker update."},
@@ -14964,6 +15035,15 @@ header.gh .title{ font-family:'Fraunces',Georgia,serif; font-style:italic; font-
 .grpaste textarea{height:auto;padding:10px 12px;line-height:1.4;resize:vertical;}
 .grpaste .grbtn{margin-bottom:12px;}
 .grsync{margin-top:-4px;color:var(--dimmer);font-size:11.5px;}
+.grwi{margin:4px 0 12px;padding-top:10px;border-top:1px solid var(--hair);}
+.grwirow{display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--hair);font-size:14px;}
+.grwirow.on{color:var(--school);}
+.grwin{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.grwin small{display:block;font-size:11px;color:var(--dimmer);}
+.grwirow input{width:64px;height:36px;text-align:right;}
+.grwiq{width:64px;text-align:center;font-weight:600;}
+.grsv{height:36px;padding:0 10px;border-radius:18px;border:1px solid rgba(255,255,255,.12);background:#15171C;color:var(--dim);font:inherit;font-size:12.5px;cursor:pointer;}
+.grsv.on{border-color:rgba(167,139,250,.55);color:var(--school);}
 .grrs.dr{color:var(--dimmer);text-decoration:line-through;}
 .grrs.dr i{text-decoration:none;}
 .grpend{border-color:rgba(167,139,250,.55);}
