@@ -9090,7 +9090,10 @@ function paintGrades(){
   });
   m.addEventListener('change',e=>{
     const wi=e.target.closest('[data-grwi]');
-    if(wi){ const c=cfgOf(wi.dataset.grwi), v=grNum(wi.value), pts=+wi.dataset.grwp; c.wi=c.wi||{};
+    if(wi){ const c=cfgOf(wi.dataset.grwi), pts=+wi.dataset.grwp; c.wi=c.wi||{};
+      let v=grNum(wi.value);
+      /* Out-of values like 3.125 show as 3.13; typing what is shown means full marks, not 100.2%. */
+      if(v!=null && pts>0 && grFmt(v)===grFmt(pts)) v=pts;
       /* Typed as points, kept as a percent, so a change in what it is out of keeps its meaning. */
       if(v!=null && v>=0 && pts>0) c.wi[wi.dataset.grwid]=v/pts*100; else delete c.wi[wi.dataset.grwid];
       GROPEN.add(wi.dataset.grwi+':t'); save(S); paintGrades(); return; }
@@ -14682,6 +14685,7 @@ document.getElementById('bkrestore').addEventListener('click',()=>{
    rather than presenting a guess as a date. The letter on 09.15-a is order
    only; whether other builds preceded it that day is also not recorded. */
 const CHANGELOG=[
+  {v:'2026.12.03-i', note:"FIX: What if showed 100.2% when you typed full marks on work worth an odd amount (SmartWork is out of 3.125, shown as 3.13). Typing the number shown as the out-of now counts as exactly full marks. No Worker update."},
   {v:'2026.12.03-h', note:"GRADES BUTTON in the bar at the bottom, next to Today and Lists: one tap opens Grades from anywhere (it is still in Settings too). WHAT IF now takes points, not percents: type 23 beside /25 and the percent shows to the side. Solve answers in points too, like \u201Cyou need 22.7/25 (90.8%) on Exam 3\u201D, rounded up so the number shown is really enough. No Worker update."},
   {v:'2026.12.03-g', note:"Learning Suite: courses whose professor keeps grades on the course\u2019s own Grades tab instead of the gradebook (Grade Summary says \u201Cgradebook not set up\u201D, like PHSCS 107) now come through too. Learning Suite only hands that page out from some links, so the userscript also reads it whenever you open that course\u2019s Grades tab, sends right away even inside its 30-minute wait, and remembers the course so later runs from other pages keep it. A course with no scores visible is left out of a run instead of having its scores blanked. Re-copy the userscript (Settings, Grades) and paste it over the old one in Tampermonkey. No Worker update."},
   {v:'2026.12.03-f', note:"WHAT IF, per assignment. Under each course\u2019s What do I need?, every upcoming assignment is listed. Type the score you expect on any of them, and tap Solve on the one you want worked out: Protocol finds the lowest score on it that reaches the grade you picked, with that course\u2019s weights and drops applied exactly as for the real grade. Anything left blank is left out, which is how you ask about skipping an optional final. Without Solve, it shows where those scores would leave you. Clear what-if resets it. No Worker update."},
