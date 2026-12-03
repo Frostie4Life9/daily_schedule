@@ -8257,8 +8257,8 @@ function grWhatIf(lid){
   const solve=sl.length?sl:null;
   return {vals:vals, solve:solve, drop:drop, any:!!(solve || Object.keys(vals).length || Object.keys(drop).length)};
 }
-function grSolve(lid,target){
-  const wi=grWhatIf(lid); if(!wi.solve) return null;
+function grSolve(lid,target,wiIn){
+  const wi=wiIn||grWhatIf(lid); if(!wi.solve) return null;
   const f=x=>{ const p=grCourse(lid,{vals:wi.vals, solve:wi.solve, drop:wi.drop, x:x}).pct; return p==null?-1:p; };
   if(f(0)>=target-1e-9) return {kind:'secured', at0:f(0)};
   if(f(100)<target-1e-9) return {kind:'out', at100:f(100)};
@@ -8946,7 +8946,7 @@ function grWhatIfHTML(l,c,tg,tl){
   if(!up.length && !xcs.length) return '';
   const wi=grWhatIf(l.id), res=grWiRes(l,up,tg,tl,wi);
   return `<div class="grwi" data-grwibox="${esc(l.id)}"><div class="grname"><b>WHAT IF</b></div>`+
-    `<p class="grhint">Type the points you expect on any upcoming work, or drag its slider. Tap <b>Drop</b> to take one out of the grade entirely (an optional final, or one your syllabus drops). Tap <b>Solve</b> on what you want worked out (pick two, like an exam and the final, and it finds one score that works for both). Then drag the other sliders and the answer moves with them; anything left blank is left out.${xcs.length?' Tap <b>Count it</b> on extra credit you plan to do.':''}</p>`+
+    `<p class="grhint">Type the points you expect on any upcoming work. Tap <b>Drop</b> to take one out of the grade entirely (an optional final, or one your syllabus drops). Tap <b>Solve</b> on what you want worked out (pick two, like an exam and the final, and it finds one score that works for both). With two on Solve, a slider trades one against the other; anything left blank is left out.${xcs.length?' Tap <b>Count it</b> on extra credit you plan to do.':''}</p>`+
     up.map(r=>{ const on=!!(wi.solve && wi.solve.indexOf(r.id)>-1), v=wi.vals[r.id], dr=!!wi.drop[r.id];
       if(dr) return `<div class="grwirow dr"><span class="grwin">${esc(r.text)}${r.grp?`<small>${esc(r.grp)}</small>`:''}</span>`+
         `<span class="grwidr">dropped</span>`+
@@ -8958,13 +8958,58 @@ function grWhatIfHTML(l,c,tg,tl){
           `<span class="grwipc">${v!=null?esc(grPct(+v)):''}</span>`)+
         `<button type="button" class="grsv" data-grwdrop="${esc(l.id)}" data-grsid="${esc(r.id)}" aria-label="Drop ${esc(r.text)}">Drop</button>`+
         `<button type="button" class="grsv${on?' on':''}" data-grsolve="${esc(l.id)}" data-grsid="${esc(r.id)}">${on?'Solving':'Solve'}</button></div>`+
-        (on?'':`<input type="range" class="grwisl${v!=null?'':' unset'}" min="0" max="100" step="0.5" value="${v!=null?Math.max(0,Math.min(100,+v)):100}" data-grwsl="${esc(l.id)}" data-grwid="${esc(r.id)}" data-grwp="${esc(String(r.pts))}" aria-label="Percent on ${esc(r.text)}">`); }).join('')+
+        ''; }).join('')+
     (xcs.length?`<div class="grname grwixh"><b>EXTRA CREDIT</b></div>`+xcs.map(r=>{ const on=wi.vals[r.id]!=null;
       return `<div class="grwirow${on?' on':''}"><span class="grwin">${esc(r.text)}${r.grp?`<small>${esc(r.grp)}</small>`:''}</span>`+
         `<span class="grwipc">+${esc(grFmt(r.pts))}</span>`+
         `<button type="button" class="grsv${on?' on':''}" data-grwxc="${esc(l.id)}" data-grsid="${esc(r.id)}" aria-pressed="${on}">${on?'Counted':'Count it'}</button></div>`; }).join(''):'')+
-    `<p class="grans grwires">${res}</p>`+
+    `<p class="grans grwires">${res}</p>`+grTradeHTML(l,up,tg,tl,wi)+
     (wi.any?`<button class="reset grbtn" type="button" data-grwiclr="${esc(l.id)}">Clear what-if</button>`:'')+
+  `</div>`;
+}
+/* Two assignments on Solve: one slider sets the score on the first (by due
+   date) and the line below says what the second then needs, so the whole
+   range of pairs is visible, not just the one where both are equal. */
+function grTradePair(l,up,wi){
+  if(!wi.solve || wi.solve.length!==2) return null;
+  const srs=wi.solve.map(id=>up.find(r=>r.id===id)).filter(Boolean);
+  if(srs.length!==2) return null;
+  return srs.sort((a,b)=>String(a.due||'9').localeCompare(String(b.due||'9')) || a.text.localeCompare(b.text));
+}
+function grTradeNeed(lid,tg,wi,A,B,a){
+  const vals=Object.assign({},wi.vals,{[A.id]:a});
+  return grSolve(lid,tg,{vals:vals, solve:[B.id], drop:wi.drop});
+}
+/* Would that score on the first be the one a drop rule throws out? */
+function grTradeDropped(lid,wi,A,B,a){
+  return grCourse(lid,{vals:Object.assign({},wi.vals,{[A.id]:a}), solve:[B.id], drop:wi.drop, x:100}).dropped.has(A.id);
+}
+function grTradeLine(l,tg,tl,wi,A,B,a){
+  const sv=grTradeNeed(l.id,tg,wi,A,B,a);
+  const ap=Math.round(a/100*A.pts*10)/10;
+  const lead=`<b>${esc(grFmt(ap))}/${esc(grFmt(A.pts))}</b> (${esc(grPct(a))}) on ${esc(A.text)}`+(grTradeDropped(l.id,wi,A,B,a)?' (low enough to be your dropped score)':'');
+  if(!sv) return '';
+  if(sv.kind==='secured') return `With ${lead}, <b>${esc(tl)}</b> is yours whatever you get on ${esc(B.text)}.`;
+  if(sv.kind==='out') return `With ${lead}, even 100% on ${esc(B.text)} only reaches ${esc(grPct(sv.at100))}, short of <b>${esc(tl)}</b>.`;
+  const bp=Math.ceil(sv.x/100*B.pts*10-1e-9)/10;
+  return `With ${lead}, you need <b>${esc(grFmt(bp))}/${esc(grFmt(B.pts))}</b> (${esc(grPct(bp/B.pts*100))}) on ${esc(B.text)} for <b>${esc(tl)}</b>.`;
+}
+function grTradeHTML(l,up,tg,tl,wi){
+  const pr=grTradePair(l,up,wi); if(!pr) return '';
+  const [A,B]=pr, cfg=grState().course[l.id]||{};
+  let a=cfg.tr!=null&&isFinite(+cfg.tr)?+cfg.tr:null;
+  if(a==null){ const sv=grSolve(l.id,tg,wi); a=sv&&sv.kind==='need'?Math.round(sv.x):100; }
+  a=Math.max(0,Math.min(100,a));
+  /* A quick table of the range: each 5 points on the first, where it still works. */
+  const pts=[]; for(let x=100;x>=50;x-=5) pts.push(x);
+  const rows=pts.map(x=>{ const sv=grTradeNeed(l.id,tg,wi,A,B,x); if(!sv) return '';
+      const cell=sv.kind==='secured'?'any score':sv.kind==='out'?'not enough':esc(grFmt(Math.ceil(sv.x/100*B.pts*10-1e-9)/10))+'/'+esc(grFmt(B.pts));
+      return `<tr${sv.kind==='out'?' class="no"':''}><td>${esc(grFmt(Math.round(x/100*A.pts*10)/10))}/${esc(grFmt(A.pts))}${grTradeDropped(l.id,wi,A,B,x)?' <i>dropped</i>':''}</td><td>${cell}</td></tr>`; }).join('');
+  return `<div class="grtr" data-grtrbox="${esc(l.id)}"><div class="grname"><b>TRADE-OFF</b></div>`+
+    `<label class="grtrl">${esc(A.text)}<span data-grtrv>${esc(grPct(a))}</span></label>`+
+    `<input type="range" class="grwisl" min="0" max="100" step="1" value="${a}" data-grtr="${esc(l.id)}" aria-label="Percent on ${esc(A.text)}">`+
+    `<p class="grans" data-grtrtxt>${grTradeLine(l,tg,tl,wi,A,B,a)}</p>`+
+    `<table class="grtrt"><thead><tr><th>${esc(A.text)}</th><th>${esc(B.text)} needs</th></tr></thead><tbody>${rows}</tbody></table>`+
   `</div>`;
 }
 /* The what-if answer line. Its own function so a slider can redraw just this
@@ -9038,21 +9083,20 @@ function paintGrades(){
   const cfgOf=lid=>{ const G=grState(); return G.course[lid]||(G.course[lid]={}); };
   /* Slider drag: set the value in memory and redraw only this row's numbers and
      the answer line. Saved (and the card repainted) when the drag ends. */
+  /* Trade-off slider: redraw only its own line while dragging; save on release. */
   m.addEventListener('input',e=>{
-    const sl=e.target.closest && e.target.closest('[data-grwsl]'); if(!sl) return;
-    const lid=sl.dataset.grwsl, id=sl.dataset.grwid, pts=+sl.dataset.grwp, pc=+sl.value, c=cfgOf(lid);
-    c.wi=c.wi||{}; c.wi[id]=pc; sl.classList.remove('unset');
-    const box=sl.closest('[data-grwibox]'); if(!box) return;
-    const ti=box.querySelector(`[data-grwi][data-grwid="${CSS.escape(id)}"]`);
-    if(ti){ ti.value=grFmt(Math.round(pc/100*pts*100)/100); const pcEl=ti.closest('.grwirow').querySelector('.grwipc'); if(pcEl) pcEl.textContent=grPct(pc); }
-    const l=(S.lists||[]).find(x=>x.id===lid), cc=l&&grCourse(lid); if(!cc) return;
+    const sl=e.target.closest && e.target.closest('[data-grtr]'); if(!sl) return;
+    const lid=sl.dataset.grtr, a=+sl.value, c=cfgOf(lid); c.tr=a;
+    const box=sl.closest('[data-grtrbox]'), l=(S.lists||[]).find(x=>x.id===lid); if(!box||!l) return;
+    const cc=grCourse(lid), wi=grWhatIf(lid), up=cc.rows.filter(r=>r.got==null && !r.xc && r.pts>0);
+    const pr=grTradePair(l,up,wi); if(!pr) return;
     const tg=+c.tg||93, tl=(GR_TARGETS.find(x=>x[1]===tg)||[String(tg)+'%'])[0];
-    const up=cc.rows.filter(r=>r.got==null && !r.xc && r.pts>0);
-    const out=box.querySelector('.grwires'); if(out) out.innerHTML=grWiRes(l,up,tg,tl,grWhatIf(lid));
+    box.querySelector('[data-grtrv]').textContent=grPct(a);
+    box.querySelector('[data-grtrtxt]').innerHTML=grTradeLine(l,tg,tl,wi,pr[0],pr[1],a);
   });
   m.addEventListener('change',e=>{
-    const sl=e.target.closest && e.target.closest('[data-grwsl]'); if(!sl) return;
-    GROPEN.add(sl.dataset.grwsl+':t'); save(S); paintGrades();
+    const sl=e.target.closest && e.target.closest('[data-grtr]'); if(!sl) return;
+    save(S);
   });
   m.addEventListener('click',e=>{
     let b=e.target.closest('[data-gradd]'); if(b){ grSheetOpen({lid:b.dataset.gradd}); return; }
@@ -14745,6 +14789,7 @@ document.getElementById('bkrestore').addEventListener('click',()=>{
    rather than presenting a guess as a date. The letter on 09.15-a is order
    only; whether other builds preceded it that day is also not recorded. */
 const CHANGELOG=[
+  {v:'2026.12.03-n', note:"WHAT IF: the per-assignment sliders are gone. Instead, with two things on Solve (Exam 4 and the Final), a TRADE-OFF slider sets your score on the first and shows what the second then needs (\u201C75/100 on Exam 4, you need __/140 on the Final for an A\u201D), with a table of the whole range in steps of 5. No Worker update."},
   {v:'2026.12.03-m', note:"WHAT IF: extra credit you have not done yet (like the TA and student-rating evaluations) now shows under its own EXTRA CREDIT heading. Tap Count it and Solve and the sliders take it into account, so the score you need drops by what those points are worth. No Worker update."},
   {v:'2026.12.03-l', note:"WHAT IF: every upcoming assignment now has a slider under it. Drag it to try a score and the points, the percent and the answer update as you drag. With Solve on the Final, drag Exam 4 to 75 and it reads \u201Cyou need __/140 on the Final for an A\u201D right away. A faded slider means nothing is set for that one yet; it only counts once you move it. No Worker update."},
   {v:'2026.12.03-k', note:"WHAT IF: Solve now works on more than one assignment at once. Tap Solve on Exam 4 and on the Final, and it finds the one percent that, scored on both, keeps the grade you picked, and gives it in points for each (\u201C89.2% on both: 89.2/100 on Exam 4, 124.8/140 on the Final\u201D). Drop rules still apply, so if one of them would be your lowest exam it is dropped the way your syllabus says. No Worker update."},
@@ -15175,7 +15220,14 @@ header.gh .title{ font-family:'Fraunces',Georgia,serif; font-style:italic; font-
 .grwidr{min-width:105px;text-align:center;font-size:12px;color:var(--dimmer);}
 .grwirow .grsv{flex:0 0 auto;}
 .grwisl{display:block;width:100%;height:28px;margin:2px 0 6px;accent-color:#A78BFA;touch-action:pan-y;}
-.grwisl.unset{opacity:.35;}
+.grtr{margin:4px 0 12px;padding-top:10px;border-top:1px solid var(--hair);}
+.grtrl{display:flex;justify-content:space-between;font-size:14px;color:var(--ink);}
+.grtrl span{font-family:'Geist Mono',ui-monospace,monospace;color:var(--school);}
+.grtrt{width:100%;border-collapse:collapse;font-size:13px;font-family:'Geist Mono',ui-monospace,monospace;}
+.grtrt th{text-align:left;font-family:inherit;font-weight:500;font-size:11.5px;color:var(--dimmer);padding:4px 0;}
+.grtrt td{padding:4px 0;border-top:1px solid var(--hair);color:var(--dim);}
+.grtrt tr.no td{color:var(--dimmer);}
+.grtrt td i{font-style:normal;font-size:11px;color:var(--dimmer);}
 .grwires:empty{display:none;}
 .grwixh{margin-top:12px;}
 .grsv{height:36px;padding:0 10px;border-radius:18px;border:1px solid rgba(255,255,255,.12);background:#15171C;color:var(--dim);font:inherit;font-size:12.5px;cursor:pointer;}
