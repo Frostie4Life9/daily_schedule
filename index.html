@@ -8520,12 +8520,12 @@ function gradesSync(manual){
   return fetch(sc.url+'/grades',{headers:{'x-sync-key':sc.key},cache:'no-store'})
     .then(r=>r.text().then(t=>{
       let j=null; try{ j=JSON.parse(t); }catch(e){}
-      if(!r.ok){ const e=new Error((j&&j.error)||('HTTP '+r.status)); e.notoken=!!(j&&j.notoken); throw e; }
+      if(!r.ok){ const e=new Error((j&&j.error)||('HTTP '+r.status)); e.notoken=!!(j&&j.notoken); e.badtoken=!!(j&&j.badtoken); throw e; }
       if(!j || !Array.isArray(j.courses)) throw new Error('your Worker has not picked up the grades update yet');
       return j;
     }))
     .then(d=>{
-      delete a.notoken; GRAUTOERR=null;
+      delete a.notoken; delete a.toldExpired; GRAUTOERR=null;
       const res=grSyncApply(d,null);
       a.last=Date.now(); a.n=res.courses;
       if(res.open){ GRPEND={d:d}; }
@@ -8541,6 +8541,12 @@ function gradesSync(manual){
       GRAUTOERR=String((err&&err.message)||err||'failed');
       if(/failed to fetch|load failed|networkerror/i.test(GRAUTOERR)) GRAUTOERR='could not reach your Worker';
       if(err && err.notoken){ a.notoken=true; GRAUTOERR=null; }
+      /* Canvas caps student tokens at 30 days, so this WILL happen monthly.
+         Say it once per expiry, even on a quiet background check. */
+      if(err && err.badtoken){
+        GRAUTOERR='your Canvas token expired. Make a new one (30 days max) and paste it over CANVAS_TOKEN in Cloudflare';
+        if(!manual && !a.toldExpired){ a.toldExpired=1; toast('Canvas token expired \u00b7 Settings, Grades has the steps'); }
+      }
       save(S);
       if(manual) toast(a.notoken?'No Canvas token on your Worker yet':'Grades: '+GRAUTOERR);
       try{ paintGrades(); }catch(e){}
@@ -8552,12 +8558,12 @@ function grAutoHTML(){
   const a=grAuto(), on=a.last && !a.notoken;
   const stat=a.notoken?'Off \u2014 no Canvas token on your Worker yet.'
     : GRAUTOERR?'Last check failed: '+GRAUTOERR+'.'
-    : on?'On \u00b7 checked '+grAgo(new Date(a.last).toISOString())+', every few hours when you open the app.'
+    : on?(a.toldExpired?'Token expired. ':'')+'On \u00b7 checked '+grAgo(new Date(a.last).toISOString())+', every few hours when you open the app.'
     : 'Not checked yet.';
   return `<div class="grc grpaste"><div class="grname"><b>CANVAS AUTO-SYNC</b></div>`+
     `<p class="grhint">${esc(stat)}</p>`+
     (on?'':`<details class="grdet"><summary>Turn it on</summary><div class="grin"><p class="grhint">`+
-      `1. In Canvas: Account, Settings, <b>+ New Access Token</b>. Purpose: Protocol. Leave the expiry blank or set it past the semester. Copy the token (Canvas shows it once).<br>`+
+      `1. In Canvas: Account, Settings, <b>+ New Access Token</b>. Purpose: Protocol. Expiry: as far out as it lets you (BYU caps it at 30 days, so this is a monthly redo). Copy the token (Canvas shows it once).<br>`+
       `2. In Cloudflare: Workers &amp; Pages, protocol-sync, Settings, Variables and Secrets, <b>Add</b>. Type Secret, name <b>CANVAS_TOKEN</b>, paste the token, Deploy.<br>`+
       `3. Tap Check now below.<br>The token stays on your Worker and is never stored in the app or your synced data. Delete it in Canvas any time to cut access.</p></div></details>`)+
     `<button class="reset grbtn" type="button" id="grauto">Check now</button></div>`;
@@ -14412,6 +14418,7 @@ document.getElementById('bkrestore').addEventListener('click',()=>{
    rather than presenting a guess as a date. The letter on 09.15-a is order
    only; whether other builds preceded it that day is also not recorded. */
 const CHANGELOG=[
+  {v:'2026.12.03-b', note:"Canvas auto-sync: BYU caps student access tokens at 30 days, so the setup steps now say to pick the latest expiry it allows. When the token runs out, Protocol tells you once with a toast (even on a background check) and the Grades page says exactly what to redo: make a new token, paste it over CANVAS_TOKEN in Cloudflare. No Worker update."},
   {v:'2026.12.03-a', note:"CANVAS GRADES SYNC ON THEIR OWN. Put a Canvas access token on your sync Worker once (Settings, Grades, Canvas auto-sync, Turn it on has the three steps) and Protocol pulls every course\u2019s scores, weights and drop rules each time you open the app, at most every three hours, with no bookmark and no pasting. New scores get a toast. A course it has not seen before waits under Grades for you to pick its list, once. The token lives only on the Worker as a secret: it is never sent to the app or saved in your synced data, and the Worker only ever sends it to Canvas. Delete the token in Canvas to cut access at any time. Learning Suite still uses the bookmark, since it has no way in for a server. WORKER UPDATE (auto-deploys from main) plus a CANVAS_TOKEN secret you add in Cloudflare."},
   {v:'2026.12.02-b', note:"GRADE SYNC FROM CANVAS AND LEARNING SUITE. Settings, Grades has a new Copy the grade grabber button. Save what it copies as a bookmark. On Canvas, signed in, tap the bookmark on any page: it asks Canvas for every current course at once, using the sign-in already in that tab (no token to make), and brings each assignment\u2019s score, points, group and due date, the group weights, and the drop rules like \u201Cdrop the lowest 2 quizzes\u201D. On Learning Suite, open a course\u2019s Grades page and tap it; it reads the scores off the page and keeps anything marked dropped. Tap Copy for Protocol and paste into the box under Grades. The first time, Protocol asks which list each course goes in (it guesses from your Canvas and Learning Suite links) and remembers. Syncing again updates scores in place, matched by Canvas\u2019 own id, so a renamed assignment is not doubled. DROPS: each course now has a Drops setting (filled from Canvas, or set from your syllabus), dropped scores show struck through and stop counting, and the card says how many. Each synced course also shows the percent Canvas itself reports, and flags it when Protocol\u2019s number differs by half a point or more. A curve a professor applies by hand is not in either system, so it will not show here. The Learning Suite reader was written without seeing that page\u2019s layout and has not been tried on a real course yet. No Worker update."},
   {v:'2026.12.02-a', note:"FIX: Sync showed HTTP 413 and stopped pushing. Your saved state had grown past the Worker's 512 KB limit; the limit is now 4 MB (KV allows 25 MB), so pushes land again with nothing lost \u2014 the unsent changes were kept on this device the whole time. If it ever does hit the limit, Sync now says how big it is and which parts are largest instead of a bare 413. WORKER UPDATE (auto-deploys from main)."},
