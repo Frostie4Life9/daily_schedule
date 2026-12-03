@@ -8178,10 +8178,10 @@ function grCourse(lid,ov){
     rows=base.map(r=>{
       if(r.got!=null || r.xc || !(r.pts>0)) return r;
       if(ov.drop && ov.drop[r.id]) return null;
-      if(ov.solve && r.id===ov.solve) return Object.assign({},r,{got:(+ov.x||0)/100*r.pts});
+      if(ov.solve && ov.solve.indexOf(r.id)>-1) return Object.assign({},r,{got:(+ov.x||0)/100*r.pts});
       const v=ov.vals?ov.vals[r.id]:null;
       if(v!=null && isFinite(+v)) return Object.assign({},r,{got:+v/100*r.pts});
-      return ov.solve?null:r;
+      return (ov.solve && ov.solve.length)?null:r;
     }).filter(Boolean);
   }
   const weighted=Object.keys(w).some(k=>+w[k]>0);
@@ -8248,7 +8248,11 @@ function grWhatIf(lid){
   const up=new Set(grState().rows.filter(r=>r.lid===lid && r.got==null && !r.xc && r.pts>0).map(r=>r.id));
   Object.keys(cfg.wi||{}).forEach(k=>{ if(up.has(k)) vals[k]=cfg.wi[k]; });
   const drop={}; Object.keys(cfg.wid||{}).forEach(k=>{ if(up.has(k)) drop[k]=1; });
-  const solve=cfg.solve && up.has(cfg.solve) && !drop[cfg.solve] ? cfg.solve : null;
+  /* Solve can sit on several assignments at once: they are solved for the
+     same percent (exam 4 and the final both at x). Older saves kept one id. */
+  const ids=Array.isArray(cfg.solve)?cfg.solve:(cfg.solve?[cfg.solve]:[]);
+  const sl=ids.filter(id=>up.has(id) && !drop[id]);
+  const solve=sl.length?sl:null;
   return {vals:vals, solve:solve, drop:drop, any:!!(solve || Object.keys(vals).length || Object.keys(drop).length)};
 }
 function grSolve(lid,target){
@@ -8939,21 +8943,28 @@ function grWhatIfHTML(l,c,tg,tl){
   const cfg=grState().course[l.id]||{}, wi=grWhatIf(l.id);
   let res='';
   if(wi.solve){
-    const sr=up.find(r=>r.id===wi.solve)||{}, name=sr.text||'it';
+    const srs=wi.solve.map(id=>up.find(r=>r.id===id)).filter(Boolean);
+    const names=srs.map(r=>`<b>${esc(r.text)}</b>`);
+    const nameList=names.length>1?names.slice(0,-1).join(', ')+' and '+names[names.length-1]:names[0];
+    const both=srs.length===2?'both ':srs.length>2?'each of ':'';
     const sv=grSolve(l.id,tg);
     /* Points, rounded UP to the tenth, so the number shown really is enough. */
-    const needPts=sv.kind==='need' && sr.pts>0 ? Math.ceil(sv.x/100*sr.pts*10-1e-9)/10 : null;
+    const needOf=r=>Math.ceil(sv.x/100*r.pts*10-1e-9)/10;
     const lead=Object.keys(wi.vals).length?'With the scores above, and anything left blank left out,':'Leaving everything else blank out,';
-    if(sv.kind==='need') res=`${lead} you need <b>${esc(grFmt(needPts))}/${esc(grFmt(sr.pts))}</b> (${esc(grPct(needPts/sr.pts*100))}) on <b>${esc(name)}</b> for <b>${esc(tl)}</b> (${tg}%).`;
-    else if(sv.kind==='secured') res=`${lead} <b>${esc(tl)}</b> is yours even with a 0 on <b>${esc(name)}</b> (you would be at ${esc(grPct(sv.at0))}).`;
-    else res=`${lead} even 100% on <b>${esc(name)}</b> only reaches ${esc(grPct(sv.at100))}, short of <b>${esc(tl)}</b>.`;
+    if(sv.kind==='need'){
+      const pc=Math.max.apply(null,srs.map(r=>needOf(r)/r.pts*100));
+      res=`${lead} you need <b>${esc(grPct(pc))}</b> on ${both}${nameList} for <b>${esc(tl)}</b> (${tg}%): `+
+        srs.map(r=>`<b>${esc(grFmt(needOf(r)))}/${esc(grFmt(r.pts))}</b> on ${esc(r.text)}`).join(', ')+'.';
+    }
+    else if(sv.kind==='secured') res=`${lead} <b>${esc(tl)}</b> is yours even with a 0 on ${nameList} (you would be at ${esc(grPct(sv.at0))}).`;
+    else res=`${lead} even 100% on ${nameList} only reaches ${esc(grPct(sv.at100))}, short of <b>${esc(tl)}</b>.`;
   } else if(wi.any){
     const p=grCourse(l.id,{vals:wi.vals, drop:wi.drop}).pct;
     res=p==null?'':`With those scores you would be at <b>${esc(grPct(p))}</b> (${esc(grLetter(p))}), counting what is still blank as not done yet.`;
   }
   return `<div class="grwi"><div class="grname"><b>WHAT IF</b></div>`+
-    `<p class="grhint">Type the points you expect on any upcoming work. Tap <b>Drop</b> to take one out of the grade entirely (an optional final, or one your syllabus drops). Tap <b>Solve</b> on the one you want worked out; anything left blank is then left out too.</p>`+
-    up.map(r=>{ const on=wi.solve===r.id, v=wi.vals[r.id], dr=!!wi.drop[r.id];
+    `<p class="grhint">Type the points you expect on any upcoming work. Tap <b>Drop</b> to take one out of the grade entirely (an optional final, or one your syllabus drops). Tap <b>Solve</b> on what you want worked out (pick two, like an exam and the final, and it finds one score that works for both); anything left blank is then left out too.</p>`+
+    up.map(r=>{ const on=!!(wi.solve && wi.solve.indexOf(r.id)>-1), v=wi.vals[r.id], dr=!!wi.drop[r.id];
       if(dr) return `<div class="grwirow dr"><span class="grwin">${esc(r.text)}${r.grp?`<small>${esc(r.grp)}</small>`:''}</span>`+
         `<span class="grwidr">dropped</span>`+
         `<button type="button" class="grsv on" data-grwdrop="${esc(l.id)}" data-grsid="${esc(r.id)}">Undrop</button></div>`;
@@ -9018,11 +9029,14 @@ function paintGrades(){
     if(b){ cfgOf(b.dataset.glid).tg=+b.dataset.grtg; save(S); paintGrades(); return; }
     b=e.target.closest('[data-grsolve]');
     if(b){ const c=cfgOf(b.dataset.grsolve), id=b.dataset.grsid;
-      if(c.solve===id) delete c.solve; else { c.solve=id; if(c.wi) delete c.wi[id]; }
+      const cur=Array.isArray(c.solve)?c.solve:(c.solve?[c.solve]:[]);
+      if(cur.indexOf(id)>-1) c.solve=cur.filter(x=>x!==id); else { c.solve=cur.concat([id]); if(c.wi) delete c.wi[id]; }
+      if(!c.solve.length) delete c.solve;
       GROPEN.add(b.dataset.grsolve+':t'); save(S); paintGrades(); return; }
     b=e.target.closest('[data-grwdrop]');
     if(b){ const c=cfgOf(b.dataset.grwdrop), id=b.dataset.grsid; c.wid=c.wid||{};
-      if(c.wid[id]) delete c.wid[id]; else { c.wid[id]=1; if(c.solve===id) delete c.solve; }
+      if(c.wid[id]) delete c.wid[id]; else { c.wid[id]=1;
+        if(Array.isArray(c.solve)){ c.solve=c.solve.filter(x=>x!==id); if(!c.solve.length) delete c.solve; } else if(c.solve===id) delete c.solve; }
       GROPEN.add(b.dataset.grwdrop+':t'); save(S); paintGrades(); return; }
     b=e.target.closest('[data-grwiclr]');
     if(b){ const c=cfgOf(b.dataset.grwiclr); delete c.wi; delete c.solve; delete c.wid; GROPEN.add(b.dataset.grwiclr+':t'); save(S); paintGrades(); return; }
@@ -14695,6 +14709,7 @@ document.getElementById('bkrestore').addEventListener('click',()=>{
    rather than presenting a guess as a date. The letter on 09.15-a is order
    only; whether other builds preceded it that day is also not recorded. */
 const CHANGELOG=[
+  {v:'2026.12.03-k', note:"WHAT IF: Solve now works on more than one assignment at once. Tap Solve on Exam 4 and on the Final, and it finds the one percent that, scored on both, keeps the grade you picked, and gives it in points for each (\u201C89.2% on both: 89.2/100 on Exam 4, 124.8/140 on the Final\u201D). Drop rules still apply, so if one of them would be your lowest exam it is dropped the way your syllabus says. No Worker update."},
   {v:'2026.12.03-j', note:"WHAT IF: a Drop button on each upcoming assignment takes it out of the grade entirely, so you can see where you land without it (an optional final, or one your syllabus will drop). Undrop puts it back. It works alongside Solve and the points you type, and Clear what-if resets it. No Worker update."},
   {v:'2026.12.03-i', note:"FIX: What if showed 100.2% when you typed full marks on work worth an odd amount (SmartWork is out of 3.125, shown as 3.13). Typing the number shown as the out-of now counts as exactly full marks. No Worker update."},
   {v:'2026.12.03-h', note:"GRADES BUTTON in the bar at the bottom, next to Today and Lists: one tap opens Grades from anywhere (it is still in Settings too). WHAT IF now takes points, not percents: type 23 beside /25 and the percent shows to the side. Solve answers in points too, like \u201Cyou need 22.7/25 (90.8%) on Exam 3\u201D, rounded up so the number shown is really enough. No Worker update."},
