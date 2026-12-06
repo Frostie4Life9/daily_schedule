@@ -4075,7 +4075,7 @@ function flags(){
   return f;
 }
 const fmt=s=>`${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`;
-const CHECK='<svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>';
+const CHECK='<svg viewBox="0 0 24 24"><path class="hk" pathLength="1" d="M3.6 12.6c1.7 1.3 3.2 3 4.5 5.3C10.9 11.8 14.9 7 20.8 3.4"/></svg>';
 const KITCHEN_URL='https://frostie4life9.github.io/kitchen/';
 const MEALS={breakfast:1,lunch:1,dinner:1};
 /* A page can only re-focus a tab IT opened, and only by name -- there is no
@@ -14789,6 +14789,7 @@ document.getElementById('bkrestore').addEventListener('click',()=>{
    rather than presenting a guess as a date. The letter on 09.15-a is order
    only; whether other builds preceded it that day is also not recorded. */
 const CHANGELOG=[
+  {v:'2026.12.06-a', note:"A NEW LOOK FOR TODAY: Instrument. Protocol gets its own look instead of borrowing Playback's. A PACE STRIP under the title shows your day as its sections, filling as you tick, with a white needle for where the plan says you should be right now and a clock that reads how far ahead or behind you are. Fall behind and it turns coral: the strip, the Up Next card, the glow behind the header and the ring on the current step. Steps now sit on a RAIL, a line down the left that fills mint as you go, and ticking a step draws a loose hand-drawn check and runs the line down to the next stop. Section names and Up Next are in the italic serif, the three counts are slim readouts, and each section shows its own count. Everything moves: the strip grows in on open, the needle glides, the clock rolls each minute."},
   {v:'2026.12.03-n', note:"WHAT IF: the per-assignment sliders are gone. Instead, with two things on Solve (Exam 4 and the Final), a TRADE-OFF slider sets your score on the first and shows what the second then needs (\u201C75/100 on Exam 4, you need __/140 on the Final for an A\u201D), with a table of the whole range in steps of 5. No Worker update."},
   {v:'2026.12.03-m', note:"WHAT IF: extra credit you have not done yet (like the TA and student-rating evaluations) now shows under its own EXTRA CREDIT heading. Tap Count it and Solve and the sliders take it into account, so the score you need drops by what those points are worth. No Worker update."},
   {v:'2026.12.03-l', note:"WHAT IF: every upcoming assignment now has a slider under it. Drag it to try a score and the points, the percent and the answer update as you drag. With Solve on the Final, drag Exam 4 to 75 and it reads \u201Cyou need __/140 on the Final for an A\u201D right away. A faded slider means nothing is set for that one yet; it only counts once you move it. No Worker update."},
@@ -15240,5 +15241,265 @@ header.gh .title{ font-family:'Fraunces',Georgia,serif; font-style:italic; font-
 .destact.dscoreact,.dscoreact{background:#4A3F12;color:#FFE9A0;}
 .dgr{color:var(--school);margin-left:2px;font-family:'Geist Mono',ui-monospace,monospace;font-size:12px;}
 </style>
+<style id="instrument-css">
+/* ============================================================
+   INSTRUMENT (2026.12.06-a). Protocol's own look: precise, not glossy.
+   A faint dot grid behind the header, mono numbers, Fraunces italic for
+   names, a pace strip with a live needle, and steps on a rail that fills
+   as you go. Everything here is a layer over the rules above; delete this
+   block and the script below it and the old look comes back untouched.
+   ============================================================ */
+header.gh{position:relative;isolation:isolate;}
+header.gh::before{content:'';position:absolute;z-index:-1;left:-24px;right:-24px;top:-40px;height:380px;pointer-events:none;
+  background-image:radial-gradient(rgba(255,255,255,.085) 1px,transparent 1.3px);background-size:14px 14px;
+  -webkit-mask-image:radial-gradient(ellipse 80% 100% at 25% 0%,#000 25%,transparent 75%);mask-image:radial-gradient(ellipse 80% 100% at 25% 0%,#000 25%,transparent 75%);}
+header.gh::after{content:'';position:absolute;z-index:-1;left:-90px;top:-150px;width:440px;height:380px;pointer-events:none;
+  background:radial-gradient(closest-side,rgba(94,230,176,.14),transparent);transition:opacity .8s ease;}
+body.ins-late header.gh::after{background:radial-gradient(closest-side,rgba(255,138,122,.12),transparent);}
+header.gh .title{font-size:58px;letter-spacing:-.02em;}
+@media (min-width:900px){ header.gh::before{display:none;} header.gh::after{left:-120px;top:-170px;} header.gh .title{font-size:52px;} }
+
+/* the three counts: hairline instrument readouts instead of boxes */
+.gcards{gap:0;margin-top:16px;border-top:1px solid var(--line);border-bottom:1px solid var(--line);}
+.gcard{background:transparent;border:0;border-left:1px solid var(--line);border-radius:0;padding:11px 12px 12px;}
+.gcard:first-child{border-left:0;padding-left:0;}
+.gcard i{font-family:'Geist Mono',ui-monospace,monospace;font-size:10px;letter-spacing:.14em;text-transform:uppercase;}
+.gx i{color:var(--extra);} .gs i{color:var(--school);}
+.gcard b{font-size:22px;font-weight:500;letter-spacing:-.03em;}
+.gbar{height:2px;margin-top:8px;}
+
+/* ---------- the pace strip ---------- */
+.pace{margin-top:18px;}
+.pace[hidden]{display:none;}
+body.on-lists .pace{display:none;}
+body.ins-pre #daytime > .dthint:first-child{display:none;}
+.pchead{display:flex;align-items:baseline;gap:12px;margin-bottom:12px;}
+.pclock{font-family:'Geist Mono',ui-monospace,monospace;font-size:30px;font-weight:500;letter-spacing:-.05em;line-height:1;
+  display:inline-block;}
+.pclock.tick{animation:ins-tick .45s var(--ease);}
+.pstate{font-family:'Geist Mono',ui-monospace,monospace;font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--dim);
+  transition:color .5s ease;white-space:nowrap;}
+.pstate.is-ahead,.pstate.is-on{color:var(--done);} .pstate.is-late{color:var(--live);}
+.pend{margin-left:auto;font-family:'Geist Mono',ui-monospace,monospace;font-size:11px;color:var(--dimmer);white-space:nowrap;}
+.pstrip{position:relative;display:flex;gap:3px;height:28px;}
+.pseg{position:relative;min-width:6px;border-radius:5px;background:#1A1D22;overflow:hidden;transform-origin:left center;
+  transition:flex-grow .6s var(--ease);}
+.pseg>i{position:absolute;inset:0 auto 0 0;width:0;background:var(--done);transition:width .6s var(--ease),background-color .5s ease;}
+.pseg.pslow>i{background:var(--live);}
+.pseg>em{position:absolute;left:7px;top:50%;transform:translateY(-50%);font-family:'Geist Mono',ui-monospace,monospace;font-style:normal;
+  font-size:9.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--dim);white-space:nowrap;pointer-events:none;
+  transition:color .4s ease;}
+.pseg.full>em,.pseg.pslow.half>em{color:#08130E;}
+.pseg.tiny>em{display:none;}
+.pseg.now{box-shadow:inset 0 0 0 1px rgba(255,255,255,.14);}
+.pneedle{position:absolute;top:-6px;bottom:-6px;width:2px;margin-left:-1px;border-radius:1px;background:#fff;left:0;
+  transition:left 1s var(--ease),opacity .4s ease;pointer-events:none;}
+.pneedle::after{content:'';position:absolute;top:-5px;left:-4px;width:10px;height:10px;border-radius:50%;background:#fff;}
+.pneedle[hidden]{display:none;}
+.pticks{display:flex;justify-content:space-between;margin-top:9px;font-family:'Geist Mono',ui-monospace,monospace;font-size:10px;color:var(--dimmer);}
+.pace.pre .pseg{background:#16191D;}
+.pace.pre .pstate{color:var(--dim);}
+
+/* ---------- Up Next ---------- */
+.upnext{border-radius:20px;background:linear-gradient(180deg,rgba(94,230,176,.07),rgba(94,230,176,0) 75%),#121519;
+  transition:border-color .5s ease,background-color .5s ease;}
+.upnext.ins-late{border-color:rgba(255,138,122,.45);background:linear-gradient(180deg,rgba(255,138,122,.07),rgba(255,138,122,0) 75%),#121519;}
+.upnext.ins-late .uneye{color:var(--live);}
+.unlabel{font-family:'Fraunces',Georgia,serif;font-style:italic;font-weight:500;font-size:34px;line-height:1.05;letter-spacing:-.01em;}
+.unlabel .prod{display:block;margin-top:4px;font-family:'Geist',sans-serif;font-style:normal;font-size:14px;letter-spacing:0;}
+.unwhen{font-family:'Geist Mono',ui-monospace,monospace;font-size:12px;}
+.undone,.unnt,.unlt,.untimer{border-radius:14px;}
+
+/* ---------- sections and the rail ---------- */
+.phead h2{font-family:'Fraunces',Georgia,serif;font-style:italic;font-weight:500;font-size:24px;letter-spacing:-.01em;}
+.phase.complete.folded .phead h2{font-size:18px;}
+.pcount{margin-left:auto;font-family:'Geist Mono',ui-monospace,monospace;font-size:11px;color:var(--dimmer);letter-spacing:.04em;
+  transition:color .4s ease;}
+.pcount.all{color:var(--done);}
+.phase.complete .pcount{display:none;}
+#list .phase .step .rin::before,#list .phase .step .rin::after{content:'';position:absolute;z-index:0;left:27px;top:0;bottom:0;width:2px;
+  margin-left:-1px;pointer-events:none;}
+#list .phase .step .rin::before{background:#262A31;}
+#list .phase .step .rin::after{background:var(--done);transform:scaleY(0);transform-origin:top;}
+#list .phase .step.done .rin::after{transform:scaleY(1);}
+#list .phase .phead + .step .rin::before,#list .phase .phead + .step .rin::after{top:50%;}
+#list .phase .step:last-child .rin::before,#list .phase .step:last-child .rin::after{bottom:50%;}
+#list .phase .phead + .step:last-child .rin::before,#list .phase .phead + .step:last-child .rin::after{display:none;}
+#list .phase .step.off .rin::before,#list .phase .step.off .rin::after,
+#list .phase .step.notoday .rin::before,#list .phase .step.notoday .rin::after{opacity:.35;}
+.step .box{position:relative;z-index:1;background:var(--card);border-width:2px;}
+.step.done .box{background:var(--done);}
+.step.cur .box{box-shadow:0 0 0 5px rgba(94,230,176,.14);transition:box-shadow .4s ease,border-color .4s ease;}
+.step.cur.ins-late .box{border-color:var(--live);box-shadow:0 0 0 5px rgba(255,138,122,.14);}
+.step .eta{font-family:'Geist Mono',ui-monospace,monospace;}
+
+/* the hand-drawn check: a slightly loose ink tick that overshoots its circle */
+.box svg,.lbox svg{overflow:visible;}
+.step .box svg{width:17px;height:17px;}
+.box svg path.hk,.lbox svg path.hk,.pfcheck svg path.hk{fill:none;stroke-linecap:round;stroke-linejoin:round;}
+
+@media (prefers-reduced-motion:no-preference){
+  .justtick.done .box svg path.hk,.justtick.done .lbox svg path.hk{stroke-dasharray:1;animation:ins-draw .42s .05s cubic-bezier(.3,.7,.3,1) both;}
+  #list .phase .step.justtick.done .rin::after{animation:ins-rail .45s .12s var(--ease) both;}
+  .pace.boot .pseg{animation:ins-seg .6s var(--ease) both;}
+  .pace.boot .pseg:nth-child(2){animation-delay:.05s} .pace.boot .pseg:nth-child(3){animation-delay:.1s}
+  .pace.boot .pseg:nth-child(4){animation-delay:.15s} .pace.boot .pseg:nth-child(5){animation-delay:.2s}
+  .pace.boot .pseg:nth-child(6){animation-delay:.25s} .pace.boot .pseg:nth-child(7){animation-delay:.3s}
+  .pace.boot .pseg:nth-child(n+8){animation-delay:.35s}
+  .pace.boot .pneedle{animation:ins-needle .7s .35s var(--ease) both;}
+  .pstate.flip{animation:ins-flip .4s var(--ease);}
+  .pcount.bump{animation:g-num .3s ease;}
+}
+@media (prefers-reduced-motion:reduce){
+  .pneedle,.pseg,.pseg>i,.pclock{transition:none;}
+}
+@keyframes ins-draw{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
+@keyframes ins-rail{from{transform:scaleY(0)}to{transform:scaleY(1)}}
+@keyframes ins-seg{from{transform:scaleX(0);opacity:0}to{transform:none;opacity:1}}
+@keyframes ins-needle{from{opacity:0;transform:translateY(-8px)}to{opacity:1;transform:none}}
+@keyframes ins-tick{0%{opacity:.25;transform:translateY(-5px)}100%{opacity:1;transform:none}}
+@keyframes ins-flip{0%{opacity:0;transform:translateY(5px)}100%{opacity:1;transform:none}}
+</style>
+<script>
+/* ============================================================
+   INSTRUMENT: the pace strip, section counts and late states.
+   paceView() is the ONLY place this layer reads the time system. It asks
+   dtPlan() for the targets and dtPace() for the ahead/behind wording, and
+   hands back plain data. If the way targets are worked out changes, this
+   keeps working as long as dtPlan() still returns {start,end,rows:[{r,id,at}]}
+   and dtPace(at) still returns {s,late}. Nothing here writes to S.
+   ============================================================ */
+const INS={booted:false,clock:'',state:''};
+function insShort(name){
+  const n=String(name||'').split(/\s+—\s+/)[0].replace(/^The\s+/i,'').trim();
+  const map={'Hair styling':'Hair','Grooming & dressing':'Dress','Through the day':'Day','End of day':'Night'};
+  const m=map[n]||n; return m.charAt(0).toUpperCase()+m.slice(1);
+}
+function paceView(){
+  let plan=null; try{ plan=dtPlan(); }catch(e){}
+  const rows=plan?plan.rows:dailyRows().filter(r=>!r.classList.contains('notoday')&&!r.classList.contains('off')&&!r.classList.contains('later')).map(r=>({r:r,id:r.dataset.n,at:null}));
+  if(!rows.length) return null;
+  const now=Date.now(), secs=[];
+  rows.forEach(o=>{
+    const sec=o.r.closest('section.phase'), h=sec&&sec.querySelector('.phead h2');
+    let s=secs[secs.length-1];
+    if(!s || s.el!==sec){ s={el:sec,name:insShort(h?h.textContent:''),total:0,done:0,due:0,from:null,to:null}; secs.push(s); }
+    s.total++; if(o.r.classList.contains('done')) s.done++;
+    if(o.at!=null){ if(s.from==null) s.from=o.at; s.to=o.at; if(o.at<=now) s.due++; }
+  });
+  let needle=null, state=null;
+  if(plan){
+    /* Where you should be now, in steps: every step whose done-by has passed,
+       plus how far you are into the next one. */
+    let u=0;
+    for(let i=0;i<rows.length;i++){
+      if(rows[i].at<=now){ u=i+1; continue; }
+      const prev=i?rows[i-1].at:plan.start, span=rows[i].at-prev;
+      if(span>0) u=i+Math.max(0,Math.min(1,(now-prev)/span));
+      break;
+    }
+    needle=u;
+    const nx=rows.find(o=>!o.r.classList.contains('done'));
+    if(nx){
+      const p=dtPace(nx.at), bit=String(p.s).split(' · ')[1]||'';
+      state={late:!!p.late, text:bit||'', kind:p.late?'late':(/ahead/.test(bit)?'ahead':(/on pace/.test(bit)?'on':'')), id:nx.id};
+    } else state={late:false,text:'all done',kind:'on',id:null};
+  }
+  return {started:!!plan,start:plan?plan.start:null,end:plan?plan.end:null,now:now,total:rows.length,
+          done:rows.filter(o=>o.r.classList.contains('done')).length,needle:needle,state:state,sections:secs};
+}
+function insUp(){
+  /* late shows on the page glow, the Up Next card and the current step */
+  const late=!!INS.late, up=document.getElementById('upnext');
+  document.body.classList.toggle('ins-late',late);
+  if(up) up.classList.toggle('ins-late',late);
+  allRows().forEach(r=>r.classList.toggle('ins-late',late && r.classList.contains('cur')));
+  /* Up Next sets the product on its own line, so drop the dash that joined them */
+  if(up){ const pr=up.querySelector('.unlabel .prod'), tn=pr&&pr.previousSibling;
+    if(tn && tn.nodeType===3 && /\s*\u2014\s*$/.test(tn.nodeValue)) tn.nodeValue=tn.nodeValue.replace(/\s*\u2014\s*$/,''); }
+}
+function insMount(){
+  let el=document.getElementById('pace'); if(el) return el;
+  const row=document.querySelector('header.gh .ghrow'); if(!row) return null;
+  el=document.createElement('div'); el.className='pace'; el.id='pace';
+  el.innerHTML='<div class="pchead"><span class="pclock"></span><span class="pstate"></span><span class="pend"></span></div>'+
+    '<div class="pstrip"></div><div class="pticks"><span class="pt0"></span><span class="pt1"></span></div>';
+  row.after(el); return el;
+}
+function paintPace(){
+  const el=insMount(); if(!el) return;
+  let v=null; try{ v=paceView(); }catch(e){}
+  if(!v){ el.hidden=true; INS.late=false; insUp(); return; }
+  el.hidden=false; el.classList.toggle('pre',!v.started); document.body.classList.toggle('ins-pre',!v.started);
+  const clk=fmtClock(v.now).replace(/[ap]m$/,''), ce=el.querySelector('.pclock');
+  if(INS.clock!==clk){ if(INS.clock){ ce.classList.remove('tick'); void ce.offsetWidth; ce.classList.add('tick'); } ce.textContent=clk; INS.clock=clk; }
+  const st=el.querySelector('.pstate');
+  let txt, kind='';
+  if(!v.started){ const f=dailyRows()[0]; txt='Tick '+(f?upLabel(f):'your first step')+' to start the clock'; }
+  else { txt=v.state.text?(v.state.kind==='late'?'▼ ':(v.state.kind==='ahead'?'▲ ':''))+v.state.text:''; kind=v.state.kind; }
+  if(INS.state!==kind+txt){ st.textContent=txt; st.className='pstate'+(kind?' is-'+kind:'')+(INS.state?' flip':''); INS.state=kind+txt; }
+  el.querySelector('.pend').textContent=v.started?'ends ~'+fmtClock(v.end):'';
+  el.querySelector('.pt0').textContent=v.started?fmtClock(v.start):'';
+  el.querySelector('.pt1').textContent=v.started?fmtClock(v.end):'';
+  /* segments: one per section, as wide as its share of the steps */
+  const strip=el.querySelector('.pstrip');
+  const sig=v.sections.map(s=>s.name+':'+s.total).join('|');
+  if(strip.dataset.sig!==sig){
+    strip.innerHTML=v.sections.map(s=>`<div class="pseg"><i></i><em>${esc(s.name)}</em></div>`).join('')+'<span class="pneedle" hidden></span>';
+    strip.dataset.sig=sig;
+  }
+  const segs=strip.querySelectorAll('.pseg'); let acc=0, nowSeg=-1;
+  v.sections.forEach((s,i)=>{
+    const g=segs[i]; if(!g) return;
+    g.style.flexGrow=s.total;
+    g.classList.toggle('tiny',s.total/v.total<.11);
+    const f=s.total?s.done/s.total:0;
+    g.firstChild.style.width=(f*100)+'%';
+    g.classList.toggle('full',f>=.999); g.classList.toggle('half',f>=.5);
+    if(v.needle!=null && v.needle>=acc && v.needle<acc+s.total) nowSeg=i;
+    g.classList.toggle('pslow',!!(v.state&&v.state.late) && v.needle!=null && v.needle>acc && s.done<s.total && s.done<Math.min(s.total,v.needle-acc));
+    acc+=s.total;
+  });
+  segs.forEach((g,i)=>g.classList.toggle('now',i===nowSeg));
+  const nd=strip.querySelector('.pneedle');
+  if(nd){
+    if(v.needle==null){ nd.hidden=true; }
+    else{
+      /* place the needle inside its segment, so the 3px gaps never throw it off */
+      let left=0, a=0;
+      for(let i=0;i<v.sections.length;i++){
+        const s=v.sections[i], g=segs[i]; if(!g) continue;
+        if(v.needle<=a+s.total || i===v.sections.length-1){ left=g.offsetLeft+g.offsetWidth*Math.max(0,Math.min(1,(v.needle-a)/s.total)); break; }
+        a+=s.total;
+      }
+      nd.hidden=false; nd.style.left=left+'px';
+    }
+  }
+  if(!INS.booted && paint.ready){ INS.booted=true; el.classList.add('boot'); setTimeout(()=>el.classList.remove('boot'),1400); }
+  INS.late=!!(v.state&&v.state.late); insUp();
+  /* each section's own count, top right of its heading */
+  document.querySelectorAll('#list section.phase').forEach(sec=>{
+    const ph=sec.querySelector(':scope > .phead'); if(!ph) return;
+    const rs=[...sec.querySelectorAll(':scope > .step')].filter(r=>!r.classList.contains('optional')&&!r.classList.contains('notoday')&&!r.classList.contains('off'));
+    if(!rs.length) return;
+    const d=rs.filter(r=>r.classList.contains('done')).length, t=d+'/'+rs.length;
+    let c=ph.querySelector(':scope > .pcount');
+    if(!c){ c=document.createElement('span'); c.className='pcount'; ph.appendChild(c); }
+    if(c.textContent!==t){ const was=c.textContent; c.textContent=t; c.classList.toggle('all',d===rs.length);
+      if(was && paint.ready){ c.classList.remove('bump'); void c.offsetWidth; c.classList.add('bump'); } }
+  });
+}
+/* Ride along with the board's own paint, after the times are drawn. */
+(function(){
+  const base=paintTimes;
+  paintTimes=function(){ const out=base.apply(this,arguments); try{ paintPace(); }catch(e){} return out; };
+  const baseUp=paintUpNext;
+  paintUpNext=function(){ const out=baseUp.apply(this,arguments); try{ insUp(); }catch(e){} return out; };
+  setInterval(()=>{ if(document.visibilityState==='visible'){ try{ paintPace(); }catch(e){} } },15e3);
+  window.addEventListener('resize',()=>{ try{ paintPace(); }catch(e){} });
+  try{ paintPace(); }catch(e){}
+})();
+</script>
+
 </body>
 </html>
