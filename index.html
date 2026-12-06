@@ -7143,8 +7143,10 @@ list.addEventListener('keydown',e=>{
    Estimates are a minute a step, a step's own timer when it has one, and a
    few longer ones (meals, the trim) set below. Tap a time chip to step that
    one step's estimate up; it is stored per step and survives the day.
-   Meals and the evening are anchored to hours after the start rather than
-   stacked straight on the morning, or lunch would read as 9am. Ticked rows
+   The day runs in four blocks (morning, lunch, dinner, night). Each block's
+   clock starts when you tick its first step, so lunch never reads as 9am and
+   a late start does not push bedtime past midnight. A block you have not
+   started yet shows when it would end if you started it now. Ticked rows
    show when you actually ticked them. All of it is for the board and is never
    counted, so it cannot touch the streak. Everything here is a function or a
    var, so painting before this point in the file cannot trip on it.
@@ -7154,8 +7156,46 @@ function dtBase(){ return {contacts:3, weigh:1, am_water:1, breakfast:15, shave_
   bath_fill:5, bath_pre:1, am_patdry:3, towel_hair:2, styling:2, dressed:3, lunch:20, dinner:30, cleanse1:2, journal:5,
   noseear:2, brows:2, creatine:0.5, shampoo_rinse:0.5, cond_rinse:0.5, scrubber:0.5,
   body_rinse:0.5, sh_face_rinse:0.5, plug_mouse:0.5, cleanse2:0.5}; }
-/* minutes after the start before these may begin: lunch, dinner, the evening */
-function dtAfter(){ return {ask_mia_l:300, ask_mia_d:600, bottle_rinse:840, cleanse1:840}; }
+/* Late means two minutes past a target, everywhere: the chips, the shower button, Up Next. */
+var DT_LATE=2;
+/* Which block a step belongs to. Lunch and dinner are their two steps each; the night is the
+   whole End of day section; everything else is the morning. */
+function dtBlockOf(r){
+  const id=r.dataset.n;
+  if(id==='ask_mia_l'||id==='lunch') return 1;
+  if(id==='ask_mia_d'||id==='dinner') return 2;
+  const h=r.closest('section.phase'), t=h&&h.querySelector('.phead h2');
+  if(t && /^End of day/.test(t.textContent.trim())) return 3;
+  return 0;
+}
+/* The steps the plan walks: today's daily steps plus the ones set aside for today only (Not today
+   rows also carry .off, so dailyRows() drops them). Steps skipped for good stay out. */
+function dtChainRows(){
+  return allRows().filter(r=>!r.classList.contains('hidden') && !r.classList.contains('extra') &&
+    !r.classList.contains('course') && !r.classList.contains('optional') &&
+    (!r.classList.contains('off') || r.classList.contains('notoday')));
+}
+function dtStamps(){ return (S.tickAt && S.tickAt.d===today()) ? S.tickAt.m : {}; }
+/* When a block that has not started is likely to: the median clock time you started it over the
+   last two weeks, or a plain default until there is history (noon, 5:30pm, 9:30pm). This only
+   places the projected times; nothing is late against it. Minutes are counted from midnight of
+   the day the board belongs to, so a night started at 12:30am is 1470, not 30. */
+function dtMidnight(){ const k=today().split('-'); return +new Date(+k[0],+k[1]-1,+k[2]); }
+function dtTypical(k){
+  const def=[0,720,1050,1290][k], h=S.blockAt&&S.blockAt[k]; if(!h) return def;
+  const v=Object.keys(h).filter(d=>d!==today()).map(d=>h[d]).sort((a,b)=>a-b); if(v.length<3) return def;
+  return v.length%2 ? v[(v.length-1)/2] : (v[v.length/2-1]+v[v.length/2])/2;
+}
+/* Keep today's start of a block in step with its earliest tick: set when it starts, moved if an
+   earlier tick appears, gone if every tick in it is taken back. */
+function dtNoteBlock(k){
+  if(!k) return;
+  const st=dtStamps(), d=today(); let first=0;
+  dailyRows().forEach(r=>{ if(dtBlockOf(r)!==k) return; const v=st[r.dataset.n]; if(v && (!first || v<first)) first=v; });
+  S.blockAt=S.blockAt||{}; const h=S.blockAt[k]=S.blockAt[k]||{};
+  if(first) h[d]=Math.round((first-dtMidnight())/6e4); else delete h[d];
+  const ks=Object.keys(h).sort(); while(ks.length>14) delete h[ks.shift()];
+}
 function fmtClock(ms){
   return new Date(ms).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'}).replace(/\s*([AP])M$/i,(m,x)=>x.toLowerCase()+'m');
 }
@@ -7166,25 +7206,70 @@ function dtMin(r){
   if(b!=null) return Math.max(b,t/60);
   return Math.max(1, t?t/60+0.5:1);
 }
+/* Each target is when the step should be DONE, because a step is ticked when it is finished.
+   A block's first step is done at the block's start; every step after it one step-length later.
+   The morning starts at S.begun. Any other block starts at its earliest tick, backdated by where
+   that step sits in the block, so its target is exactly when you ticked it. A block with no tick
+   yet is projected: it starts at the latest of when the block before it should end, now, and
+   the time you usually start it (dtTypical).
+   Steps you skip (Not today) or put off (Bring back up in) inside a block that has started keep
+   their minutes in the chain, so the targets below them hold still instead of jumping. In a block
+   that has not started they drop out, and that block is simply shorter.
+   Returns {start,end,rows:[{r,id,at,blk,proj}]} -- rows only holds the steps still on today. */
 function dtPlan(){
   const b=S.begun; if(!b || b.d!==today()) return null;
-  const after=dtAfter(), rows=dailyRows().filter(r=>!r.classList.contains('notoday')&&!r.classList.contains('off')&&!r.classList.contains('later'));
-  let t=b.t; const out=[];
-  /* Each target is when the step should be DONE, because a step is ticked when it is finished,
-     not when it is started. The day starts at the first tick, so the first step is done at the
-     start itself; every step after it is done one step-length after the one above. */
-  rows.forEach((r,i)=>{
-    const id=r.dataset.n; if(after[id]!=null) t=Math.max(t,b.t+after[id]*6e4);
-    if(i>0) t+=dtMin(r)*6e4;
-    out.push({r:r,id:id,at:t});
+  const st=dtStamps(), now=Date.now();
+  const all=dtChainRows();
+  const blocks=[[],[],[],[]];
+  all.forEach(r=>blocks[dtBlockOf(r)].push(r));
+  const out=[]; let prevEnd=b.t;
+  blocks.forEach((rs,k)=>{
+    const live=rs.filter(r=>!r.classList.contains('notoday')&&!r.classList.contains('later'));
+    if(!live.length) return;
+    let first=null;
+    if(k>0) rs.forEach(r=>{ const v=st[r.dataset.n]; if(v && (!first || v<first.v)) first={id:r.dataset.n,v:v}; });
+    const started=k===0 || !!first;
+    const chain=started ? rs : live;
+    /* offsets from the block's start, in ms */
+    const off={}; let t=0;
+    chain.forEach((r,i)=>{ if(i>0) t+=dtMin(r)*6e4; off[r.dataset.n]=t; });
+    const start=k===0 ? b.t : (first ? first.v-off[first.id] : Math.max(prevEnd, now, dtMidnight()+dtTypical(k)*6e4));
+    live.forEach(r=>out.push({r:r,id:r.dataset.n,at:start+off[r.dataset.n],blk:k,proj:!started}));
+    prevEnd=start+t;
   });
-  return {rows:out,end:t,start:b.t};
+  if(!out.length) return {rows:out,end:b.t,start:b.t};
+  return {rows:out,end:out[out.length-1].at,start:b.t};
 }
+/* How far off the plan you are right now, in minutes (positive is behind), for the block you are
+   in. It is measured from your LAST tick against that step's own target, so finishing a step on
+   time reads on pace even when a long step (breakfast) is next. If the step after your last tick
+   has passed its own target while you are still on it, that wins. A step you leave unticked does
+   not hold the clock: the reference is the step after the latest tick, wherever that is. Null when
+   the block you are on has not started. */
+function dtLag(p){
+  p=p||dtPlan(); if(!p) return null;
+  const st=dtStamps(), now=Date.now();
+  const nx=p.rows.find(o=>!o.r.classList.contains('done')); if(!nx || nx.proj) return null;
+  const mine=p.rows.filter(o=>o.blk===nx.blk);
+  let last=null, li=-1;
+  mine.forEach((o,i)=>{ const v=o.r.classList.contains('done')&&st[o.id]; if(v && (!last || v>=last.v)){ last={o:o,v:v}; li=i; } });
+  let lag=-Infinity;
+  if(last) lag=(last.v-last.o.at)/6e4;
+  const ref=mine.slice(li+1).find(o=>!o.r.classList.contains('done'));
+  if(ref) lag=Math.max(lag,(now-ref.at)/6e4);
+  return lag===-Infinity ? null : lag;
+}
+/* Same shape as always ({s,late}, s = 'Done by X · N min behind'), so the pace strip keeps
+   reading it. The time is the step's own target; the pace half comes from dtLag. */
 function dtPace(at){
-  const diff=(Date.now()-at)/6e4; let s='Done by '+fmtClock(at), late=false;
-  if(diff>=2){ s+=' · '+dtSpan(diff)+' behind'; late=true; }
-  else if(diff>-2) s+=' · on pace';
-  else if(diff>=-30) s+=' · '+dtSpan(-diff)+' ahead';
+  let s='Done by '+fmtClock(at), late=false, lag=null, p=null;
+  try{ p=dtPlan(); lag=dtLag(p); }catch(e){}
+  const nx=p&&p.rows.find(o=>!o.r.classList.contains('done'));
+  if(nx && nx.proj) return {s:'Ticking this starts the '+['morning','lunch','dinner','night'][nx.blk]+' clock',late:false};
+  if(lag==null) return {s:s,late:false};
+  if(lag>=DT_LATE){ s+=' · '+dtSpan(lag)+' behind'; late=true; }
+  else if(lag>-DT_LATE) s+=' · on pace';
+  else s+=' · '+dtSpan(-lag)+' ahead';
   return {s:s,late:late};
 }
 /* The shower button settles a whole block in one tap, so it has no step of its own to carry a
@@ -7203,14 +7288,14 @@ function bulkEta(ph){
     const ts=ids.map(id=>stamped[id]).filter(Boolean); if(!ts.length) return null;
     return {done:true, at:Math.max.apply(null,ts), tgt:at, mins:mins};
   }
-  return {done:false, at:at, late:Date.now()>at+6e4, mins:mins, n:mine.length};
+  return {done:false, at:at, late:!mine[0].proj && Date.now()>at+DT_LATE*6e4, mins:mins, n:mine.length, proj:!!mine[0].proj};
 }
 function bulkChip(ph){
   let e=null; try{ e=bulkEta(ph); }catch(err){}
   if(!e) return '';
   const title=e.done ? 'Finished at '+fmtClock(e.at)+' · target was '+fmtClock(e.tgt)
     : 'Should be done by '+fmtClock(e.at)+' · the '+e.n+' steps add up to about '+dtSpan(e.mins);
-  return `<span class="bulkt${e.done?' was':(e.late?' late':'')}"${e.done?'':` data-at="${e.at}"`} title="${esc(title)}">`+
+  return `<span class="bulkt${e.done?' was':(e.late?' late':'')}"${(e.done||e.proj)?'':` data-at="${e.at}"`} title="${esc(title)}">`+
     (e.done?'done ':'by ')+esc(fmtClock(e.at))+`</span>`;
 }
 /* Ticks from the shower button are stamped with the time but not learned from (dtStamp would
@@ -7230,14 +7315,23 @@ function dtStamp(n,on){
   if(on){
     S.tickAt.m[n]=Date.now();
     try{ dtLearn(n); }catch(err){}
-    /* Ticking the first daily step (Contacts) starts the day. */
+    try{ const me=dailyRows().find(r=>r.dataset.n===n); if(me) dtNoteBlock(dtBlockOf(me)); }catch(err){}
+    /* The first daily step you tick starts the day, whichever it is. Tick Contacts and the day
+       starts then; tick Water first and it starts that step's worth of minutes earlier, so the
+       Water target lands right on the tick. */
     if(!S.begun || S.begun.d!==d){
-      const first=dailyRows().filter(r=>!r.classList.contains('notoday')&&!r.classList.contains('off')&&!r.classList.contains('later'))[0];
-      if(first && first.dataset.n===n) S.begun={d:d,t:Date.now()};
+      /* the same chain dtPlan walks for the morning, skipped steps included */
+      const rows=dtChainRows().filter(r=>dtBlockOf(r)===0);
+      const i=rows.findIndex(r=>r.dataset.n===n);
+      let back=0; for(let j=1;j<=i;j++) back+=dtMin(rows[j]);
+      if(i>-1 || dailyRows().some(r=>r.dataset.n===n)) S.begun={d:d,t:Date.now()-back*6e4,auto:1};
     }
   } else {
     delete S.tickAt.m[n];
     if(S.pace && S.pace[n]) delete S.pace[n][d];
+    try{ const me=dailyRows().find(r=>r.dataset.n===n); if(me) dtNoteBlock(dtBlockOf(me)); }catch(err){}
+    /* Untick everything and an automatic start goes with it, so the next first tick starts it again. */
+    if(S.begun && S.begun.d===d && S.begun.auto && !Object.keys(S.tickAt.m).length) delete S.begun;
   }
 }
 function dtName(r){
@@ -7249,16 +7343,19 @@ function dtDur(m){
   if(m<10) return (Math.round(m*10)/10)+' min';
   return dtSpan(m);
 }
-/* One sample per step per day: the time from the step above it being ticked to this one.
-   Instant gaps are batch ticking and say nothing about pace, so they are dropped; very long
-   ones (over an hour) are a break or a forgotten tick. Everything in between counts, a long
-   gap on a short step included, because that is exactly the drift this is meant to show. */
+/* One sample per step per day: the time from your previous tick in the same block to this one,
+   whatever order you ticked them in, and whether or not the step above was ticked at all. A
+   block's first tick has nothing before it and is skipped (the gap is a meal or a class, not a
+   step). Instant gaps are batch ticking and say nothing about pace, so they are dropped; very long
+   ones (over an hour) are a break or a forgotten tick. Everything in between counts, a long gap
+   on a short step included, because that is exactly the drift this is meant to show. */
 function dtLearn(n){
-  if(dtAfter()[n]!=null) return;
-  const rows=dailyRows().filter(r=>!r.classList.contains('notoday')&&!r.classList.contains('off')&&!r.classList.contains('later'));
-  const i=rows.findIndex(r=>r.dataset.n===n); if(i<1) return;
-  const pm=S.tickAt.m[rows[i-1].dataset.n]; if(!pm) return;
-  const gap=(S.tickAt.m[n]-pm)/6e4;
+  const rows=dailyRows(), me=rows.find(r=>r.dataset.n===n); if(!me) return;
+  const blk=dtBlockOf(me), at=S.tickAt.m[n];
+  let pm=0;
+  rows.forEach(r=>{ if(r===me || dtBlockOf(r)!==blk) return; const v=S.tickAt.m[r.dataset.n]; if(v && v<=at && v>pm) pm=v; });
+  if(!pm) return;
+  const gap=(at-pm)/6e4;
   if(gap<10/60 || gap>60) return;
   S.pace=S.pace||{};
   const o=S.pace[n]=S.pace[n]||{}; o[today()]=Math.round(gap*100)/100;
@@ -7337,9 +7434,12 @@ function paintTimes(){
     let meta=body.querySelector(':scope > .meta');
     if(!meta){ meta=document.createElement('div'); meta.className='meta'; lab.after(meta); }
     const b=document.createElement('button'); b.type='button';
-    b.className='eta'+(isDone && stamped[o.id] ? ' was' : (!isDone && Date.now()>at+6e4 ? ' late' : ''));
-    b.dataset.eta=o.id; if(!isDone) b.dataset.at=at;
-    b.title=(isDone && stamped[o.id] ? 'Ticked at ' : 'Should be done by ')+fmtClock(at)+' · about '+dtSpan(dtMin(o.r))+' — tap to change the estimate';
+    b.className='eta'+(isDone && stamped[o.id] ? ' was' : (!isDone && !o.proj && Date.now()>at+DT_LATE*6e4 ? ' late' : ''));
+    b.dataset.eta=o.id; if(!isDone && !o.proj) b.dataset.at=at;
+    const vs=(isDone && stamped[o.id]) ? Math.round((stamped[o.id]-o.at)/6e4) : 0;
+    b.title=(isDone && stamped[o.id] ? 'Ticked at '+fmtClock(at)+' · target was '+fmtClock(o.at)+(vs>0?' ('+vs+' min late)':vs<0?' ('+(-vs)+' min early)':'')
+      : (o.proj ? 'Done by about '+fmtClock(at)+' if you start this part of the day now' : 'Should be done by '+fmtClock(at)))+
+      ' · about '+dtSpan(dtMin(o.r))+' — tap to change the estimate';
     b.textContent=fmtClock(at);
     meta.insertBefore(b,meta.firstChild);
   });
@@ -7375,7 +7475,7 @@ document.addEventListener('click',function(e){
 });
 setInterval(function(){
   const now=Date.now();
-  document.querySelectorAll('.step .eta[data-at],.bulkt[data-at]').forEach(c=>c.classList.toggle('late',now>(+c.dataset.at)+6e4));
+  document.querySelectorAll('.step .eta[data-at],.bulkt[data-at]').forEach(c=>c.classList.toggle('late',now>(+c.dataset.at)+DT_LATE*6e4));
   const el=document.querySelector('#upnext .unwhen'); if(!el) return;
   const at=+el.dataset.at; if(!at) return;
   const p=dtPace(at); el.textContent=p.s; el.classList.toggle('late',p.late);
@@ -14789,6 +14889,7 @@ document.getElementById('bkrestore').addEventListener('click',()=>{
    rather than presenting a guess as a date. The letter on 09.15-a is order
    only; whether other builds preceded it that day is also not recorded. */
 const CHANGELOG=[
+  {v:'2026.12.06-b', note:"A FAIRER DAY CLOCK. AHEAD AND BEHIND ARE REAL NOW: they come from your last tick against that step's own target, so finishing on time right before breakfast reads on pace, not 15 min ahead, and doing every step after a slow one at the right speed stops reading late. A step you leave unticked no longer holds the clock either. FOUR BLOCKS: morning, lunch, dinner and night each start their clock when you tick their first step, instead of 5, 10 and 14 hours after Contacts, so a late start no longer pushes bedtime past midnight. Until you start a block its times are a guess from when you usually start it (noon, 5:30pm and 9:30pm until it has two weeks to learn from), and nothing in it can be late. TARGETS HOLD STILL: Not today or Bring back up in on a step in a block you have started keeps its minutes in place, so the times below it no longer jump. ANY FIRST TICK STARTS THE DAY, backdated so that step lands on its target, and taking back every tick clears it. Late means 2 minutes over everywhere now. Pace samples count the time since your previous tick, so ticking out of order no longer loses them. Minute budgets are unchanged. No Worker update."},
   {v:'2026.12.06-a', note:"A NEW LOOK FOR TODAY: Instrument. Protocol gets its own look instead of borrowing Playback's. A PACE STRIP under the title shows your day as its sections, filling as you tick, with a white needle for where the plan says you should be right now and a clock that reads how far ahead or behind you are. Fall behind and it turns coral: the strip, the Up Next card, the glow behind the header and the ring on the current step. Steps now sit on a RAIL, a line down the left that fills mint as you go, and ticking a step draws a loose hand-drawn check and runs the line down to the next stop. Section names and Up Next are in the italic serif, the three counts are slim readouts, and each section shows its own count. Everything moves: the strip grows in on open, the needle glides, the clock rolls each minute."},
   {v:'2026.12.03-n', note:"WHAT IF: the per-assignment sliders are gone. Instead, with two things on Solve (Exam 4 and the Final), a TRADE-OFF slider sets your score on the first and shows what the second then needs (\u201C75/100 on Exam 4, you need __/140 on the Final for an A\u201D), with a table of the whole range in steps of 5. No Worker update."},
   {v:'2026.12.03-m', note:"WHAT IF: extra credit you have not done yet (like the TA and student-rating evaluations) now shows under its own EXTRA CREDIT heading. Tap Count it and Solve and the sliders take it into account, so the score you need drops by what those points are worth. No Worker update."},
