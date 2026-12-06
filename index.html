@@ -7234,16 +7234,39 @@ function dtPlan(){
     const off={}; let t=0;
     chain.forEach((r,i)=>{ if(i>0) t+=dtMin(r)*6e4; off[r.dataset.n]=t; });
     const start=k===0 ? b.t : (first ? first.v-off[first.id] : Math.max(prevEnd, now, dtMidnight()+dtTypical(k)*6e4));
-    live.forEach(r=>out.push({r:r,id:r.dataset.n,at:start+off[r.dataset.n],blk:k,proj:!started}));
-    prevEnd=start+t;
+    /* due: the step's OWN timer. A finished step's is the tick before it plus its minutes; the
+       first open step's is your latest tick plus its minutes; the open steps after it follow on
+       from that (or from now, once it is overdue). This is what the chips and Up Next show. */
+    const mine=live.map(r=>({r:r,id:r.dataset.n,at:start+off[r.dataset.n],blk:k,proj:!started}));
+    if(!started) mine.forEach(o=>{ o.due=o.at; });
+    else{
+      const ticks=mine.filter(o=>o.r.classList.contains('done') && st[o.id]).map(o=>st[o.id]).sort((a,c)=>a-c);
+      const blockFirst=ticks.length?ticks[0]:null;
+      mine.forEach(o=>{
+        const v=o.r.classList.contains('done') && st[o.id]; if(!v) return;
+        const prev=ticks.filter(x=>x<v).pop();
+        o.due = prev!=null ? prev+dtMin(o.r)*6e4 : (k===0 && v>start ? start+off[o.id] : v);
+        if(blockFirst!=null && v===blockFirst && k>0) o.due=v;
+      });
+      let cur=ticks.length?ticks[ticks.length-1]:start, firstOpen=true;
+      mine.forEach(o=>{
+        if(o.due!=null) return;
+        if(firstOpen){ o.due=ticks.length ? cur+dtMin(o.r)*6e4 : start+off[o.id]; o.now=1; firstOpen=false; cur=Math.max(o.due,now); }
+        else { cur+=dtMin(o.r)*6e4; o.due=cur; }
+      });
+    }
+    mine.forEach(o=>out.push(o));
+    prevEnd=Math.max(start+t, mine.length?mine[mine.length-1].due:0);
   });
   if(!out.length) return {rows:out,end:b.t,start:b.t};
   return {rows:out,end:out[out.length-1].at,start:b.t};
 }
-/* How far off the plan you are right now, in minutes (positive is behind), for the block you are
-   in. It is measured from your LAST tick against that step's own target, so finishing a step on
-   time reads on pace even when a long step (breakfast) is next. If the step after your last tick
-   has passed its own target while you are still on it, that wins. A step you leave unticked does
+/* The DAY TOTAL: how far off the block's fixed chain of targets you are right now, in minutes
+   (positive is behind), for the block you are in. Measured at your last tick against that step's
+   chain target, so a step on time right before breakfast reads on pace rather than 15 min ahead.
+   It is cumulative within a block on purpose: a slow step stays in it until you make the time up.
+   This is what the pace strip shows; each step's own timer is its due time (dtStepPace). If the
+   step after your last tick has passed its chain target while you are still on it, that wins. A step you leave unticked does
    not hold the clock: the reference is the step after the latest tick, wherever that is. Null when
    the block you are on has not started. */
 function dtLag(p){
@@ -7258,6 +7281,14 @@ function dtLag(p){
   const ref=mine.slice(li+1).find(o=>!o.r.classList.contains('done'));
   if(ref) lag=Math.max(lag,(now-ref.at)/6e4);
   return lag===-Infinity ? null : lag;
+}
+/* One step's own timer against its due time: minutes left, or minutes over once it passes. */
+function dtStepPace(due){
+  const diff=(Date.now()-due)/6e4; let s='Done by '+fmtClock(due), late=false;
+  if(diff>=DT_LATE){ s+=' · '+dtSpan(diff)+' over'; late=true; }
+  else if(diff>-1) s+=' · due now';
+  else s+=' · '+dtSpan(-diff)+' left';
+  return {s:s,late:late};
 }
 /* Same shape as always ({s,late}, s = 'Done by X · N min behind'), so the pace strip keeps
    reading it. The time is the step's own target; the pace half comes from dtLag. */
@@ -7283,7 +7314,7 @@ function bulkEta(ph){
   const mine=p.rows.filter(o=>set[o.id]); if(!ids.length || !mine.length) return null;
   const stamped=(S.tickAt && S.tickAt.d===today()) ? S.tickAt.m : {};
   const left=ids.filter(id=>S.checked.indexOf(id)===-1).length;
-  const mins=mine.reduce((a,o)=>a+dtMin(o.r),0), at=mine[mine.length-1].at;
+  const mins=mine.reduce((a,o)=>a+dtMin(o.r),0), at=mine[mine.length-1].due!=null?mine[mine.length-1].due:mine[mine.length-1].at;
   if(!left){
     const ts=ids.map(id=>stamped[id]).filter(Boolean); if(!ts.length) return null;
     return {done:true, at:Math.max.apply(null,ts), tgt:at, mins:mins};
@@ -7429,15 +7460,15 @@ function paintTimes(){
   });
   const stamped=(S.tickAt && S.tickAt.d===today()) ? S.tickAt.m : {};
   p.rows.forEach(o=>{
-    const isDone=o.r.classList.contains('done'), at=(isDone && stamped[o.id]) ? stamped[o.id] : o.at;
+    const isDone=o.r.classList.contains('done'), due=o.due!=null?o.due:o.at, at=(isDone && stamped[o.id]) ? stamped[o.id] : due;
     const body=o.r.querySelector('.body'), lab=o.r.querySelector('.label'); if(!body || !lab) return;
     let meta=body.querySelector(':scope > .meta');
     if(!meta){ meta=document.createElement('div'); meta.className='meta'; lab.after(meta); }
     const b=document.createElement('button'); b.type='button';
-    b.className='eta'+(isDone && stamped[o.id] ? ' was' : (!isDone && !o.proj && Date.now()>at+DT_LATE*6e4 ? ' late' : ''));
-    b.dataset.eta=o.id; if(!isDone && !o.proj) b.dataset.at=at;
-    const vs=(isDone && stamped[o.id]) ? Math.round((stamped[o.id]-o.at)/6e4) : 0;
-    b.title=(isDone && stamped[o.id] ? 'Ticked at '+fmtClock(at)+' · target was '+fmtClock(o.at)+(vs>0?' ('+vs+' min late)':vs<0?' ('+(-vs)+' min early)':'')
+    b.className='eta'+(isDone && stamped[o.id] ? ' was' : (!isDone && o.now && Date.now()>at+DT_LATE*6e4 ? ' late' : ''));
+    b.dataset.eta=o.id; if(!isDone && o.now) b.dataset.at=at;
+    const vs=(isDone && stamped[o.id]) ? Math.round((stamped[o.id]-due)/6e4) : 0;
+    b.title=(isDone && stamped[o.id] ? 'Ticked at '+fmtClock(at)+' · its own timer said '+fmtClock(due)+(vs>0?' ('+vs+' min over)':vs<0?' ('+(-vs)+' min early)':'')
       : (o.proj ? 'Done by about '+fmtClock(at)+' if you start this part of the day now' : 'Should be done by '+fmtClock(at)))+
       ' · about '+dtSpan(dtMin(o.r))+' — tap to change the estimate';
     b.textContent=fmtClock(at);
@@ -7478,7 +7509,9 @@ setInterval(function(){
   document.querySelectorAll('.step .eta[data-at],.bulkt[data-at]').forEach(c=>c.classList.toggle('late',now>(+c.dataset.at)+DT_LATE*6e4));
   const el=document.querySelector('#upnext .unwhen'); if(!el) return;
   const at=+el.dataset.at; if(!at) return;
-  const p=dtPace(at); el.textContent=p.s; el.classList.toggle('late',p.late);
+  const p=dtStepPace(at); el.textContent=p.s; el.classList.toggle('late',p.late);
+  /* once the current step runs over, the steps below it move along with the clock */
+  if(now>at+DT_LATE*6e4){ try{ paintTimes(); }catch(e){} }
 },30000);
 
 let UPKEY=null, UPFLIP=false;
@@ -7509,8 +7542,9 @@ function paintUpNext(){
     `<div class="unlabel">${lab.innerHTML}</div>`+
     (()=>{ let pl=null; try{ pl=dtPlan(); }catch(err){}
       const o=pl&&pl.rows.find(x=>x.r===r); if(!o) return '';
-      const pc=dtPace(o.at);
-      return `<div class="unwhen${pc.late?' late':''}" data-at="${o.at}">${esc(pc.s)}</div>`; })()+
+      if(o.proj) return `<div class="unwhen">${esc(dtPace(o.at).s)}</div>`;
+      const pc=dtStepPace(o.due);
+      return `<div class="unwhen${pc.late?' late':''}" data-at="${o.due}">${esc(pc.s)}</div>`; })()+
     (pin?`<div class="unpin">${esc(pin)}</div>`:'')+
     `<div class="unbtns"><button class="undone" type="button" data-updone="1">Done</button>`+
       (tm?`<button class="untimer" type="button" data-uptimer="1" aria-label="Start the timer">`+
@@ -14889,6 +14923,7 @@ document.getElementById('bkrestore').addEventListener('click',()=>{
    rather than presenting a guess as a date. The letter on 09.15-a is order
    only; whether other builds preceded it that day is also not recorded. */
 const CHANGELOG=[
+  {v:'2026.12.06-c', note:"EVERY STEP HAS ITS OWN TIMER. A step's time is now your last tick plus that step's minutes, so a slow breakfast no longer makes the next step read late: creatine gets its own half minute starting the moment you tick breakfast. Up Next counts down that one step (4 min left, then 3 min over), and once it runs over, the times below it move along with the clock. THE DAY TOTAL lives on the pace strip: how far ahead or behind the morning (or lunch, dinner, night) is against its fixed targets, so you can still see when a slow step has cost the block time. Budgets unchanged. No Worker update."},
   {v:'2026.12.06-b', note:"A FAIRER DAY CLOCK. AHEAD AND BEHIND ARE REAL NOW: they come from your last tick against that step's own target, so finishing on time right before breakfast reads on pace, not 15 min ahead, and doing every step after a slow one at the right speed stops reading late. A step you leave unticked no longer holds the clock either. FOUR BLOCKS: morning, lunch, dinner and night each start their clock when you tick their first step, instead of 5, 10 and 14 hours after Contacts, so a late start no longer pushes bedtime past midnight. Until you start a block its times are a guess from when you usually start it (noon, 5:30pm and 9:30pm until it has two weeks to learn from), and nothing in it can be late. TARGETS HOLD STILL: Not today or Bring back up in on a step in a block you have started keeps its minutes in place, so the times below it no longer jump. ANY FIRST TICK STARTS THE DAY, backdated so that step lands on its target, and taking back every tick clears it. Late means 2 minutes over everywhere now. Pace samples count the time since your previous tick, so ticking out of order no longer loses them. Minute budgets are unchanged. No Worker update."},
   {v:'2026.12.06-a', note:"A NEW LOOK FOR TODAY: Instrument. Protocol gets its own look instead of borrowing Playback's. A PACE STRIP under the title shows your day as its sections, filling as you tick, with a white needle for where the plan says you should be right now and a clock that reads how far ahead or behind you are. Fall behind and it turns coral: the strip, the Up Next card, the glow behind the header and the ring on the current step. Steps now sit on a RAIL, a line down the left that fills mint as you go, and ticking a step draws a loose hand-drawn check and runs the line down to the next stop. Section names and Up Next are in the italic serif, the three counts are slim readouts, and each section shows its own count. Everything moves: the strip grows in on open, the needle glides, the clock rolls each minute."},
   {v:'2026.12.03-n', note:"WHAT IF: the per-assignment sliders are gone. Instead, with two things on Solve (Exam 4 and the Final), a TRADE-OFF slider sets your score on the first and shows what the second then needs (\u201C75/100 on Exam 4, you need __/140 on the Final for an A\u201D), with a table of the whole range in steps of 5. No Worker update."},
