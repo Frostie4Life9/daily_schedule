@@ -14,7 +14,7 @@
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500;600&family=Fraunces:ital,opsz,wght@1,9..144,500;1,9..144,600&family=Manrope:wght@600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500;600&family=Fraunces:ital,opsz,wght@1,9..144,500;1,9..144,600&family=Manrope:wght@600;700&family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700;12..96,800&family=Instrument+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
 :root{
   color-scheme:dark;
@@ -14923,6 +14923,7 @@ document.getElementById('bkrestore').addEventListener('click',()=>{
    rather than presenting a guess as a date. The letter on 09.15-a is order
    only; whether other builds preceded it that day is also not recorded. */
 const CHANGELOG=[
+  {v:'2026.12.07-a', note:"AURORA GLASS. The whole app sits on a slow-moving aurora that takes its colours from where you are in the day: dawn peach and rose for the morning, water blues in the shower, mint and lime for lunch and dinner, violet at night, and coral whenever you're running behind (it goes back the moment you catch up). Cards are glass, headlines are in a new bolder font, and the Done button, check marks, rail and pace strip all wear the current block's gradient. Nothing about how steps, times or ticks work has changed."},
   {v:'2026.12.06-c', note:"EVERY STEP HAS ITS OWN TIMER. A step's time is now your last tick plus that step's minutes, so a slow breakfast no longer makes the next step read late: creatine gets its own half minute starting the moment you tick breakfast. Up Next counts down that one step (4 min left, then 3 min over), and once it runs over, the times below it move along with the clock. THE DAY TOTAL lives on the pace strip: how far ahead or behind the morning (or lunch, dinner, night) is against its fixed targets, so you can still see when a slow step has cost the block time. Budgets unchanged. No Worker update."},
   {v:'2026.12.06-b', note:"A FAIRER DAY CLOCK. AHEAD AND BEHIND ARE REAL NOW: they come from your last tick against that step's own target, so finishing on time right before breakfast reads on pace, not 15 min ahead, and doing every step after a slow one at the right speed stops reading late. A step you leave unticked no longer holds the clock either. FOUR BLOCKS: morning, lunch, dinner and night each start their clock when you tick their first step, instead of 5, 10 and 14 hours after Contacts, so a late start no longer pushes bedtime past midnight. Until you start a block its times are a guess from when you usually start it (noon, 5:30pm and 9:30pm until it has two weeks to learn from), and nothing in it can be late. TARGETS HOLD STILL: Not today or Bring back up in on a step in a block you have started keeps its minutes in place, so the times below it no longer jump. ANY FIRST TICK STARTS THE DAY, backdated so that step lands on its target, and taking back every tick clears it. Late means 2 minutes over everywhere now. Pace samples count the time since your previous tick, so ticking out of order no longer loses them. Minute budgets are unchanged. No Worker update."},
   {v:'2026.12.06-a', note:"A NEW LOOK FOR TODAY: Instrument. Protocol gets its own look instead of borrowing Playback's. A PACE STRIP under the title shows your day as its sections, filling as you tick, with a white needle for where the plan says you should be right now and a clock that reads how far ahead or behind you are. Fall behind and it turns coral: the strip, the Up Next card, the glow behind the header and the ring on the current step. Steps now sit on a RAIL, a line down the left that fills mint as you go, and ticking a step draws a loose hand-drawn check and runs the line down to the next stop. Section names and Up Next are in the italic serif, the three counts are slim readouts, and each section shows its own count. Everything moves: the strip grows in on open, the needle glides, the clock rolls each minute."},
@@ -15496,6 +15497,172 @@ body.ins-pre #daytime > .dthint:first-child{display:none;}
 @keyframes ins-tick{0%{opacity:.25;transform:translateY(-5px)}100%{opacity:1;transform:none}}
 @keyframes ins-flip{0%{opacity:0;transform:translateY(5px)}100%{opacity:1;transform:none}}
 </style>
+<style id="aurora-css">
+/* ============================================================
+   AURORA GLASS (2026.12.07-a). A slow aurora sits behind the whole app and
+   takes its colours from the block you're in: dawn for the morning, water
+   for the shower, mint through the day, violet at night, coral while you're
+   running behind. Panels are faux glass (a light gradient and a bright top
+   edge, no backdrop-filter, so the phone isn't asked to blur a moving
+   background). Headlines in Bricolage Grotesque, body in Instrument Sans,
+   eyebrows in JetBrains Mono. Delete this block and the AURORA script and
+   the Instrument look comes back untouched.
+   ============================================================ */
+@property --g1{syntax:'<color>';inherits:true;initial-value:#FFD86E}
+@property --g2{syntax:'<color>';inherits:true;initial-value:#FFB37A}
+@property --g3{syntax:'<color>';inherits:true;initial-value:#FF6F91}
+@property --acc{syntax:'<color>';inherits:true;initial-value:#FFC49A}
+@property --gink{syntax:'<color>';inherits:true;initial-value:#2a0c14}
+@property --solid{syntax:'<color>';inherits:true;initial-value:#22152A}
+body{--g1:#FFD86E;--g2:#FFB37A;--g3:#FF6F91;--acc:#FFC49A;--gink:#2a0c14;--solid:#22152A;
+  --glass:linear-gradient(160deg,rgba(255,255,255,.13),rgba(255,255,255,.035));
+  --glass-line:rgba(255,255,255,.16);
+  --glass-shadow:inset 0 1px 0 rgba(255,255,255,.2),0 18px 40px -12px rgba(0,0,0,.4);
+  --au-head:'Bricolage Grotesque','Instrument Sans',system-ui,sans-serif;
+  --au-mono:'JetBrains Mono',ui-monospace,monospace;
+  transition:--g1 1.8s ease,--g2 1.8s ease,--g3 1.8s ease,--acc 1.8s ease,--gink 1.8s ease,--solid 1.8s ease;}
+body[data-au="shower"]{--g1:#5EE6C8;--g2:#4FD8FF;--g3:#4A7BFF;--acc:#8FE6FF;--gink:#04182e;--solid:#0E1B2E;}
+body[data-au="day"]{--g1:#C8F56A;--g2:#5EE6B0;--g3:#38C6F4;--acc:#A8F5C9;--gink:#062318;--solid:#0F2219;}
+body[data-au="night"]{--g1:#3E4BD8;--g2:#8C6BFF;--g3:#E05BD0;--acc:#C3B0FF;--gink:#fff;--solid:#15132E;}
+body[data-au="late"]{--g1:#FFB04A;--g2:#FF6B5E;--g3:#FF5082;--acc:#FFB3A6;--gink:#2a0805;--solid:#2A1215;}
+
+html body{background:transparent!important;font-family:'Instrument Sans',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;}
+html{background:#0E0B14!important;}
+
+/* ---------- the aurora itself: two layers that crossfade, each drifting slowly ---------- */
+#aurora{position:fixed;inset:0;z-index:-1;pointer-events:none;overflow:hidden;}
+#aurora>i{position:absolute;inset:-10%;opacity:0;transition:opacity 2.2s ease;will-change:opacity,transform;
+  animation:au-drift 38s ease-in-out infinite alternate;}
+#aurora>i:last-child{animation-duration:46s;animation-direction:alternate-reverse;}
+#aurora>i.on{opacity:1;}
+#aurora>i[data-p="morning"]{background:
+  radial-gradient(60% 30% at 20% 12%,rgba(255,179,122,.6),transparent 70%),
+  radial-gradient(55% 30% at 88% 24%,rgba(255,111,145,.55),transparent 70%),
+  radial-gradient(70% 28% at 50% 96%,rgba(255,216,110,.35),transparent 70%),#140B1C;}
+#aurora>i[data-p="shower"]{background:
+  radial-gradient(60% 30% at 20% 12%,rgba(79,216,255,.55),transparent 70%),
+  radial-gradient(55% 30% at 88% 24%,rgba(74,123,255,.55),transparent 70%),
+  radial-gradient(70% 28% at 50% 96%,rgba(94,230,200,.35),transparent 70%),#06101F;}
+#aurora>i[data-p="day"]{background:
+  radial-gradient(60% 30% at 20% 12%,rgba(94,230,176,.5),transparent 70%),
+  radial-gradient(55% 30% at 88% 24%,rgba(56,198,244,.45),transparent 70%),
+  radial-gradient(70% 28% at 50% 96%,rgba(200,245,106,.3),transparent 70%),#07150F;}
+#aurora>i[data-p="night"]{background:
+  radial-gradient(60% 30% at 20% 12%,rgba(140,107,255,.55),transparent 70%),
+  radial-gradient(55% 30% at 88% 24%,rgba(224,91,208,.45),transparent 70%),
+  radial-gradient(70% 28% at 50% 96%,rgba(62,75,216,.4),transparent 70%),#07071A;}
+#aurora>i[data-p="late"]{background:
+  radial-gradient(60% 30% at 20% 12%,rgba(255,107,94,.55),transparent 70%),
+  radial-gradient(55% 30% at 88% 24%,rgba(255,176,74,.45),transparent 70%),
+  radial-gradient(70% 28% at 50% 96%,rgba(255,80,130,.32),transparent 70%),#18090B;}
+@keyframes au-drift{
+  0%{transform:translate3d(0,0,0) scale(1);}
+  50%{transform:translate3d(-4%,3%,0) scale(1.07);}
+  100%{transform:translate3d(3%,-2%,0) scale(1.03);}
+}
+@media (prefers-reduced-motion:reduce){ #aurora>i{animation:none;transition-duration:.6s;} }
+
+/* the Instrument dot grid and mint glow give way to the aurora */
+header.gh::before,header.gh::after{display:none;}
+
+/* ---------- suite bar: clear over the aurora on Protocol only ---------- */
+body > .sx-bar{background:transparent!important;border-bottom-color:rgba(255,255,255,.08)!important;}
+@media (min-width:900px){ body > .sx-bar{background:rgba(10,8,16,.35)!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;} }
+
+/* ---------- type ---------- */
+.geyebrow,#daylabel{font-family:var(--au-mono);color:var(--acc);transition:color 1.8s ease;}
+header.gh .title{font-family:var(--au-head);font-style:normal;font-weight:800;font-size:64px;letter-spacing:-.055em;line-height:.95;
+  background:linear-gradient(180deg,#fff 30%,color-mix(in srgb,var(--acc) 75%,#fff));-webkit-background-clip:text;background-clip:text;color:transparent;
+  padding-bottom:.06em;}
+header.gh .stat b{font-family:var(--au-head);font-weight:800;letter-spacing:-.04em;}
+.phead h2{font-family:var(--au-head);font-style:normal;font-weight:700;font-size:23px;letter-spacing:-.035em;}
+.phase.complete.folded .phead h2{font-family:var(--au-head);font-size:16px;font-weight:600;letter-spacing:-.02em;}
+.pcount{font-family:var(--au-mono);}
+.pcount.all{color:var(--acc);}
+.step .label{font-family:'Instrument Sans',sans-serif;}
+.step .eta,.step .num{font-family:var(--au-mono);}
+
+/* ---------- glass panels ---------- */
+.gcards{background:var(--glass);border:1px solid var(--glass-line)!important;border-radius:24px;box-shadow:var(--glass-shadow);
+  padding:0 4px;margin-top:18px;}
+.gcard{border-left-color:rgba(255,255,255,.1);padding:13px 12px 13px;}
+.gcard:first-child{padding-left:12px;}
+.gcard i{font-family:var(--au-mono);}
+.gcard:first-child i{color:var(--acc);transition:color 1.8s ease;}
+.gcard b{font-family:var(--au-head);font-weight:700;font-size:26px;letter-spacing:-.04em;}
+.gcard:first-child .gbar div,.gcard:first-child .gbar i{background:linear-gradient(90deg,var(--g1),var(--g2),var(--g3))!important;}
+.dtedit{background:var(--glass);border-color:var(--glass-line);color:var(--ink);border-radius:999px;}
+#setupnudge{background:var(--glass)!important;border-color:var(--glass-line)!important;border-radius:22px!important;box-shadow:var(--glass-shadow);}
+
+.upnext,.upnext.ins-late{background:var(--glass);border:1px solid var(--glass-line);border-radius:30px;box-shadow:var(--glass-shadow);
+  padding:20px 18px 18px;position:relative;overflow:hidden;}
+.upnext::before{content:'';position:absolute;left:-40px;top:-80px;width:260px;height:200px;pointer-events:none;z-index:0;
+  background:radial-gradient(closest-side,color-mix(in srgb,var(--g2) 38%,transparent),transparent);}
+.upnext>*{position:relative;z-index:1;}
+.uneye,.upnext.ins-late .uneye{font-family:var(--au-mono);color:var(--acc);transition:color 1.8s ease;}
+.unlabel{font-family:var(--au-head);font-style:normal;font-weight:800;font-size:36px;line-height:1;letter-spacing:-.045em;}
+.unlabel .prod{font-family:'Instrument Sans',sans-serif;font-weight:500;color:rgba(255,255,255,.62);}
+.unwhen{font-family:var(--au-mono);}
+.undone{background:linear-gradient(115deg,var(--g1),var(--g2) 55%,var(--g3));color:var(--gink);font-family:var(--au-head);
+  font-weight:800;font-size:18px;letter-spacing:-.02em;border-radius:18px;height:54px;
+  box-shadow:0 12px 30px -10px color-mix(in srgb,var(--g2) 70%,transparent),inset 0 1px 0 rgba(255,255,255,.45);}
+.unnt,.untimer,.unlt{background:rgba(255,255,255,.07);border-color:rgba(255,255,255,.16);border-radius:18px;height:54px;}
+.unlt{color:var(--ink);}
+.bulk{background:transparent!important;border-top-color:rgba(255,255,255,.08)!important;}
+.undone{order:1;flex:1 1 200px;} .untimer{order:2;} .unlt,.unnt{order:3;flex:1 1 40%;}
+.unbulk{background:rgba(255,255,255,.06)!important;border-color:color-mix(in srgb,var(--acc) 40%,transparent)!important;color:var(--acc)!important;border-radius:18px!important;}
+.untimer{font-family:var(--au-mono);}
+
+.pcard>.pin{background:var(--glass);border:1px solid var(--glass-line);border-radius:26px;box-shadow:var(--glass-shadow);}
+.step{border-top-color:rgba(255,255,255,.07);}
+.rin{background:transparent;}
+.step.cur .rin{background:linear-gradient(90deg,color-mix(in srgb,var(--g2) 16%,transparent),transparent 80%);}
+/* the row has to be solid while it slides, or the tray behind it shows through */
+.step.swiping .rin,.step.swopen .rin,.step.peek .rin{background:var(--solid);}
+.phase.complete.folded .phead{background:var(--glass);border:1px solid rgba(255,255,255,.12)!important;border-radius:22px;box-shadow:var(--glass-shadow);}
+.pfcheck{background:linear-gradient(135deg,var(--g1),var(--g3));}
+.pfcheck svg{stroke:var(--gink);}
+#drawer{background:var(--glass);border:1px solid var(--glass-line);border-radius:26px;box-shadow:var(--glass-shadow);overflow:hidden;}
+#drawtabs{background:rgba(0,0,0,.18);border-bottom-color:rgba(255,255,255,.08);}
+
+/* ---------- the rail and the check, in the block's gradient ---------- */
+#list .phase .step .rin::before{background:rgba(255,255,255,.12);}
+#list .phase .step .rin::after{background:linear-gradient(180deg,var(--g1),var(--g3));}
+.step .box{background:rgba(0,0,0,.22);border-color:rgba(255,255,255,.3);}
+.step.done .box{background:linear-gradient(135deg,var(--g1),var(--g2) 55%,var(--g3));border-color:transparent;}
+.step.done .box svg,.step.done .box svg path{stroke:var(--gink);}
+.step.cur .box{border-color:var(--acc);box-shadow:0 0 0 5px color-mix(in srgb,var(--g2) 22%,transparent);}
+.step.cur.ins-late .box{border-color:#FF8A7A;box-shadow:0 0 0 5px rgba(255,107,94,.2);}
+
+/* ---------- pace strip ---------- */
+.pclock{font-family:var(--au-head);font-weight:800;font-size:36px;letter-spacing:-.05em;}
+.pstate,.pend,.pticks{font-family:var(--au-mono);}
+.pstate.is-ahead,.pstate.is-on{color:var(--acc);}
+.pstate.is-late{color:#FFB3A6;}
+.pseg{background:rgba(255,255,255,.08);border-radius:8px;}
+.pace.pre .pseg{background:rgba(255,255,255,.06);}
+.pseg>i{background:linear-gradient(90deg,var(--g1),var(--g2),var(--g3));}
+.pseg.pslow>i{background:linear-gradient(90deg,#FFB04A,#FF6B5E);}
+.pseg>em{font-family:var(--au-mono);color:rgba(255,255,255,.7);}
+.pseg.full>em,.pseg.pslow.half>em{color:var(--gink);}
+.pseg.now{box-shadow:inset 0 0 0 1px rgba(255,255,255,.28);}
+.pneedle,.pneedle::after{background:#fff;box-shadow:0 0 12px rgba(255,255,255,.7);}
+
+/* ---------- dock: solid tinted glass, no live blur over a moving sky ---------- */
+.dock .tabs,.dockgo.dockgr{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;
+  background:linear-gradient(160deg,rgba(255,255,255,.1),rgba(255,255,255,.03)),color-mix(in srgb,var(--solid) 92%,transparent)!important;
+  border:1px solid var(--glass-line)!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.18),0 14px 34px rgba(0,0,0,.45);}
+.dockgo:not(.spent):not(.dockgr){background:linear-gradient(135deg,var(--g1),var(--g2) 55%,var(--g3));color:var(--gink);
+  box-shadow:0 12px 30px -8px color-mix(in srgb,var(--g2) 70%,transparent);}
+
+/* ---------- motion: the Done button breathes, a tick sends a little light ---------- */
+@media (prefers-reduced-motion:no-preference){
+  .undone{background-size:180% 100%;animation:au-sheen 6s ease-in-out infinite alternate;}
+  .justtick.done .box{animation:g-boop .36s var(--ease),au-glow .7s ease-out;}
+}
+@keyframes au-sheen{from{background-position:0% 50%}to{background-position:100% 50%}}
+@keyframes au-glow{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--g2) 70%,transparent)}100%{box-shadow:0 0 0 14px transparent}}
+</style>
 <script>
 /* ============================================================
    INSTRUMENT: the pace strip, section counts and late states.
@@ -15565,7 +15732,7 @@ function insMount(){
 function paintPace(){
   const el=insMount(); if(!el) return;
   let v=null; try{ v=paceView(); }catch(e){}
-  if(!v){ el.hidden=true; INS.late=false; insUp(); return; }
+  if(!v){ el.hidden=true; INS.late=false; insUp(); try{ auPaint(null); }catch(e){} return; }
   el.hidden=false; el.classList.toggle('pre',!v.started); document.body.classList.toggle('ins-pre',!v.started);
   const clk=fmtClock(v.now).replace(/[ap]m$/,''), ce=el.querySelector('.pclock');
   if(INS.clock!==clk){ if(INS.clock){ ce.classList.remove('tick'); void ce.offsetWidth; ce.classList.add('tick'); } ce.textContent=clk; INS.clock=clk; }
@@ -15613,6 +15780,7 @@ function paintPace(){
   }
   if(!INS.booted && paint.ready){ INS.booted=true; el.classList.add('boot'); setTimeout(()=>el.classList.remove('boot'),1400); }
   INS.late=!!(v.state&&v.state.late); insUp();
+  try{ auPaint(v); }catch(e){}
   /* each section's own count, top right of its heading */
   document.querySelectorAll('#list section.phase').forEach(sec=>{
     const ph=sec.querySelector(':scope > .phead'); if(!ph) return;
@@ -15635,6 +15803,43 @@ function paintPace(){
   window.addEventListener('resize',()=>{ try{ paintPace(); }catch(e){} });
   try{ paintPace(); }catch(e){}
 })();
+</script>
+<script>
+/* ============================================================
+   AURORA: picks the sky for the block you're in. Reads only what
+   paceView() already worked out (the next step's id and whether you're
+   behind), so it never touches the time system itself.
+   ============================================================ */
+const AU={p:'',top:0,t:0};
+function auPick(v){
+  if(!v || !v.started) return 'morning';
+  if(v.state && v.state.late) return 'late';
+  const id=v.state&&v.state.id;
+  const r=id && [...document.querySelectorAll('#list .step')].find(x=>x.dataset.n===id);
+  if(!r) return 'night';
+  let b=0; try{ b=dtBlockOf(r); }catch(e){}
+  if(b===1||b===2) return 'day';
+  if(b===3) return 'night';
+  const h=r.closest('section.phase'), t=h&&h.querySelector('.phead h2');
+  return t && /shower/i.test(t.textContent) ? 'shower' : 'morning';
+}
+function auMount(){
+  let a=document.getElementById('aurora'); if(a) return a;
+  a=document.createElement('div'); a.id='aurora'; a.setAttribute('aria-hidden','true'); a.innerHTML='<i></i><i></i>';
+  document.body.prepend(a); return a;
+}
+function auPaint(v){
+  const p=auPick(v); if(p===AU.p) return;
+  const a=auMount(), L=a.children, first=!AU.p;
+  AU.p=p; document.body.dataset.au=p;
+  if(first){ L[0].dataset.p=p; L[0].style.zIndex=1; L[0].classList.add('on'); AU.top=0; return; }
+  /* the new sky fades in on top; the old one leaves only once it's covered, so there's no dark dip */
+  const cur=L[AU.top], nx=L[1-AU.top];
+  clearTimeout(AU.t); nx.classList.remove('on'); nx.dataset.p=p; nx.style.zIndex=2; cur.style.zIndex=1;
+  void nx.offsetWidth; nx.classList.add('on'); AU.top=1-AU.top;
+  AU.t=setTimeout(()=>{ cur.classList.remove('on'); },2300);
+}
+try{ auPaint(paceView()); }catch(e){ try{ auPaint(null); }catch(_){} }
 </script>
 
 </body>
