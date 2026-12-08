@@ -7154,7 +7154,7 @@ list.addEventListener('keydown',e=>{
 var DTS={edit:false};
 function dtBase(){ return {contacts:3, weigh:1, am_water:1, breakfast:15, shave_face:5, shave_body:4, bodywash:2,
   bath_fill:5, bath_pre:1, am_patdry:3, towel_hair:2, styling:2, dressed:3, lunch:20, dinner:30, cleanse1:2, journal:5,
-  noseear:2, brows:2, creatine:0.5, shampoo_rinse:0.5, cond_rinse:0.5, scrubber:0.5,
+  noseear:2, brows:2, creatine:5, sh_temp:6, shampoo_rinse:0.5, cond_rinse:0.5, scrubber:0.5,
   body_rinse:0.5, sh_face_rinse:0.5, plug_mouse:0.5, cleanse2:0.5}; }
 /* Late means two minutes past a target, everywhere: the chips, the shower button, Up Next. */
 var DT_LATE=2;
@@ -14923,6 +14923,7 @@ document.getElementById('bkrestore').addEventListener('click',()=>{
    rather than presenting a guess as a date. The letter on 09.15-a is order
    only; whether other builds preceded it that day is also not recorded. */
 const CHANGELOG=[
+  {v:'2026.12.08-a', note:"REAL TIMES FOR TWO STEPS. Creatine now gets 5 minutes instead of half a minute, because it is really filling the filter, ice in the bottle, the scoop, waiting for the water to filter, filling and shaking. The first shower step (Water warm, not hot) now gets 6 minutes instead of 1, because it is where getting undressed, the restroom, getting the soap out and starting the water happen. Every time below them in the morning, the shower's done-by time and the One Thing ring move with them. Tap a step's time chip to change either one. No Worker update."},
   {v:'2026.12.07-b', note:"ONE THING. Today now opens on just the step you're on, full screen: a ring counts down that step's own minutes (it turns coral and counts up once you're over), and a thin line across the top shows the whole day with a needle for where you should be. Done, Not today, Bring back, the timer and Finish shower all work exactly as on the list, and Done gives you a few seconds to Undo. Pull up (or tap) Your day at the bottom to get the full list; the round button on the Up Next tile brings the single step back. It remembers which one you left it on."},
   {v:'2026.12.07-a', note:"AURORA GLASS. The whole app sits on a slow-moving aurora that takes its colours from where you are in the day: dawn peach and rose for the morning, water blues in the shower, mint and lime for lunch and dinner, violet at night, and coral whenever you're running behind (it goes back the moment you catch up). Cards are glass, headlines are in a new bolder font, and the Done button, check marks, rail and pace strip all wear the current block's gradient. Nothing about how steps, times or ticks work has changed."},
   {v:'2026.12.06-c', note:"EVERY STEP HAS ITS OWN TIMER. A step's time is now your last tick plus that step's minutes, so a slow breakfast no longer makes the next step read late: creatine gets its own half minute starting the moment you tick breakfast. Up Next counts down that one step (4 min left, then 3 min over), and once it runs over, the times below it move along with the clock. THE DAY TOTAL lives on the pace strip: how far ahead or behind the morning (or lunch, dinner, night) is against its fixed targets, so you can still see when a slow step has cost the block time. Budgets unchanged. No Worker update."},
