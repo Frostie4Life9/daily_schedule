@@ -7,5 +7,11 @@
   "kv_namespaces": [
     { "binding": "STATE", "id": "d55ef9ec7ec544428a07055c34e5c149" }
   ],
+  // PR preview builds (npx wrangler preview) use their own empty KV, never the real sync data.
+  "previews": {
+    "kv_namespaces": [
+      { "binding": "STATE", "id": "589bd4bca71d457e9a32af4d670e5792" }
+    ]
+  },
   "keep_vars": true
 }
