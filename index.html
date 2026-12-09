@@ -8327,7 +8327,7 @@ function grCourse(lid,ov){
   rows.forEach(r=>{
     if(dropped.has(r.id)) return;
     const k=weighted?(r.grp||'Other'):'All';
-    const g=groups[k]||(groups[k]={k:k,E:0,P:0,R:0,x:0,w:weighted?(+w[k]||0):100});
+    const g=groups[k]||(groups[k]={k:k,E:0,P:0,R:0,x:0,X:0,nx:0,w:weighted?(+w[k]||0):100});
     /* A row's say in its group is its points, unless the school weights it
        otherwise (Learning Suite can give each assignment its own weight, or
        weight them all equally): then r.w is that weight and the score is
@@ -8335,23 +8335,31 @@ function grCourse(lid,ov){
        is possible. */
     const eff=(r.w!=null && isFinite(+r.w)) ? +r.w : r.pts;
     if(!(r.pts>0) || !(eff>0)) return;
-    if(r.xc){ if(r.got!=null){ g.E+=r.got/r.pts*eff; g.x=1; tE+=r.got; n++; } return; }
+    if(r.xc){ g.x=1; if(r.got!=null){ g.E+=r.got/r.pts*eff; g.X+=eff; tE+=r.got; n++; } return; }
+    g.nx++;
     if(r.got!=null){ g.E+=r.got/r.pts*eff; g.P+=eff; tE+=r.got; tP+=r.pts; n++; }
     else g.R+=eff;
   });
   if(weighted) Object.keys(w).forEach(k=>{
     if(+w[k]>0 && !groups[k]) groups[k]={k:k,E:0,P:0,R:0,w:+w[k]};
   });
-  /* A group holding nothing but extra credit is a bonus, not a share of the grade. */
-  const gs=Object.keys(groups).map(k=>groups[k]).filter(g=>g.w>0 && !(g.x && !g.P && !g.R));
+  /* A weighted group holding nothing but extra credit is a bonus, not a
+     share of the grade: Learning Suite adds its weight times your percent
+     on it on top (Chem Lab's 0.5% Extra Credit group at 3/3 lifts 91.40% to
+     91.90%) and leaves it out of the total the grade is divided by. */
+  const xg=Object.keys(groups).map(k=>groups[k]).filter(g=>g.w>0 && g.x && !g.nx);
+  const gs=Object.keys(groups).map(k=>groups[k]).filter(g=>g.w>0 && xg.indexOf(g)<0);
   let num=0, den=0;
   gs.forEach(g=>{ if(g.P>0){ num+=g.w*g.E/g.P; den+=g.w; } });
+  let bonus=0;
+  if(weighted) xg.forEach(g=>{ if(g.X>0) bonus+=g.w*g.E/g.X; });
+  num+=bonus;
   const Wt=gs.reduce((a,g)=>a+g.w,0);
   let A=0, B=0;
   gs.forEach(g=>{ const T=g.P+g.R; if(T>0){ A+=g.w*g.E/T; B+=g.w*g.R/T; } else B+=g.w; });
   const unweighted=weighted?rows.filter(r=>!(+w[r.grp||'Other']>0)).length:0;
   return {rows:base, weighted:weighted, pct:den>0?num/den*100:null, n:n, tE:tE, tP:tP, dropped:dropped,
-          Wt:Wt, A:Wt?A/Wt:0, B:Wt?B/Wt:0, unweighted:unweighted};
+          Wt:Wt, A:Wt?(A+bonus)/Wt:0, B:Wt?B/Wt:0, unweighted:unweighted};
 }
 /* Which scores do not count. Two sources: a row the school itself marked
    dropped (Learning Suite writes "(dropped)" on it), and a group rule like
@@ -8661,7 +8669,7 @@ function grLsRead(){
       });
       /* What Learning Suite itself would show, worked out the same way it
          does, so Protocol can say when the two disagree. */
-      var num=0, den=0, tE=0, tW=0;
+      var num=0, den=0, tE=0, tW=0, bonus=0;
       gd.categories.forEach(function(k){
         var g=co.groups.filter(function(x){ return x.name===cats[k.id].t; })[0], E=0, W=0, list=[];
         gd.assignments.forEach(function(a){
@@ -8684,9 +8692,12 @@ function grLsRead(){
         var nd=Math.min(g.low,Math.max(0,norm.length-1)), dropped=cand.slice(0,nd);
         norm.forEach(function(x){ if(dropped.indexOf(x)<0){ E+=x.got/x.pts*x.w; W+=x.w; } });
         list.forEach(function(x){ if(x.xc) E+=x.got/x.pts*x.w; });
-        if(uw){ if(W>0){ num+=g.w*E/W; den+=g.w; } } else { tE+=E; tW+=W; }
+        /* A weighted category of nothing but extra credit is a bonus on top:
+           its weight times your percent on it, outside the total. */
+        var X=0; list.forEach(function(x){ if(x.xc) X+=x.w; });
+        if(uw){ if(W>0){ num+=g.w*E/W; den+=g.w; } else if(X>0 && !norm.length && !co.rows.some(function(r){ return r.grp===cats[k.id].t && !r.xc; })) bonus+=g.w*E/X; } else { tE+=E; tW+=W; }
       });
-      var cur=uw?(den>0?num/den*100:null):(tW>0?tE/tW*100:null);
+      var cur=uw?(den>0?(num+bonus)/den*100:null):(tW>0?tE/tW*100:null);
       if(cur!=null) co.cur=Math.round(cur*100)/100;
       /* No scores at all means we could not see them this time, not that
          they are gone: leave the course out rather than blank it. */
@@ -14923,6 +14934,7 @@ document.getElementById('bkrestore').addEventListener('click',()=>{
    rather than presenting a guess as a date. The letter on 09.15-a is order
    only; whether other builds preceded it that day is also not recorded. */
 const CHANGELOG=[
+  {v:'2026.12.09-a', note:"EXTRA CREDIT GROUPS COUNT NOW. A Learning Suite group that holds nothing but extra credit (Chem Lab's 0.5% Extra Credit) was being left out of your grade entirely, so Office Hours, the TA Evaluation and the Course Evaluation added nothing. It now works the way Learning Suite does: the group's weight times your score on it goes on top of your grade, so Chem Lab reads 91.9% like Learning Suite instead of 91.4%. The Learning Suite check under each course does the same once you reinstall the userscript from Settings > Grades. No Worker update."},
   {v:'2026.12.08-a', note:"REAL TIMES FOR TWO STEPS. Creatine now gets 5 minutes instead of half a minute, because it is really filling the filter, ice in the bottle, the scoop, waiting for the water to filter, filling and shaking. The first shower step (Water warm, not hot) now gets 6 minutes instead of 1, because it is where getting undressed, the restroom, getting the soap out and starting the water happen. Every time below them in the morning, the shower's done-by time and the One Thing ring move with them. Tap a step's time chip to change either one. No Worker update."},
   {v:'2026.12.07-b', note:"ONE THING. Today now opens on just the step you're on, full screen: a ring counts down that step's own minutes (it turns coral and counts up once you're over), and a thin line across the top shows the whole day with a needle for where you should be. Done, Not today, Bring back, the timer and Finish shower all work exactly as on the list, and Done gives you a few seconds to Undo. Pull up (or tap) Your day at the bottom to get the full list; the round button on the Up Next tile brings the single step back. It remembers which one you left it on."},
   {v:'2026.12.07-a', note:"AURORA GLASS. The whole app sits on a slow-moving aurora that takes its colours from where you are in the day: dawn peach and rose for the morning, water blues in the shower, mint and lime for lunch and dinner, violet at night, and coral whenever you're running behind (it goes back the moment you catch up). Cards are glass, headlines are in a new bolder font, and the Done button, check marks, rail and pace strip all wear the current block's gradient. Nothing about how steps, times or ticks work has changed."},
