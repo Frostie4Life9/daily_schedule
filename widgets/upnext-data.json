@@ -1,0 +1,12 @@
+{
+  "eyebrow": "PROTOCOL",
+  "progress": "",
+  "title": "Open Protocol once",
+  "phase": "",
+  "when": "Open the app on this PC and the widget will fill in.",
+  "whenColor": "Light",
+  "then": "",
+  "stamp": "Not synced yet",
+  "canDone": false,
+  "bg": "https://frostie4life9.github.io/daily_schedule/widgets/bg-night.png"
+}

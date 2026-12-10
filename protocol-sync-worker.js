@@ -77,6 +77,12 @@
       Nothing is sent for a step more than 3 hours overdue, or before your day
       (or a block) has started, because those have no due time.
 
+   WINDOWS WIDGET (added 2026-12-10)
+      GET /widget with x-sync-key returns {w, t, dayStart}: summary.widget
+      from the last sync (the step on top, its done-by time, the next two,
+      done/total), so the Up Next card on the Windows Widgets board can
+      refresh while the app is closed. Read-only, nothing stored.
+
    LEARNING SUITE GRADES (added 2026-12-03)
       POST /lsgrades with header x-sync-key and the JSON the Learning Suite
       userscript builds ({"src":"ls","courses":[...]}). Kept in KV under
@@ -580,6 +586,18 @@ export default {
     // ---- overdue nudges (Web Push) ----
     if (url.pathname.indexOf('/push/') === 0) {
       return pushRoute(request, env, url);
+    }
+
+    // ---- Windows widget: the small Up Next summary from the last sync ----
+    if (url.pathname === '/widget') {
+      if (request.method !== 'GET') return reply({ error: 'method not allowed' }, 405);
+      let st = null;
+      try { st = JSON.parse((await env.STATE.get(KEYNAME)) || 'null'); } catch (e) {}
+      const sm = st && st.summary || {};
+      const w = sm.widget && typeof sm.widget === 'object' ? sm.widget : null;
+      return new Response(JSON.stringify({ w: w, t: (w && +w.t) || +(st && st.mtime) || null, dayStart: sm.dayStart == null ? 4 : sm.dayStart }), {
+        headers: Object.assign({ 'content-type': 'application/json', 'cache-control': 'no-store' }, CORS)
+      });
     }
 
     // ---- Someday inbox (Siri / share sheet) ----

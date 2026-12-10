@@ -3830,7 +3830,9 @@ function summarize(){
           modes:Object.assign({},S.modes||{}), next:next, routines:due, alerts:alerts,
           briefs:briefs(),
           /* the step you are on and when it is due, for the Worker's overdue nudges */
-          nudge:(()=>{ try{ return typeof nudgeNow==='function' ? nudgeNow() : null; }catch(e){ return null; } })()};
+          nudge:(()=>{ try{ return typeof nudgeNow==='function' ? nudgeNow() : null; }catch(e){ return null; } })(),
+          /* the step on top for the Windows widget, see WINDOWS WIDGET */
+          widget:(()=>{ try{ return typeof widgetNow==='function' ? widgetNow() : null; }catch(e){ return null; } })()};
 }
 /* MORNING LINE. The Reminders Shortcut runs before the app has opened that
    day, so the copy it reads was pushed the night before. That is why this
@@ -14956,6 +14958,7 @@ document.getElementById('bkrestore').addEventListener('click',()=>{
    rather than presenting a guess as a date. The letter on 09.15-a is order
    only; whether other builds preceded it that day is also not recorded. */
 const CHANGELOG=[
+  {v:'2026.12.10-c', note:"WINDOWS WIDGET. On a Windows 11 PC, Protocol installed from Edge can now put an Up Next card on the Widgets board (Win+W): the step you are on, its done-by time with minutes left or over, the next two steps, how many are done, and the aurora colour for where you are in the day (coral when you are late). Done ticks the step (it opens Protocol and ticks it there, with Undo), Open Protocol opens the app, and Refresh pulls the latest from your sync. It stays current while the app is open, and refreshes from your sync each time you open the Widgets board. Add it from the Widgets board's + button, under Protocol."},
   {v:'2026.12.10-b', note:"OVERDUE NUDGES. When the step you are on is a few minutes past its done-by time and still unticked, your phone now buzzes with a notification like Brush was due 7:52am, even with Protocol closed. Tap it to open the app. Turn it on in Settings, Alerts & timers, Overdue nudges (it needs Protocol opened from its Home Screen icon, and Sync set up). Pick how late (2, 3, 5 or 10 min) and whether it reminds you once more 10, 15 or 30 min later. Nothing is sent before your day or a block has started, and nothing for a step more than 3 hours over. Send a test checks it end to end. WORKER UPDATE: it deploys from main on its own and adds a once-a-minute check; no new secrets."},
   {v:'2026.12.10-a', note:"CATCH-UP TICKS. You can now say when you really finished a step instead of it always reading the moment you tapped. Swipe any step and tap done at\u2026, or on Up Next tap Done earlier\u2026 once it reads late, and pick Just now, On target, 5, 15 or 30 min ago, an hour ago, or type a time. Select a batch (hold a row) and Done at\u2026 sets the time the last one finished; the ones above it are spaced back by their own minutes. Tick two steps within 15 seconds and a toast offers Set time for the run. Spaced-out times never count toward your pace report. BUNDLES: Contacts, Weigh in, Socks on and Water are one tap now (tick any of them and the rest go with it, spaced back the same way), and so are Nose and ear hair, Eyebrows and Neck strays. Up Next says what Done will tick. No Worker update."},
   {v:'2026.12.09-a', note:"EXTRA CREDIT GROUPS COUNT NOW. A Learning Suite group that holds nothing but extra credit (Chem Lab's 0.5% Extra Credit) was being left out of your grade entirely, so Office Hours, the TA Evaluation and the Course Evaluation added nothing. It now works the way Learning Suite does: the group's weight times your score on it goes on top of your grade, so Chem Lab reads 91.9% like Learning Suite instead of 91.4%. The Learning Suite check under each course does the same once you reinstall the userscript from Settings > Grades. No Worker update."},
@@ -16448,6 +16451,76 @@ nudgePaint();
 .anudge #nudgestate{margin-top:6px;}
 .anudge button[disabled]{opacity:.45;pointer-events:none;}
 </style>
+
+<script>
+/* =========================================================
+   WINDOWS WIDGET. Protocol installed from Edge on Windows 11 can put an
+   Up Next card on the Widgets board (Win+W). The manifest's "widgets" entry
+   and sw.js do the card; this part feeds it. Every time Up Next changes, the
+   step on top goes to the service worker (with your sync URL and key, so the
+   card can ask the sync Worker's GET /widget while the app is closed), and
+   every sync carries the same thing as summary.widget. The card's Done button
+   opens or wakes this page with ?widgetdone=<id>, and it is ticked here,
+   only if that step is still the one on top.
+   ========================================================= */
+function widgetNow(){
+  const rows=dailyRows(), ids=rows.map(r=>r.dataset.n);
+  const base={t:Date.now(), day:today(), done:ids.filter(x=>S.checked.indexOf(x)>-1).length, total:ids.length,
+              au:document.body.dataset.au||'morning'};
+  const r=upNextRow();
+  if(!r) return Object.assign(base,{all:true, streak:S.streak||0});
+  const sec=r.closest('section'), ph=sec&&sec.querySelector('.phead h2');
+  const num=((r.querySelector('.num')||{}).textContent||'').trim();
+  let o=null; try{ const p=dtPlan(); o=p&&p.rows.find(x=>x.r===r); }catch(e){}
+  const i=rows.indexOf(r);
+  const then=rows.slice(i+1).filter(x=>!x.classList.contains('done') && !x.classList.contains('later'))
+    .slice(0,2).map(x=>upLabel(x).slice(0,40));
+  return Object.assign(base,{id:r.dataset.n, l:upLabel(r).slice(0,80), num:num.slice(0,6),
+    ph:ph?ph.textContent.replace(/\s+/g,' ').trim().slice(0,40):'',
+    due:(o && !o.proj && o.due!=null)?Math.round(o.due):null,
+    proj:!!(o && o.proj), note:(o && o.proj)?dtPace(o.at).s:'', then:then});
+}
+const WIDGET_OK=('serviceWorker' in navigator) && /Windows/.test(navigator.userAgent);
+let widgetLast='';
+function widgetFeed(force){
+  if(!WIDGET_OK) return;
+  let w=null; try{ w=widgetNow(); }catch(e){ return; }
+  const h=JSON.stringify(Object.assign({},w,{t:0}));
+  if(!force && h===widgetLast) return;
+  navigator.serviceWorker.ready.then(reg=>{
+    const sw=reg.active; if(!sw) return;
+    widgetLast=h;
+    sw.postMessage({type:'protocol-widget', w:w, today:today(), cfg:syncCfg()});
+  }).catch(()=>{});
+}
+function widgetDone(id){
+  if(!id) return;
+  const r=UPKEY===id && document.querySelector('#list .step[data-n="'+cssEsc(id)+'"]');
+  if(!r || r.classList.contains('done')){ toast('That step is already done or no longer on top'); widgetFeed(true); return; }
+  const name=upLabel(r);
+  toggle(r);
+  toast('Done from your widget: '+name.slice(0,36),()=>{
+    const x=document.querySelector('#list .step[data-n="'+cssEsc(id)+'"]'); if(x && x.classList.contains('done')) toggle(x); });
+}
+if(WIDGET_OK){
+  /* the nudge code registers sw.js already; this is for a browser where push is missing */
+  navigator.serviceWorker.register('sw.js').catch(()=>{});
+  const baseUpW=paintUpNext;
+  paintUpNext=function(){ const out=baseUpW.apply(this,arguments); try{ widgetFeed(); }catch(e){} return out; };
+  if(typeof paintPace==='function'){ const basePW=paintPace; paintPace=function(){ const out=basePW.apply(this,arguments); try{ widgetFeed(); }catch(e){} return out; }; }
+  navigator.serviceWorker.addEventListener('message',e=>{
+    if(e.data && e.data.type==='protocol-widget-done') widgetDone(e.data.id);
+  });
+  document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='visible') setTimeout(()=>widgetFeed(true),1500); });
+  /* Done from the card while the app was closed: pull first so the tick lands on today's real state */
+  const wq=new URLSearchParams(location.search).get('widgetdone');
+  if(wq){
+    try{ history.replaceState(null,'',location.pathname+location.hash); }catch(e){}
+    (syncCfg().url ? syncPull().catch(()=>{}) : Promise.resolve()).then(()=>setTimeout(()=>{ try{ paintUpNext(); }catch(e){} widgetDone(wq); },400));
+  }
+  setTimeout(()=>widgetFeed(true),1200);
+}
+</script>
 
 </body>
 </html>

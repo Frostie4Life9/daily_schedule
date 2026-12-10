@@ -1,5 +1,5 @@
-/* Protocol's service worker. It exists only for overdue nudges (Web Push):
-   it shows what the sync Worker sends and opens the app when you tap it.
+/* Protocol's service worker. It does two things: overdue nudges (Web Push),
+   which it shows and opens the app from, and the Windows widget (below).
    There is deliberately no fetch handler, so it never caches or serves
    anything and the app loads exactly as it did before. */
 self.addEventListener('install', () => self.skipWaiting());
@@ -27,4 +27,136 @@ self.addEventListener('notificationclick', e => {
     for (const c of list) { if (c.url.indexOf(self.registration.scope) === 0 && 'focus' in c) return c.focus(); }
     return self.clients.openWindow ? self.clients.openWindow(url) : null;
   }));
+});
+
+/* =========================================================
+   WINDOWS WIDGET (Edge PWA widgets on the Windows 11 Widgets board).
+   The manifest's "widgets" entry points at widgets/upnext-template.json
+   (an Adaptive Card); this file fills it. Where the data comes from:
+   1. The open app posts {type:'protocol-widget'} every time Up Next changes,
+      along with your sync URL and key, so the card is current while you use it.
+   2. With the app closed, the card asks your sync Worker's GET /widget (the
+      summary.widget your last sync carried) whenever the board resumes it, on
+      Refresh, and on Edge's periodic sync (which Edge runs rarely, hours apart).
+   Nothing here runs anywhere but Edge on Windows: every widget call is behind
+   a check for self.widgets, so iPhone and other browsers never see it.
+   ========================================================= */
+const WG_TAG = 'protocol-upnext', WG_CACHE = 'protocol-widget', WG_LATE = 2;
+function wgStore(name, v) {
+  return caches.open(WG_CACHE).then(c => c.put('./__widget/' + name, new Response(JSON.stringify(v))));
+}
+function wgLoad(name) {
+  return caches.open(WG_CACHE).then(c => c.match('./__widget/' + name)).then(r => r ? r.json() : null).catch(() => null);
+}
+function wgClock(ms) {
+  return new Date(ms).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }).replace(/\s*([AP])M$/i, (m, x) => x.toLowerCase() + 'm');
+}
+function wgSpan(min) { min = Math.round(min); return min >= 60 ? Math.floor(min / 60) + 'h' + (min % 60 ? ' ' + (min % 60) + 'm' : '') : min + ' min'; }
+/* Turns what the app reported into the strings the card shows. Lateness is
+   worked out now, at render time, from the step's done-by time. */
+function wgView(d) {
+  const base = self.registration.scope + 'widgets/';
+  const now = Date.now();
+  const w = d && d.w;
+  const stamp = d && d.t ? 'Updated ' + wgClock(d.t) : 'Not synced yet';
+  if (!w) return { eyebrow: 'PROTOCOL', progress: '', title: 'Open Protocol once', phase: '',
+    when: 'Open the app on this PC and the widget will fill in.', whenColor: 'Light', then: '', stamp: stamp, canDone: false, bg: base + 'bg-night.png' };
+  const progress = w.total ? w.done + ' of ' + w.total : '';
+  /* yesterday's card must not pose as today's */
+  if (w.day && d.today && w.day !== d.today) return { eyebrow: 'PROTOCOL', progress: '', title: 'New day', phase: '',
+    when: 'Open Protocol to start it.', whenColor: 'Light', then: '', stamp: stamp, canDone: false, bg: base + 'bg-morning.png' };
+  if (w.all) return { eyebrow: 'PROTOCOL', progress: progress, title: 'All done for today', phase: '',
+    when: w.streak ? w.streak + ' day streak' : '', whenColor: 'Good', then: '', stamp: stamp, canDone: false, bg: base + 'bg-night.png' };
+  let when = '', color = 'Light', late = false;
+  if (w.proj) when = w.note || 'Ticking this starts the clock';
+  else if (!w.due && !w.done) when = 'Tick it to start your day';
+  else if (w.due) {
+    const diff = (now - w.due) / 6e4;
+    when = 'Done by ' + wgClock(w.due);
+    if (diff >= WG_LATE) { when += ' · ' + wgSpan(diff) + ' over'; color = 'Attention'; late = true; }
+    else if (diff > -1) { when += ' · due now'; color = 'Warning'; }
+    else when += ' · ' + wgSpan(-diff) + ' left';
+  }
+  const pal = late ? 'late' : (['morning', 'shower', 'day', 'night', 'late'].indexOf(w.au) > -1 ? w.au : 'morning');
+  return { eyebrow: 'UP NEXT' + (w.num ? ' · ' + w.num : ''), progress: progress, title: w.l || 'Next step', phase: w.ph || '',
+    when: when, whenColor: color, then: w.then && w.then.length ? 'Then ' + w.then.join(', ') : '', stamp: stamp,
+    canDone: !!w.id, bg: base + 'bg-' + pal + '.png' };
+}
+let wgTemplate = null;
+function wgTemplateText(widget) {
+  if (wgTemplate) return Promise.resolve(wgTemplate);
+  const url = (widget && widget.definition && widget.definition.msAcTemplate) || 'widgets/upnext-template.json';
+  return fetch(url, { cache: 'no-cache' }).then(r => r.text()).then(t => (wgTemplate = t));
+}
+function wgRender(widget) {
+  if (!self.widgets) return Promise.resolve();
+  return Promise.all([widget ? widget : self.widgets.getByTag(WG_TAG), wgLoad('data')]).then(([wd, d]) => {
+    if (!wd) return;
+    return wgTemplateText(wd).then(t => self.widgets.updateByTag(WG_TAG, { template: t, data: JSON.stringify(wgView(d)) }));
+  }).catch(() => {});
+}
+/* Ask the sync Worker for the latest card (the app may be closed, or open on the phone). */
+function wgFetch() {
+  return wgLoad('cfg').then(c => {
+    if (!c || !c.url) return null;
+    return fetch(c.url + '/widget', { headers: { 'x-sync-key': c.key }, cache: 'no-store' })
+      .then(r => r.ok ? r.json() : null)
+      .then(j => {
+        if (!j) return null;
+        return wgLoad('data').then(old => {
+          /* the open app's own report wins over an older synced one */
+          if (old && old.t && j.t && old.t > j.t) return old;
+          const d = { w: j.w || null, t: j.t || Date.now(), today: wgDay(j.dayStart) };
+          return wgStore('data', d).then(() => d);
+        });
+      });
+  }).catch(() => null);
+}
+/* Protocol's day rolls over at dayStart (4am by default), not at midnight. */
+function wgDay(start) {
+  const d = new Date(Date.now() - (isFinite(+start) ? +start : 4) * 36e5);
+  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+}
+function wgRefresh(widget) { return wgFetch().then(() => wgRender(widget)); }
+
+self.addEventListener('message', e => {
+  const m = e.data;
+  if (!m || m.type !== 'protocol-widget') return;
+  const jobs = [wgStore('data', { w: m.w || null, t: Date.now(), today: m.today || null })];
+  if (m.cfg && m.cfg.url) jobs.push(wgStore('cfg', { url: m.cfg.url, key: m.cfg.key || '' }));
+  e.waitUntil(Promise.all(jobs).then(() => wgRender()));
+});
+self.addEventListener('activate', e => e.waitUntil(wgRender()));
+self.addEventListener('widgetinstall', e => {
+  e.waitUntil((async () => {
+    try {
+      const sec = Math.max(900, +(e.widget.definition.update || 0));
+      const tags = await self.registration.periodicSync.getTags();
+      if (!tags.includes(WG_TAG)) await self.registration.periodicSync.register(WG_TAG, { minInterval: sec * 1000 });
+    } catch (err) { /* periodic sync is a bonus; the card works without it */ }
+    await wgRefresh(e.widget);
+  })());
+});
+self.addEventListener('widgetresume', e => e.waitUntil(wgRefresh(e.widget)));
+self.addEventListener('widgetuninstall', e => {
+  e.waitUntil((async () => {
+    try { if (e.widget.instances.length <= 1) await self.registration.periodicSync.unregister(WG_TAG); } catch (err) {}
+  })());
+});
+self.addEventListener('periodicsync', e => { if (e.tag === WG_TAG) e.waitUntil(wgRefresh()); });
+self.addEventListener('widgetclick', e => {
+  const open = path => self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(list => {
+    const mine = list.find(c => c.url.indexOf(self.registration.scope) === 0);
+    if (mine && path) { mine.postMessage({ type: 'protocol-widget-done', id: path }); return mine.focus ? mine.focus() : null; }
+    if (mine && mine.focus) return mine.focus();
+    return self.clients.openWindow(self.registration.scope + (path ? '?widgetdone=' + encodeURIComponent(path) : ''));
+  });
+  if (e.action === 'open') e.waitUntil(open(null));
+  else if (e.action === 'refresh') e.waitUntil(wgRefresh(e.widget));
+  else if (e.action === 'done') {
+    /* The tick happens in the app (it owns your state and sync), so Done opens
+       or wakes Protocol with the step's id, and the app ticks it if it is
+       still the step on top. */
+    e.waitUntil(wgLoad('data').then(d => open((d && d.w && d.w.id) || null)));
+  }
 });
