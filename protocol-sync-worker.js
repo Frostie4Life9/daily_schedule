@@ -61,6 +61,22 @@
       .instructure.com), never comes back out, and is not stored in your
       synced state. Without it, /grades answers 404 {notoken:true}.
 
+   OVERDUE NUDGES (added 2026-12-10)
+      Web Push, no extra setup. The first time the app asks, the Worker makes
+      its own VAPID key pair and keeps it in KV under "vapid" (the private key
+      never leaves KV). Routes, all with x-sync-key:
+        GET  /push/key    the public key the phone subscribes with
+        POST /push/sub    {"sub":<PushSubscription JSON>} keeps it ("push" in KV, 5 max)
+        POST /push/unsub  {"endpoint":"..."} drops it
+        POST /push/test   sends a test notification to every subscription
+      Every sync PUT copies summary.nudge (the step you are on, when it is due,
+      and your nudge settings) to the small "nudge" key, only when it changed.
+      A cron trigger (wrangler.jsonc, every minute) reads that one small key and,
+      once the step is past due by your grace minutes and still unticked, sends
+      "Brush was due 7:52am", plus one reminder later if you asked for it.
+      Nothing is sent for a step more than 3 hours overdue, or before your day
+      (or a block) has started, because those have no due time.
+
    LEARNING SUITE GRADES (added 2026-12-03)
       POST /lsgrades with header x-sync-key and the JSON the Learning Suite
       userscript builds ({"src":"ls","courses":[...]}). Kept in KV under
@@ -274,6 +290,187 @@ async function canvasGrades(env) {
   });
 }
 
+
+/* =========================================================
+   WEB PUSH: VAPID (RFC 8292) and aes128gcm payload encryption (RFC 8291),
+   with WebCrypto only, so the Worker needs no packages.
+   ========================================================= */
+const PUSH = 'push', NUDGE = 'nudge', VAPID = 'vapid';
+const PUSH_MAX_SUBS = 5;
+const NUDGE_STALE = 3 * 3600e3;    /* a step this far past due is not worth a buzz */
+const enc = new TextEncoder();
+
+function b64u(buf) {
+  const b = new Uint8Array(buf); let s = '';
+  for (let i = 0; i < b.length; i++) s += String.fromCharCode(b[i]);
+  return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+function unb64u(str) {
+  str = String(str || '').replace(/-/g, '+').replace(/_/g, '/');
+  while (str.length % 4) str += '=';
+  const s = atob(str), b = new Uint8Array(s.length);
+  for (let i = 0; i < s.length; i++) b[i] = s.charCodeAt(i);
+  return b;
+}
+function concat() {
+  let n = 0; for (const a of arguments) n += a.length;
+  const out = new Uint8Array(n); let o = 0;
+  for (const a of arguments) { out.set(a, o); o += a.length; }
+  return out;
+}
+async function hmac(key, data) {
+  const k = await crypto.subtle.importKey('raw', key, { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  return new Uint8Array(await crypto.subtle.sign('HMAC', k, data));
+}
+
+/* The Worker's own VAPID key pair, made once and kept in KV. */
+async function vapidKeys(env) {
+  const have = await env.STATE.get(VAPID);
+  if (have) { try { const v = JSON.parse(have); if (v && v.pub && v.jwk) return v; } catch (e) {} }
+  const kp = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify']);
+  const v = { pub: b64u(await crypto.subtle.exportKey('raw', kp.publicKey)), jwk: await crypto.subtle.exportKey('jwk', kp.privateKey) };
+  await env.STATE.put(VAPID, JSON.stringify(v));
+  return v;
+}
+async function vapidAuth(v, endpoint, sub) {
+  const aud = new URL(endpoint).origin;
+  const head = b64u(enc.encode(JSON.stringify({ typ: 'JWT', alg: 'ES256' })));
+  const body = b64u(enc.encode(JSON.stringify({ aud: aud, exp: Math.floor(Date.now() / 1000) + 12 * 3600, sub: sub })));
+  const key = await crypto.subtle.importKey('jwk', v.jwk, { name: 'ECDSA', namedCurve: 'P-256' }, false, ['sign']);
+  /* WebCrypto signs ECDSA as raw r||s, which is exactly what a JWS wants. */
+  const sig = await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, key, enc.encode(head + '.' + body));
+  return 'vapid t=' + head + '.' + body + '.' + b64u(sig) + ', k=' + v.pub;
+}
+/* RFC 8291: one aes128gcm record. `fixed` is only for tests (salt, server key pair). */
+async function pushEncrypt(sub, payload, fixed) {
+  const uaPub = unb64u(sub.keys.p256dh), auth = unb64u(sub.keys.auth);
+  const as = (fixed && fixed.as) || await crypto.subtle.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, true, ['deriveBits']);
+  const asPub = new Uint8Array(await crypto.subtle.exportKey('raw', as.publicKey));
+  const uaKey = await crypto.subtle.importKey('raw', uaPub, { name: 'ECDH', namedCurve: 'P-256' }, false, []);
+  const ecdh = new Uint8Array(await crypto.subtle.deriveBits({ name: 'ECDH', public: uaKey }, as.privateKey, 256));
+  const prkKey = await hmac(auth, ecdh);
+  const ikm = await hmac(prkKey, concat(enc.encode('WebPush: info\0'), uaPub, asPub, new Uint8Array([1])));
+  const salt = (fixed && fixed.salt) || crypto.getRandomValues(new Uint8Array(16));
+  const prk = await hmac(salt, ikm);
+  const cek = (await hmac(prk, concat(enc.encode('Content-Encoding: aes128gcm\0'), new Uint8Array([1])))).slice(0, 16);
+  const nonce = (await hmac(prk, concat(enc.encode('Content-Encoding: nonce\0'), new Uint8Array([1])))).slice(0, 12);
+  const key = await crypto.subtle.importKey('raw', cek, 'AES-GCM', false, ['encrypt']);
+  const plain = concat(enc.encode(payload), new Uint8Array([2]));   /* 2 = last record, no padding */
+  const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv: nonce }, key, plain));
+  const rs = new Uint8Array([0, 0, 16, 0]);                         /* record size 4096 */
+  return concat(salt, rs, new Uint8Array([asPub.length]), asPub, ct);
+}
+async function pushSend(env, v, sub, msg) {
+  const ep = new URL(sub.endpoint);
+  if (ep.protocol !== 'https:') return { status: 0, gone: true };
+  const r = await fetch(sub.endpoint, {
+    method: 'POST',
+    headers: {
+      authorization: await vapidAuth(v, sub.endpoint, String(env.VAPID_SUB || 'https://frostie4life9.github.io/daily_schedule/')),
+      'content-encoding': 'aes128gcm', 'content-type': 'application/octet-stream',
+      ttl: '900', urgency: 'high'
+    },
+    body: await pushEncrypt(sub, JSON.stringify(msg))
+  });
+  /* 404/410: the phone dropped this subscription (app deleted, permission off). */
+  return { status: r.status, gone: r.status === 404 || r.status === 410 };
+}
+async function pushRead(env) {
+  try { const p = JSON.parse((await env.STATE.get(PUSH)) || 'null'); if (p && Array.isArray(p.subs)) { p.sent = p.sent || {}; return p; } }
+  catch (e) {}
+  return { subs: [], sent: {} };
+}
+async function pushAll(env, p, msg) {
+  if (!p.subs.length) return { sent: 0, failed: 0, dropped: 0 };
+  const v = await vapidKeys(env);
+  const res = await Promise.all(p.subs.map(s => pushSend(env, v, s, msg).catch(e => ({ status: 0, err: String(e && e.message || e) }))));
+  const before = p.subs.length;
+  p.subs = p.subs.filter((s, i) => !res[i].gone);
+  const ok = res.filter(r => r.status >= 200 && r.status < 300).length;
+  return { sent: ok, failed: res.length - ok, dropped: before - p.subs.length, codes: res.map(r => r.status) };
+}
+
+async function pushRoute(request, env, url) {
+  if (url.pathname === '/push/key') {
+    if (request.method !== 'GET') return reply({ error: 'method not allowed' }, 405);
+    return reply({ key: (await vapidKeys(env)).pub });
+  }
+  if (request.method !== 'POST') return reply({ error: 'method not allowed' }, 405);
+  const body = await request.text();
+  if (body.length > 8 * 1024) return reply({ error: 'payload too large' }, 413);
+  let d; try { d = JSON.parse(body || '{}'); } catch (e) { return reply({ error: 'body is not valid JSON' }, 400); }
+  const p = await pushRead(env);
+  if (url.pathname === '/push/sub') {
+    const s = d && d.sub;
+    if (!s || typeof s.endpoint !== 'string' || !/^https:\/\//.test(s.endpoint) || !s.keys || !s.keys.p256dh || !s.keys.auth) {
+      return reply({ error: 'expected {"sub":{endpoint,keys:{p256dh,auth}}}' }, 400);
+    }
+    p.subs = p.subs.filter(x => x.endpoint !== s.endpoint);
+    p.subs.push({ endpoint: s.endpoint, keys: { p256dh: s.keys.p256dh, auth: s.keys.auth }, at: Date.now(), dev: String(d.dev || '').slice(0, 60) });
+    while (p.subs.length > PUSH_MAX_SUBS) p.subs.shift();
+    await env.STATE.put(PUSH, JSON.stringify(p));
+    return reply({ ok: true, devices: p.subs.length });
+  }
+  if (url.pathname === '/push/unsub') {
+    const n = p.subs.length;
+    p.subs = p.subs.filter(x => x.endpoint !== d.endpoint);
+    if (p.subs.length !== n) await env.STATE.put(PUSH, JSON.stringify(p));
+    return reply({ ok: true, devices: p.subs.length });
+  }
+  if (url.pathname === '/push/test') {
+    if (!p.subs.length) return reply({ error: 'no phone is subscribed yet' }, 404);
+    const r = await pushAll(env, p, { title: 'Protocol', body: 'Nudges are on. This is what an overdue step looks like.', tag: 'protocol-test' });
+    if (r.dropped) await env.STATE.put(PUSH, JSON.stringify(p));
+    return reply(Object.assign({ ok: r.sent > 0 }, r), r.sent ? 200 : 502);
+  }
+  return reply({ error: 'not found' }, 404);
+}
+
+/* What the sync PUT hands over: only the fields the cron needs, checked. */
+function nudgeOf(state) {
+  const n = state && state.summary && state.summary.nudge;
+  if (!n || typeof n !== 'object' || !isFinite(+n.due)) return null;
+  const grace = Math.min(60, Math.max(1, Math.round(+n.grace || 3)));
+  const again = Math.min(120, Math.max(0, Math.round(+n.again || 0)));
+  return { id: String(n.id || '').slice(0, 60), l: String(n.l || 'Your next step').slice(0, 80),
+    due: +n.due, at: String(n.at || '').slice(0, 12), grace: grace, again: again };
+}
+async function nudgeStore(env, state) {
+  const v = JSON.stringify(nudgeOf(state));
+  if ((await env.STATE.get(NUDGE)) !== v) await env.STATE.put(NUDGE, v);
+}
+/* Which nudge, if any, is owed now: 1 (first), 2 (the reminder) or 0. */
+function nudgeOwed(n, sent, now) {
+  if (!n) return 0;
+  const over = now - n.due;
+  if (over < n.grace * 6e4 || over > NUDGE_STALE) return 0;
+  const k = n.id + '@' + n.due;
+  if (!sent[k]) return 1;
+  if (n.again && sent[k] === 1 && over >= (n.grace + n.again) * 6e4) return 2;
+  return 0;
+}
+function nudgeText(n, which, now) {
+  const late = Math.round((now - n.due) / 6e4);
+  return which === 1
+    ? { title: 'Protocol', body: n.l + ' was due ' + (n.at || late + ' min ago'), tag: 'protocol-nudge' }
+    : { title: 'Protocol', body: n.l + ' is ' + late + ' min over' + (n.at ? ' (due ' + n.at + ')' : ''), tag: 'protocol-nudge' };
+}
+async function nudgeTick(env, now) {
+  now = now || Date.now();
+  let n = null;
+  try { n = JSON.parse((await env.STATE.get(NUDGE)) || 'null'); } catch (e) {}
+  /* the cheap exit: most minutes nothing is due, and this is the only read */
+  if (!n || now - n.due < n.grace * 6e4 || now - n.due > NUDGE_STALE) return { why: 'nothing due' };
+  const p = await pushRead(env);
+  const which = nudgeOwed(n, p.sent, now);
+  if (!which || !p.subs.length) return { why: which ? 'no subscriptions' : 'already sent' };
+  const k = n.id + '@' + n.due;
+  const r = await pushAll(env, p, nudgeText(n, which, now));
+  p.sent = {}; p.sent[k] = which;   /* only the current step matters */
+  await env.STATE.put(PUSH, JSON.stringify(p));
+  return Object.assign({ which: which }, r);
+}
+
 export default {
   async fetch(request, env) {
     if (request.method === 'OPTIONS') {
@@ -380,6 +577,11 @@ export default {
       return reply({ ok: true, courses: d.courses.length });
     }
 
+    // ---- overdue nudges (Web Push) ----
+    if (url.pathname.indexOf('/push/') === 0) {
+      return pushRoute(request, env, url);
+    }
+
     // ---- Someday inbox (Siri / share sheet) ----
     if (url.pathname === '/inbox' || url.pathname === '/inbox/ack') {
       return inbox(request, env, url);
@@ -408,9 +610,18 @@ export default {
       }
 
       await env.STATE.put(KEYNAME, body);
+      /* hand the step you are on to the nudge cron; never let it fail the sync */
+      try { await nudgeStore(env, parsed); } catch (e) {}
       return reply({ ok: true, bytes: body.length, mtime: parsed.mtime || null });
     }
 
     return reply({ error: 'method not allowed' }, 405);
+  },
+
+  /* every minute (wrangler.jsonc triggers): send an overdue nudge if one is owed */
+  async scheduled(event, env, ctx) {
+    if (!env.STATE) return;
+    ctx.waitUntil(nudgeTick(env, event.scheduledTime || Date.now()).catch(() => {}));
   }
 };
+
