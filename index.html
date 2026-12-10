@@ -2126,7 +2126,7 @@ html.g-open .dockin{animation:g-open-dock .5s cubic-bezier(.2,.8,.2,1) .3s both}
 .step:active,.drow:active,.step [role=button]:active,.drow [role=button]:active{scale:1}
 :is(.aqchip,.aqgo,.calnav,.cday,.ctl,.dchip,.dhead.dopen,.dock .tab,.dockgo,.gcard[data-jump],.gset,.lback,.lfchip,.plitem,.selact:not(:disabled),.selx,.shact,.shclose,.shdone,.shtimer,.tcb,.tcgo,.trchip,.trgo,.unbulk,.undone,.unnt,.untimer,button.dwhen.dbtn,button.dwhen.dsomeday,button.ladd.aqopen):active{scale:1}
 </style>
-<!-- suite:css v11 · shared by Kitchen, Grocery, Lift, DishLog, Protocol, Rail, Game Log, Playback — edit tools/suite.py in the kitchen repo, not here -->
+<!-- suite:css v12 · shared by Kitchen, Grocery, Lift, DishLog, Protocol, Rail, Game Log, Playback — edit tools/suite.py in the kitchen repo, not here -->
 <style id="suite-css">
 /* App colors come from each app's home-screen icon, so the bar, the icon and
    the page all agree. The tab for every app carries its own color, so the
@@ -2291,6 +2291,42 @@ html.g-open .dockin{animation:g-open-dock .5s cubic-bezier(.2,.8,.2,1) .3s both}
 .sx-ideas button:focus-visible{outline:2px solid var(--sx-ac,#1E3550);outline-offset:2px}
 @media (prefers-reduced-motion:reduce){ .sx-ipop{animation:none} }
 @media print{ .sx-ideas{display:none} }
+
+/* ---- tucked bar: hidden behind a pull-out tab (bar.sx-tuck) ---- */
+.sx-pull{display:none}
+/* the bar keeps only the phone's status-bar strip in the page; the row itself becomes a drawer */
+:root:has(.sx-bar.sx-tuck){ --sx-barh:env(safe-area-inset-top,0px); }
+.sx-bar.sx-tuck{position:relative!important;top:auto!important;z-index:80;height:env(safe-area-inset-top,0px);min-height:0;
+  background:transparent!important;border-bottom:0!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;
+  box-shadow:none!important;view-transition-name:none}
+/* 24px of extra paper above the row, so the springy drop never shows a gap at the top */
+.sx-tuck .sx-in{position:fixed;top:-24px;left:0;right:0;max-width:none;min-height:0;z-index:1;
+  padding-top:calc(32px + env(safe-area-inset-top,0px));
+  background:color-mix(in srgb,var(--sx-paper) 90%,transparent);
+  -webkit-backdrop-filter:saturate(1.4) blur(16px);backdrop-filter:saturate(1.4) blur(16px);
+  border-bottom:1px solid var(--sx-line);box-shadow:0 16px 40px -18px rgba(0,0,0,0);
+  transform:translateY(-101%);visibility:hidden;
+  transition:transform .34s var(--sx-ease-in),box-shadow .34s ease,visibility 0s linear .34s}
+@media (min-width:900px){ .sx-tuck .sx-in{padding-bottom:10px} }
+.sx-tuck.sx-open .sx-in{transform:none;visibility:visible;box-shadow:0 16px 40px -18px rgba(0,0,0,.5);
+  transition:transform .46s cubic-bezier(.2,.9,.25,1.08),box-shadow .46s ease,visibility 0s}
+/* the tab: a little glass lip hanging from the top edge, the arrow in the app's color */
+.sx-tuck .sx-pull{display:grid;place-items:center;position:fixed;left:50%;top:env(safe-area-inset-top,0px);z-index:2;
+  width:46px;height:20px;margin:0 0 0 -23px;padding:0;box-sizing:border-box;
+  border:1px solid var(--sx-line);border-top:0;border-radius:0 0 13px 13px;
+  background:color-mix(in srgb,var(--sx-paper) 80%,transparent);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);
+  color:var(--app);cursor:pointer;opacity:.78;-webkit-tap-highlight-color:transparent;view-transition-name:sx-pull;
+  transform:translateY(var(--sx-py,0px));
+  transition:transform .34s var(--sx-ease-in),opacity .2s var(--sx-ease),background-color .2s var(--sx-ease)}
+.sx-tuck .sx-pull::before{content:"";position:absolute;inset:-6px -18px -14px}   /* a bigger target than it looks */
+.sx-tuck .sx-pull svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round;
+  transition:rotate .36s var(--sx-ease)}
+.sx-tuck .sx-pull:hover,.sx-tuck .sx-pull:focus-visible,.sx-tuck.sx-open .sx-pull{opacity:1}
+.sx-tuck .sx-pull:focus-visible{outline:2px solid var(--app);outline-offset:2px}
+.sx-tuck.sx-open .sx-pull{background:var(--sx-paper);transition:transform .46s cubic-bezier(.2,.9,.25,1.08),opacity .2s,background-color .2s}
+.sx-tuck.sx-open .sx-pull svg{rotate:180deg}
+@media (prefers-reduced-motion:reduce){ .sx-tuck .sx-in,.sx-tuck .sx-pull,.sx-tuck .sx-pull svg{transition:none!important} }
+@media print{ .sx-pull{display:none!important} }
 
 </style>
 <!-- /suite:css -->
@@ -2457,7 +2493,7 @@ html.g-open .dockin{animation:g-open-dock .5s cubic-bezier(.2,.8,.2,1) .3s both}
 </head>
 <body>
 <!-- suite:bar -->
-<nav class="sx-bar sx-dark" style="--app:var(--sx-protocol)" data-app="protocol" aria-label="Your apps"><div class="sx-in">
+<nav class="sx-bar sx-dark sx-tuck" style="--app:var(--sx-protocol)" data-app="protocol" aria-label="Your apps"><button class="sx-pull" id="sx-pull" type="button" aria-label="Show your apps" title="Your apps" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 9.5l5.5 5.5 5.5-5.5"/></svg></button><div class="sx-in">
   <div class="sx-id"><img class="sx-tile" src="apple-touch-icon.png?v=20261210c" alt="" width="32" height="32"><span class="sx-name">Protocol</span></div>
   <div class="sx-tabs">
     <a class="sx-t" style="--c:var(--sx-kitchen)" href="https://frostie4life9.github.io/kitchen/index.html" title="Kitchen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11h13v4a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4z"/><path d="M17 12.5h3M8 4.5c0 1.5 1.5 1.5 1.5 3M12 4.5c0 1.5 1.5 1.5 1.5 3"/></svg>Kitchen</a>
@@ -2640,6 +2676,41 @@ html.g-open .dockin{animation:g-open-dock .5s cubic-bezier(.2,.8,.2,1) .3s both}
     }
     if(navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(ok,fallback); else fallback();
   });
+})();
+</script>
+<script>
+(function(){ /* suite: the bar hides behind a pull-out tab */
+  var bar=document.querySelector('.sx-bar.sx-tuck'), pull=document.getElementById('sx-pull');
+  var row=bar&&bar.querySelector('.sx-in'); if(!bar||!pull||!row) return;
+  function open(){ return bar.classList.contains('sx-open'); }
+  function drop(){ /* the tab rides down to sit just under the open bar */
+    pull.style.setProperty('--sx-py',Math.max(0,row.offsetTop+row.offsetHeight-pull.offsetTop-1)+'px'); }
+  function set(o){
+    if(o===open()) return;
+    if(o) drop(); else pull.style.removeProperty('--sx-py');
+    bar.classList.toggle('sx-open',o); row.inert=!o;
+    if(o) row.removeAttribute('aria-hidden'); else row.setAttribute('aria-hidden','true');
+    pull.setAttribute('aria-expanded',o?'true':'false'); pull.setAttribute('aria-label',o?'Hide your apps':'Show your apps');
+    if(!o){ /* anything the bar had open goes away with it */
+      ['sx-gbtn','sx-ibtn'].forEach(function(id){ var b=document.getElementById(id); if(b && b.getAttribute('aria-expanded')==='true') b.click(); });
+    }
+  }
+  row.inert=true; row.setAttribute('aria-hidden','true');
+  pull.addEventListener('click',function(e){ e.stopPropagation(); set(!open()); });
+  document.addEventListener('pointerdown',function(e){
+    if(!open()) return; var t=e.target;
+    if(t.closest && t.closest('.sx-in,.sx-pull,#sx-menu,#sx-ideas')) return;
+    set(false);
+  },true);
+  /* Esc closes the app grid or Ideas first, then the bar */
+  document.addEventListener('keydown',function(e){
+    if(e.key!=='Escape' || !open()) return;
+    var m=document.getElementById('sx-menu'), i=document.getElementById('sx-ideas');
+    if((m && !m.hidden) || (i && !i.hidden)) return;
+    set(false); pull.focus();
+  },true);
+  window.addEventListener('resize',function(){ if(open()) drop(); });
+  window.addEventListener('pageshow',function(e){ if(e.persisted) set(false); });
 })();
 </script>
 <script>
@@ -14958,6 +15029,7 @@ document.getElementById('bkrestore').addEventListener('click',()=>{
    rather than presenting a guess as a date. The letter on 09.15-a is order
    only; whether other builds preceded it that day is also not recorded. */
 const CHANGELOG=[
+  {v:'2026.12.10-f', note:"APPS BAR TUCKED AWAY. The bar with your other apps no longer sits across the top. A small tab hangs from the top edge instead; tap it and the bar slides down over the page, then tap the tab, anywhere else or Esc to put it back. Same on all your apps."},
   {v:'2026.12.10-e', note:"TASKBAR ICON. When Protocol is installed as an app on a computer, its taskbar icon is now a round aurora orb with one glowing arc, the sun and a big check, so it sits round like the other taskbar icons and still reads at the smallest sizes. Your phone's Home Screen icon and the tab icon don't change. To see it, uninstall Protocol from the browser's apps and install it again. No Worker update."},
   {v:'2026.12.10-d', note:"WINDOWS WIDGET. On a Windows 11 PC, Protocol installed from Edge can now put an Up Next card on the Widgets board (Win+W): the step you are on, its done-by time with minutes left or over, the next two steps, how many are done, and the aurora colour for where you are in the day (coral when you are late). Done ticks the step (it opens Protocol and ticks it there, with Undo), Open Protocol opens the app, and Refresh pulls the latest from your sync. It stays current while the app is open, and refreshes from your sync each time you open the Widgets board. Add it from the Widgets board's + button, under Protocol."},
   {v:'2026.12.10-c', note:"NEW APP ICON. Protocol has a new icon in the Aurora look: a ring of twelve steps around a glass disc with a check, on the same night sky as the app. The finished steps glow gold through coral and pink to violet the way your day moves, a small sun sits on the newest one, and the last few are still dim. It is used for the Home Screen, the installed app, the tab icon, notifications and the app bar. Phones may keep the old icon until Protocol is removed from the Home Screen and added again. No Worker update."},
