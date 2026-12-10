@@ -1,0 +1,29 @@
+{
+  "type": "AdaptiveCard",
+  "$schema": "http://adaptivecards.io/schemas/adaptive-card.json",
+  "version": "1.5",
+  "backgroundImage": { "url": "${bg}", "fillMode": "Cover" },
+  "body": [
+    {
+      "type": "ColumnSet",
+      "columns": [
+        { "type": "Column", "width": "stretch", "items": [
+          { "type": "TextBlock", "text": "${eyebrow}", "size": "Small", "weight": "Bolder", "color": "Light", "isSubtle": true }
+        ] },
+        { "type": "Column", "width": "auto", "items": [
+          { "type": "TextBlock", "text": "${progress}", "size": "Small", "color": "Light", "isSubtle": true, "horizontalAlignment": "Right" }
+        ] }
+      ]
+    },
+    { "type": "TextBlock", "text": "${title}", "size": "ExtraLarge", "weight": "Bolder", "color": "Light", "wrap": true, "maxLines": 2, "spacing": "Small" },
+    { "type": "TextBlock", "$when": "${phase != ''}", "text": "${phase}", "size": "Small", "color": "Light", "isSubtle": true, "spacing": "None" },
+    { "type": "TextBlock", "$when": "${when != ''}", "text": "${when}", "weight": "Bolder", "color": "${whenColor}", "wrap": true, "spacing": "Medium" },
+    { "type": "TextBlock", "$when": "${then != ''}", "text": "${then}", "size": "Small", "color": "Light", "isSubtle": true, "wrap": true, "maxLines": 2, "spacing": "Small" },
+    { "type": "TextBlock", "text": "${stamp}", "size": "Small", "color": "Light", "isSubtle": true, "spacing": "Medium" }
+  ],
+  "actions": [
+    { "type": "Action.Execute", "$when": "${canDone}", "title": "Done", "verb": "done", "style": "positive" },
+    { "type": "Action.Execute", "title": "Open Protocol", "verb": "open" },
+    { "type": "Action.Execute", "title": "Refresh", "verb": "refresh" }
+  ]
+}

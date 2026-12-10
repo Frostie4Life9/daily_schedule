@@ -25,5 +25,34 @@
       "type": "image/png",
       "purpose": "maskable"
     }
+  ],
+  "widgets": [
+    {
+      "name": "Protocol: Up Next",
+      "short_name": "Up Next",
+      "description": "The step you are on, when it should be done by, and a Done button.",
+      "tag": "protocol-upnext",
+      "template": "protocol-upnext",
+      "ms_ac_template": "widgets/upnext-template.json",
+      "data": "widgets/upnext-data.json",
+      "type": "application/json",
+      "screenshots": [
+        {
+          "src": "widgets/screenshot.png",
+          "sizes": "600x400",
+          "label": "Protocol Up Next widget",
+          "platform": "Windows"
+        }
+      ],
+      "icons": [
+        {
+          "src": "icon-192.png?v=20261210c",
+          "sizes": "192x192"
+        }
+      ],
+      "auth": false,
+      "update": 900,
+      "multiple": false
+    }
   ]
 }
