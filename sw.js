@@ -14,8 +14,8 @@ self.addEventListener('push', e => {
     body: d.body || 'A step is overdue.',
     tag: d.tag || 'protocol-nudge',
     renotify: true,
-    icon: 'icon-192.png?v=20261019a',
-    badge: 'icon-192.png?v=20261019a',
+    icon: 'icon-192.png?v=20261210c',
+    badge: 'icon-192.png?v=20261210c',
     data: { url: d.url || './' }
   }));
 });
