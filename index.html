@@ -8,7 +8,7 @@
 <title>Daily Protocol</title>
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png?v=20261210c">
 <link rel="apple-touch-icon" href="apple-touch-icon.png?v=20261210c">
-<link rel="manifest" href="site.webmanifest?v=20261210c">
+<link rel="manifest" href="site.webmanifest?v=20261210e">
 <meta name="apple-mobile-web-app-title" content="Protocol">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 
@@ -14958,6 +14958,7 @@ document.getElementById('bkrestore').addEventListener('click',()=>{
    rather than presenting a guess as a date. The letter on 09.15-a is order
    only; whether other builds preceded it that day is also not recorded. */
 const CHANGELOG=[
+  {v:'2026.12.10-e', note:"TASKBAR ICON. When Protocol is installed as an app on a computer, its taskbar icon is now a round aurora orb with one glowing arc, the sun and a big check, so it sits round like the other taskbar icons and still reads at the smallest sizes. Your phone's Home Screen icon and the tab icon don't change. To see it, uninstall Protocol from the browser's apps and install it again. No Worker update."},
   {v:'2026.12.10-d', note:"WINDOWS WIDGET. On a Windows 11 PC, Protocol installed from Edge can now put an Up Next card on the Widgets board (Win+W): the step you are on, its done-by time with minutes left or over, the next two steps, how many are done, and the aurora colour for where you are in the day (coral when you are late). Done ticks the step (it opens Protocol and ticks it there, with Undo), Open Protocol opens the app, and Refresh pulls the latest from your sync. It stays current while the app is open, and refreshes from your sync each time you open the Widgets board. Add it from the Widgets board's + button, under Protocol."},
   {v:'2026.12.10-c', note:"NEW APP ICON. Protocol has a new icon in the Aurora look: a ring of twelve steps around a glass disc with a check, on the same night sky as the app. The finished steps glow gold through coral and pink to violet the way your day moves, a small sun sits on the newest one, and the last few are still dim. It is used for the Home Screen, the installed app, the tab icon, notifications and the app bar. Phones may keep the old icon until Protocol is removed from the Home Screen and added again. No Worker update."},
   {v:'2026.12.10-b', note:"OVERDUE NUDGES. When the step you are on is a few minutes past its done-by time and still unticked, your phone now buzzes with a notification like Brush was due 7:52am, even with Protocol closed. Tap it to open the app. Turn it on in Settings, Alerts & timers, Overdue nudges (it needs Protocol opened from its Home Screen icon, and Sync set up). Pick how late (2, 3, 5 or 10 min) and whether it reminds you once more 10, 15 or 30 min later. Nothing is sent before your day or a block has started, and nothing for a step more than 3 hours over. Send a test checks it end to end. WORKER UPDATE: it deploys from main on its own and adds a once-a-minute check; no new secrets."},
