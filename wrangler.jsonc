@@ -13,5 +13,7 @@
       { "binding": "STATE", "id": "589bd4bca71d457e9a32af4d670e5792" }
     ]
   },
+  // Overdue nudges: check once a minute whether the step you are on is past due.
+  "triggers": { "crons": ["* * * * *"] },
   "keep_vars": true
 }

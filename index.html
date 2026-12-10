@@ -2911,7 +2911,17 @@ html.g-open .dockin{animation:g-open-dock .5s cubic-bezier(.2,.8,.2,1) .3s both}
       <h2>Alerts &amp; timers</h2><span class="caret">Open</span>
     </div>
     <div class="shelfbody">
-      <p class="shelfnote">This page cannot notify you. A browser tab has no access to Reminders, Calendar or the Clock, and on iOS its timers stop running the moment you switch apps or lock the phone \u2014 so a dwell that finishes while you are elsewhere rings late, when you come back, or not at all. Everything below hands off to iOS instead of pretending otherwise.</p>
+      <p class="shelfnote">This page cannot notify you. A browser tab has no access to Reminders, Calendar or the Clock, and on iOS its timers stop running the moment you switch apps or lock the phone \u2014 so a dwell that finishes while you are elsewhere rings late, when you come back, or not at all. Everything below hands off to iOS instead of pretending otherwise. The one exception is overdue nudges, which come from your sync Worker rather than this page, so they arrive with the app closed.</p>
+      <div class="ahand anudge" id="nudgebox">
+        <h3>Overdue nudges</h3>
+        <p class="hint">When the step you are on is a few minutes past its done-by time and still unticked, your phone buzzes: <i>Brush was due 7:52am</i>. Tap it to open Protocol. Nothing comes before your day (or a block) has started, and only one step is ever nudged at a time.</p>
+        <p class="hint" id="nudgestate"></p>
+        <div class="lrow"><button id="nudgego" type="button">Turn on nudges</button><button id="nudgetest" type="button" hidden>Send a test</button></div>
+        <div class="lrow"><span class="lbl">Nudge</span>
+          <select class="lmode" id="nudgegrace"><option value="2">2 min late</option><option value="3">3 min late</option><option value="5">5 min late</option><option value="10">10 min late</option></select>
+          <label class="app">then<select class="lmode" id="nudgeagain"><option value="0">no reminder</option><option value="10">again 10 min later</option><option value="15">again 15 min later</option><option value="30">again 30 min later</option></select></label>
+        </div>
+      </div>
       <div id="alertlist"></div>
       <div class="apick">
         <div class="lrow"><span class="lbl">Add</span>
@@ -3818,7 +3828,9 @@ function summarize(){
           star: !!(xids.length && xdone===xids.length),
           bulb: !!(cids.length && cdone===cids.length),
           modes:Object.assign({},S.modes||{}), next:next, routines:due, alerts:alerts,
-          briefs:briefs()};
+          briefs:briefs(),
+          /* the step you are on and when it is due, for the Worker's overdue nudges */
+          nudge:(()=>{ try{ return typeof nudgeNow==='function' ? nudgeNow() : null; }catch(e){ return null; } })()};
 }
 /* MORNING LINE. The Reminders Shortcut runs before the app has opened that
    day, so the copy it reads was pushed the night before. That is why this
@@ -14944,6 +14956,7 @@ document.getElementById('bkrestore').addEventListener('click',()=>{
    rather than presenting a guess as a date. The letter on 09.15-a is order
    only; whether other builds preceded it that day is also not recorded. */
 const CHANGELOG=[
+  {v:'2026.12.10-b', note:"OVERDUE NUDGES. When the step you are on is a few minutes past its done-by time and still unticked, your phone now buzzes with a notification like Brush was due 7:52am, even with Protocol closed. Tap it to open the app. Turn it on in Settings, Alerts & timers, Overdue nudges (it needs Protocol opened from its Home Screen icon, and Sync set up). Pick how late (2, 3, 5 or 10 min) and whether it reminds you once more 10, 15 or 30 min later. Nothing is sent before your day or a block has started, and nothing for a step more than 3 hours over. Send a test checks it end to end. WORKER UPDATE: it deploys from main on its own and adds a once-a-minute check; no new secrets."},
   {v:'2026.12.10-a', note:"CATCH-UP TICKS. You can now say when you really finished a step instead of it always reading the moment you tapped. Swipe any step and tap done at\u2026, or on Up Next tap Done earlier\u2026 once it reads late, and pick Just now, On target, 5, 15 or 30 min ago, an hour ago, or type a time. Select a batch (hold a row) and Done at\u2026 sets the time the last one finished; the ones above it are spaced back by their own minutes. Tick two steps within 15 seconds and a toast offers Set time for the run. Spaced-out times never count toward your pace report. BUNDLES: Contacts, Weigh in, Socks on and Water are one tap now (tick any of them and the rest go with it, spaced back the same way), and so are Nose and ear hair, Eyebrows and Neck strays. Up Next says what Done will tick. No Worker update."},
   {v:'2026.12.09-a', note:"EXTRA CREDIT GROUPS COUNT NOW. A Learning Suite group that holds nothing but extra credit (Chem Lab's 0.5% Extra Credit) was being left out of your grade entirely, so Office Hours, the TA Evaluation and the Course Evaluation added nothing. It now works the way Learning Suite does: the group's weight times your score on it goes on top of your grade, so Chem Lab reads 91.9% like Learning Suite instead of 91.4%. The Learning Suite check under each course does the same once you reinstall the userscript from Settings > Grades. No Worker update."},
   {v:'2026.12.08-a', note:"REAL TIMES FOR TWO STEPS. Creatine now gets 5 minutes instead of half a minute, because it is really filling the filter, ice in the bottle, the scoop, waiting for the water to filter, filling and shaking. The first shower step (Water warm, not hot) now gets 6 minutes instead of 1, because it is where getting undressed, the restroom, getting the soap out and starting the water happen. Every time below them in the morning, the shower's done-by time and the One Thing ring move with them. Tap a step's time chip to change either one. No Worker update."},
@@ -16305,6 +16318,135 @@ setInterval(()=>{ if(!document.hidden){ try{ paintUpNext(); }catch(e){} } },2000
 /* five actions behind a row still have to fit a phone's width */
 .step>.skiprow:has(.skip.at) .skip{min-width:62px;padding:0 6px;}
 .unbund{opacity:.85;}
+</style>
+
+<script>
+/* =========================================================
+   OVERDUE NUDGES. A page cannot wake itself up on iOS, so the sync Worker
+   does it: every sync carries summary.nudge (the step you are on and when it
+   is due, see nudgeNow), a cron on the Worker checks it every minute, and
+   once that step is past due by your grace minutes and still unticked it
+   sends a Web Push to every phone that turned nudges on. sw.js shows it and
+   opens the app on a tap. iOS only allows web push for a Home Screen app
+   (16.4+), so the button explains that instead when opened in Safari.
+   ========================================================= */
+const NUDGE_VKEY='protoVapid', NUDGE_SEEN='protoPushSeen';
+function nudgeCfg(){
+  const n=S.nudge||{};
+  return {on:!!n.on, grace:+n.grace||3, again:n.again==null?10:+n.again};
+}
+function nudgeNow(){
+  const c=nudgeCfg(); if(!c.on) return null;
+  const r=upNextRow(); if(!r) return null;
+  const p=dtPlan(); const o=p&&p.rows.find(x=>x.r===r);
+  if(!o || o.proj || o.due==null) return null;
+  return {id:r.dataset.n, l:rowLabel(r).replace(/\s+/g,' ').trim().slice(0,80), due:Math.round(o.due),
+          at:fmtClock(o.due), grace:c.grace, again:c.again};
+}
+const nudgeIOS=/iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform==='MacIntel' && navigator.maxTouchPoints>1);
+const nudgeHome=!!(navigator.standalone || (window.matchMedia && matchMedia('(display-mode: standalone)').matches));
+const nudgeCan=('serviceWorker' in navigator) && ('PushManager' in window) && ('Notification' in window);
+let nudgeReg=null, nudgeSub=null, nudgeBusy=false;
+function nudgeKeyBytes(k){
+  k=k.replace(/-/g,'+').replace(/_/g,'/'); while(k.length%4) k+='=';
+  const b=atob(k), out=new Uint8Array(b.length); for(let i=0;i<b.length;i++) out[i]=b.charCodeAt(i); return out;
+}
+function nudgeApi(path,method,body){
+  const c=syncCfg(); if(!c.url) return Promise.reject(new Error('Sync is not set up on this device'));
+  return fetch(c.url+path,{method:method||'GET',headers:syncHeaders(c),body:body?JSON.stringify(body):undefined,cache:'no-store'})
+    .then(r=>r.json().catch(()=>({})).then(j=>{ if(!r.ok) throw new Error(j.error||('HTTP '+r.status)); return j; }));
+}
+/* Fetched ahead of the tap: iOS wants the permission prompt to come straight from it. */
+function nudgeFetchKey(){
+  if(localStorage.getItem(NUDGE_VKEY)) return Promise.resolve(localStorage.getItem(NUDGE_VKEY));
+  return nudgeApi('/push/key').then(j=>{ try{ localStorage.setItem(NUDGE_VKEY,j.key); }catch(e){} return j.key; });
+}
+function nudgePost(sub){
+  return nudgeApi('/push/sub','POST',{sub:sub.toJSON(), dev:nudgeIOS?'iPhone':'browser'})
+    .then(j=>{ try{ localStorage.setItem(NUDGE_SEEN,today()); }catch(e){} return j; });
+}
+function nudgeSetOn(on){
+  S.nudge=Object.assign({},S.nudge||{},{on:on}); save(S);
+}
+function nudgePaint(){
+  const st=document.getElementById('nudgestate'), go=document.getElementById('nudgego'), te=document.getElementById('nudgetest');
+  if(!st) return;
+  const c=nudgeCfg();
+  document.getElementById('nudgegrace').value=String(c.grace);
+  document.getElementById('nudgeagain').value=String(c.again);
+  let msg='', btn='Turn on nudges', dis=false;
+  if(!syncCfg().url){ msg='Set up Sync first: nudges come from your sync Worker.'; dis=true; }
+  else if(!nudgeCan){
+    msg=nudgeIOS && !nudgeHome
+      ? 'Open Protocol from its Home Screen icon to turn these on. In Safari: Share, then Add to Home Screen, then open it from there. iPhones only allow web push for Home Screen apps.'
+      : 'This browser cannot receive push notifications.';
+    dis=true;
+  }
+  else if(Notification.permission==='denied'){ msg='Notifications are blocked for Protocol. Allow them in Settings, Notifications, Protocol, then come back.'; dis=true; }
+  else if(nudgeSub){ msg=c.on?'On for this device.':'This device is subscribed, but nudges are paused.'; btn=c.on?'Turn off':'Turn on nudges'; }
+  else if(c.on) msg='On for another device. Turn them on here too to get them on this one.';
+  st.textContent=msg; st.hidden=!msg;
+  go.textContent=nudgeBusy?'Working…':btn; go.disabled=dis||nudgeBusy;
+  te.hidden=!nudgeSub;
+}
+function nudgeOn(){
+  if(nudgeBusy) return;
+  const key=localStorage.getItem(NUDGE_VKEY);
+  nudgeBusy=true; nudgePaint();
+  /* the prompt first, straight from the tap */
+  Notification.requestPermission()
+    .then(p=>{ if(p!=='granted') throw new Error('Notifications were not allowed');
+      return Promise.all([key||nudgeFetchKey(), nudgeReg||navigator.serviceWorker.register('sw.js')]); })
+    .then(([k,reg])=>{ nudgeReg=reg; return navigator.serviceWorker.ready.then(()=>reg.pushManager.getSubscription())
+      .then(old=>old||reg.pushManager.subscribe({userVisibleOnly:true, applicationServerKey:nudgeKeyBytes(k)})); })
+    .then(sub=>{ nudgeSub=sub; return nudgePost(sub); })
+    .then(()=>{ nudgeSetOn(true); syncPush(); toast('Nudges on. Send a test to see one.'); })
+    .catch(e=>toast('Could not turn on nudges: '+((e&&e.message)||e)))
+    .then(()=>{ nudgeBusy=false; nudgePaint(); });
+}
+function nudgeOff(){
+  if(nudgeBusy || !nudgeSub) return;
+  nudgeBusy=true; nudgePaint();
+  const ep=nudgeSub.endpoint;
+  nudgeApi('/push/unsub','POST',{endpoint:ep}).then(j=>j,()=>null)
+    .then(j=>nudgeSub.unsubscribe().catch(()=>{}).then(()=>j))
+    .then(j=>{ nudgeSub=null;
+      /* another phone that still has them keeps the cron fed */
+      if(!j || !j.devices) nudgeSetOn(false);
+      syncPush(); toast('Nudges off on this device'); })
+    .then(()=>{ nudgeBusy=false; nudgePaint(); });
+}
+document.getElementById('nudgego').addEventListener('click',()=>{ nudgeSub ? nudgeOff() : nudgeOn(); });
+document.getElementById('nudgetest').addEventListener('click',()=>{
+  nudgeApi('/push/test','POST',{}).then(j=>toast(j.sent?'Test sent. It should arrive in a few seconds.':'The test did not go through'),
+    e=>toast('Test failed: '+e.message));
+});
+['nudgegrace','nudgeagain'].forEach(id=>document.getElementById(id).addEventListener('change',()=>{
+  S.nudge=Object.assign({},S.nudge||{},{grace:+document.getElementById('nudgegrace').value, again:+document.getElementById('nudgeagain').value});
+  save(S);
+}));
+/* On every open: find this device's subscription, keep the Worker's copy fresh
+   (once a day), and quietly re-subscribe if iOS dropped it while allowed. */
+if(nudgeCan){
+  navigator.serviceWorker.register('sw.js').then(reg=>{
+    nudgeReg=reg;
+    return navigator.serviceWorker.ready.then(()=>reg.pushManager.getSubscription());
+  }).then(sub=>{
+    nudgeSub=sub;
+    if(syncCfg().url && !localStorage.getItem(NUDGE_VKEY)) nudgeFetchKey().catch(()=>{});
+    if(!sub && nudgeCfg().on && Notification.permission==='granted' && localStorage.getItem(NUDGE_VKEY)){
+      return nudgeReg.pushManager.subscribe({userVisibleOnly:true, applicationServerKey:nudgeKeyBytes(localStorage.getItem(NUDGE_VKEY))})
+        .then(s=>{ nudgeSub=s; return nudgePost(s); }).catch(()=>{});
+    }
+    if(sub && localStorage.getItem(NUDGE_SEEN)!==today()) return nudgePost(sub).catch(()=>{});
+  }).catch(()=>{}).then(nudgePaint);
+}
+nudgePaint();
+</script>
+<style id="nudge-css">
+.anudge{margin-top:4px;}
+.anudge #nudgestate{margin-top:6px;}
+.anudge button[disabled]{opacity:.45;pointer-events:none;}
 </style>
 
 </body>
