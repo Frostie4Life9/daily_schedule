@@ -15573,6 +15573,7 @@ setInterval(snapTake,3600e3);
    rather than presenting a guess as a date. The letter on 09.15-a is order
    only; whether other builds preceded it that day is also not recorded. */
 const CHANGELOG=[
+  {v:'2026.12.11-q', note:'Keyboard shortcuts on your PC: D marks Up Next done, T starts its timer, E files it as done earlier, L brings it back later, N is not today, U undoes, and ? lists them. They stay out of the way while you type or a sheet is open.'},
   {v:'2026.12.11-p', note:'Protocol now opens with no signal: it keeps the last copy it loaded and uses it only when there is no connection. Online it still loads fresh every time.'},
   {v:'2026.12.11-o', note:"SCREEN STAYS ON FOR TIMERS. While a dwell timer is running (shampoo, conditioner, deodorant set and the rest), your phone no longer dims and locks partway through, so the countdown stays in front of you. It lets the screen sleep again as soon as no timer is running."},
   {v:'2026.12.11-n', note:"HOW TODAY WENT. Once Up Next reaches End of day, a small card under it sums up the day at a glance: core steps done, how many of your real taps landed on time, your longest run of on-time steps, and the day run. In Focus mode it waits until everything is done, then takes the space the step card used."},
@@ -17407,5 +17408,42 @@ function eodPaint(){
 })();
 </script>
 
+<script>
+/* =========================================================
+   KEYBOARD (PC / Edge app). Up Next from the keyboard, no mouse:
+   D Done, T timer, E did it earlier, L bring back later, N not today,
+   U undo the last tick, ? lists them. Ignored while typing, with Ctrl/Alt/Cmd,
+   or while any sheet or dialog is open, so it never fights another key.
+   ========================================================= */
+(function(){
+  const KEYS={d:'[data-updone]',t:'[data-uptimer]',e:'[data-upat]',l:'[data-uplater]',n:'[data-upnt]'};
+  const busy=()=>{
+    const a=document.activeElement;
+    if(a && (a.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))) return true;
+    if(document.body.classList.contains('sheet-open')) return true;
+    return [...document.querySelectorAll('.sheetwrap,[role="dialog"]')].some(w=>!w.hidden && w.offsetParent!==null && getComputedStyle(w).visibility!=='hidden' && !w.closest('#focus'));
+  };
+  document.addEventListener('keydown',e=>{
+    if(e.ctrlKey||e.metaKey||e.altKey||e.repeat||e.defaultPrevented) return;
+    if(busy()) return;
+    const k=(e.key||'').toLowerCase();
+    if(k==='?'){ e.preventDefault(); toast('Keys: D done \u00b7 T timer \u00b7 E did it earlier \u00b7 L later \u00b7 N not today \u00b7 U undo',null,null,6000); return; }
+    if(k==='u'){ const b=document.querySelector('#toast.up .tundo'); if(b){ e.preventDefault(); b.click(); } return; }
+    const sel=KEYS[k]; if(!sel) return;
+    const up=document.getElementById('upnext'); if(!up || up.hidden) return;
+    const b=up.querySelector(sel); if(!b || b.disabled) return;
+    e.preventDefault(); b.click();
+  });
+  /* tooltips on a mouse device so the keys can be found */
+  if(matchMedia('(pointer:fine)').matches && typeof paintUpNext==='function'){
+    const TIP={'[data-updone]':'D','[data-uptimer]':'T','[data-upat]':'E','[data-uplater]':'L','[data-upnt]':'N'};
+    const base=paintUpNext;
+    paintUpNext=function(){ const out=base.apply(this,arguments);
+      try{ const up=document.getElementById('upnext'); for(const s in TIP){ const b=up&&up.querySelector(s); if(b) b.title='Key: '+TIP[s]; } }catch(err){}
+      return out; };
+    try{ paintUpNext(); }catch(err){}
+  }
+})();
+</script>
 </body>
 </html>
