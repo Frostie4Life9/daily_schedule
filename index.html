@@ -133,6 +133,9 @@ body.on-lists .jbar{display:none;}
    the border and the spacing, and the old per-section header is redundant. */
 #drawer section{margin:0;border:0;border-radius:0;background:transparent;opacity:1;}
 #drawer section .shelfhead{display:none;}
+/* ...except the Shortcuts recipes under Alerts & timers, whose header is the only way to open them
+   (and the Copy widget script button inside). */
+#drawer section .arecipe .shelfhead{display:flex;}
 #drawer section .shelfbody{display:none;padding:14px 16px 16px;}
 #drawer section.open .shelfbody{display:block;}
 #drawer section.open{opacity:1;}
@@ -15627,6 +15630,7 @@ setInterval(snapTake,3600e3);
    rather than presenting a guess as a date. The letter on 09.15-a is order
    only; whether other builds preceded it that day is also not recorded. */
 const CHANGELOG=[
+  {v:'2026.12.11-v', note:"THE SHORTCUTS ARE BACK. Under Settings \u203a Alerts & timers, the The Shortcuts row (the setup recipes and the Copy widget script button) was hidden by a drawer style, so there was no way to open it. It shows again at the bottom of Alerts & timers."},
   {v:'2026.12.11-u', note:"A FULLER IPHONE WIDGET. The medium Scriptable widget now shows the step you are on with its live countdown, the next four steps (each one ticks that exact step when tapped), how far through this block you are and your pace, plus your streak, extras, school and steps done, with glowing icons over a sky that has soft light in it. Tapping a step runs the widget's script in Scriptable, which ticks it on your sync Worker at the time you tapped, so the Tick next step Shortcut is no longer needed for the widget. Copy widget script again to get the new version. The Worker needs this update too (it deploys from main)."},
   {v:'2026.12.11-t', note:'App shortcuts: right-click Protocol on the Windows taskbar (or long-press its icon on Android) to jump straight to Grades, Streak & history, or Plan the week. Edge picks up the new menu the next time it refreshes the app, which can take a day or a reinstall.'},
   {v:'2026.12.11-s', note:'Ticking is a little quicker: the clock times on the board (done-by times, the pace strip, Focus) are written with one shared formatter instead of a new one each time. They read exactly the same.'},
