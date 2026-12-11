@@ -8,7 +8,7 @@
 <title>Daily Protocol</title>
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png?v=20261210c">
 <link rel="apple-touch-icon" href="apple-touch-icon.png?v=20261210c">
-<link rel="manifest" href="site.webmanifest?v=20261210e">
+<link rel="manifest" href="site.webmanifest?v=20261211a">
 <meta name="apple-mobile-web-app-title" content="Protocol">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 
@@ -410,6 +410,7 @@ body.dragging-list{user-select:none;}
   display:inline-block;flex:0 0 auto;}
 .tstrip .td.done{background:var(--done);}
 .tstrip .td.nt{background:var(--opt);}
+.tstrip .td.done.est{background:transparent;box-shadow:inset 0 0 0 1.5px var(--done);}
 .tstrip b{font-family:'Geist Mono',ui-monospace,monospace;font-size:8.5px;letter-spacing:.08em;
   color:var(--dimmer);margin-left:5px;font-weight:400;}
 .step.done .tstrip .td.done{opacity:.55;}
@@ -561,6 +562,20 @@ input.atime-in{background:var(--ground);border:1px solid var(--line);color:var(-
 .slot .eff{font-size:11.5px;color:var(--live);margin-top:7px;
   font-family:'Geist Mono',ui-monospace,monospace;line-height:1.5;display:none;}
 .slot .eff.on{display:block;}
+/* Sync status card: one plain-language state, the last good sync, and what to do */
+.sycard{border:1px solid var(--hair,var(--line));border-radius:16px;padding:14px 16px;margin:4px 0 14px;background:var(--card,rgba(255,255,255,.04));}
+.sycard .syst{display:flex;align-items:center;gap:10px;font-size:17px;font-weight:600;color:var(--ink);}
+.sycard .syst i{width:10px;height:10px;border-radius:50%;flex:none;background:var(--dimmer);}
+.sycard[data-k="ok"] .syst i{background:var(--done);box-shadow:0 0 0 4px rgba(94,230,176,.16);}
+.sycard[data-k="working"] .syst i{background:var(--extra);}
+.sycard[data-k="offline"] .syst i,.sycard[data-k="unreachable"] .syst i,.sycard[data-k="guard"] .syst i{background:var(--warn);}
+.sycard[data-k="wrongurl"] .syst i,.sycard[data-k="wrongkey"] .syst i,.sycard[data-k="err"] .syst i{background:var(--live);box-shadow:0 0 0 4px var(--live-soft);}
+.sycard .sylast{margin-top:6px;font-size:14px;color:var(--dim);}
+.sycard .syfix{margin-top:8px;font-size:14px;line-height:1.45;color:var(--ink);}
+.sycopy{margin:0 0 16px;}
+.sycopy p{margin:8px 2px 0;font-size:13px;line-height:1.45;color:var(--dimmer);}
+.sybtn{min-height:44px;width:100%;border-radius:12px;border:1px solid var(--line);background:rgba(255,255,255,.06);color:var(--ink);font:inherit;font-size:15px;font-weight:600;cursor:pointer;}
+.sybtn:active{transform:scale(.98);}
 
 .addlink{font-family:'Geist Mono',ui-monospace,monospace;font-size:9px;letter-spacing:.08em;
   text-transform:uppercase;background:transparent;border:1px dashed var(--line);
@@ -794,6 +809,15 @@ input.atime-in{background:var(--ground);border:1px solid var(--line);color:var(-
 .alert p+p{margin-top:7px;color:var(--dim);}
 #backup{margin-top:14px;padding-top:14px;border-top:1px solid var(--line);}
 #backup p{font-size:12px;color:var(--dim);line-height:1.5;margin:0 0 9px;}
+#snaps{margin-top:14px;padding-top:14px;border-top:1px solid var(--line);}
+#snaps p{font-size:13px;color:var(--dim);line-height:1.5;margin:0 0 10px;}
+.snaprow{display:flex;align-items:center;gap:12px;min-height:56px;padding:8px 0;border-bottom:1px solid var(--hair,var(--line));}
+.snaprow:last-child{border-bottom:0;}
+.snaprow .snapl{flex:1;min-width:0;}
+.snaprow b{display:block;font-size:15px;color:var(--ink);font-weight:600;}
+.snaprow span{display:block;font-size:12.5px;color:var(--dim);margin-top:2px;}
+.snaprow button{min-height:44px;min-width:84px;border-radius:12px;border:1px solid var(--line);background:rgba(255,255,255,.06);color:var(--ink);font:inherit;font-size:14px;font-weight:600;cursor:pointer;}
+.snapnone{font-size:13px;color:var(--dimmer);padding:6px 0;}
 #bkarea{width:100%;font-family:'Geist Mono',ui-monospace,monospace;font-size:11px;line-height:1.4;
   background:var(--ground);border:1px solid var(--line);color:var(--ink);
   -webkit-text-fill-color:var(--ink);color-scheme:dark;padding:9px;border-radius:6px;
@@ -875,6 +899,22 @@ body.hideopt .step.optional{display:none;}
 .hmleg{display:flex;align-items:center;gap:6px;margin-top:8px;
   font-family:'Geist Mono',ui-monospace,monospace;font-size:9.5px;color:var(--dimmer);}
 .hmleg .hmc{width:9px;height:9px;}
+.hmc.est{position:relative;}
+.hmc.est::after{content:'';position:absolute;left:50%;top:50%;width:5px;height:5px;margin:-2.5px 0 0 -2.5px;border-radius:50%;background:var(--ground,#0E0B14);}
+/* Tap times: for each of the last 14 days, how many step times were real taps and how many Protocol estimated */
+.tt{margin:16px 0 4px;}
+.tt h4{margin:0 0 4px;font-size:13px;font-weight:600;color:var(--ink);}
+.tt p{margin:0 0 10px;font-size:13px;line-height:1.45;color:var(--dim);}
+.ttbars{display:grid;grid-template-columns:repeat(14,1fr);gap:4px;align-items:end;height:64px;}
+.ttbar{display:flex;flex-direction:column-reverse;height:100%;border-radius:4px;overflow:hidden;background:rgba(255,255,255,.04);}
+.ttbar i{display:block;background:var(--done);}
+.ttbar b{display:block;background:repeating-linear-gradient(135deg,rgba(94,230,176,.55) 0 2px,transparent 2px 5px);box-shadow:inset 0 0 0 1px rgba(94,230,176,.55);}
+.ttdays{display:grid;grid-template-columns:repeat(14,1fr);gap:4px;margin-top:4px;font-family:'Geist Mono',ui-monospace,monospace;font-size:9.5px;color:var(--dimmer);text-align:center;}
+.ttleg{display:flex;gap:14px;margin-top:8px;font-size:12px;color:var(--dim);align-items:center;}
+.ttleg span{display:inline-flex;align-items:center;gap:6px;}
+.ttleg i,.ttleg b{display:inline-block;width:12px;height:12px;border-radius:3px;}
+.ttleg i{background:var(--done);}
+.ttleg b{background:repeating-linear-gradient(135deg,rgba(94,230,176,.55) 0 2px,transparent 2px 5px);box-shadow:inset 0 0 0 1px rgba(94,230,176,.55);}
 .bigstats{display:flex;gap:10px;flex-wrap:wrap;margin:2px 0 12px;}
 .bigstat{flex:1 1 120px;background:var(--panel-2);border:1px solid var(--line);
   border-radius:8px;padding:9px 11px;}
@@ -2941,6 +2981,11 @@ html.g-open .dockin{animation:g-open-dock .5s cubic-bezier(.2,.8,.2,1) .3s both}
     <div class="footbtns">
       <button class="reset" id="reset">Reset today</button>
       <button class="reset" id="backupbtn">Backup / restore</button>
+      <button class="reset" id="snapbtn" aria-expanded="false">Restore from snapshot</button>
+    </div>
+    <div id="snaps" hidden>
+      <p>Protocol keeps a copy of everything on this device once a day, by itself, for the last 7 days. If a sync or a mistake wipes something, pick the day to go back to. Your current copy is kept for Undo last pull.</p>
+      <div id="snaplist"></div>
     </div>
     <div id="backup" style="display:none">
       <p>Everything this file knows about you — checks, streak, schedules, products, prices, links — as one block of text. Copy it somewhere safe before you move to a new copy of the file, then paste it back in here and hit Restore.</p>
@@ -3052,7 +3097,8 @@ html.g-open .dockin{animation:g-open-dock .5s cubic-bezier(.2,.8,.2,1) .3s both}
       <div id="gracemount"></div>
       <div id="skipmount"></div>
       <div class="hmwrap"><div id="hmmon" class="hmmon"></div><div id="hmgrid" class="hmgrid"></div></div>
-      <div class="hmleg"><span>less</span><span class="hmc"></span><span class="hmc l1"></span><span class="hmc l2"></span><span class="hmc l3"></span><span class="hmc l4"></span><span>all clear</span></div>
+      <div class="hmleg"><span>less</span><span class="hmc"></span><span class="hmc l1"></span><span class="hmc l2"></span><span class="hmc l3"></span><span class="hmc l4"></span><span>all clear</span><span class="hmc l3 est" style="margin-left:8px"></span><span>many times estimated</span></div>
+      <div id="ttmount"></div>
       <p class="shelfnote"><b>One missed day never breaks the run.</b> Two consecutive missed days do. Completing anything renews the grace, so the only way to lose a run is to actually stop for two days — not to have one late night.</p>
       <div class="slot">
         <label>The day ends at</label>
@@ -3170,6 +3216,11 @@ html.g-open .dockin{animation:g-open-dock .5s cubic-bezier(.2,.8,.2,1) .3s both}
     </div>
     <div class="shelfbody">
       <p class="shelfnote">Keeps this file's state on a server you own, so your streak survives a new copy of the file and your phone and desktop show the same thing. <b>Local storage stays the source of truth</b> — the server is a mirror. Lose signal and nothing breaks; it catches up when you're back.</p>
+      <div class="sycard" id="sycard" aria-live="polite"></div>
+      <div class="sycopy">
+        <button class="sybtn" id="synccopy" type="button">Copy sync settings</button>
+        <p>Makes a link with this device's URL and secret. On your other device, open the link, or paste it into Worker URL below, and it connects and pulls your data. Nothing to type, so nothing to mix up. Keep it private: it holds your secret.</p>
+      </div>
       <div class="slot">
         <label for="syncurl">Worker URL</label>
         <div class="fields"><input id="syncurl" type="url" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="https://protocol-sync.you.workers.dev"></div>
@@ -6911,9 +6962,17 @@ function recordTasks(){
     const d=(S.checked||[]).slice().sort();
     const nt=Object.keys(S.notoday||{}).filter(id=>S.notoday[id]===k).sort();
     const prev=S.tlog[k];
-    if(prev && prev.d.join(',')===d.join(',') && prev.n.join(',')===nt.join(',')) return;
+    /* Which of today's times were real taps and which Protocol estimated
+       (catch-up ticks placed on your pace). e lists the estimated ids, x counts
+       the exact ones; anything ticked with no time at all is in neither. */
+    const st=(S.tickAt && S.tickAt.d===k) ? S.tickAt.m||{} : {}, es=(S.tickEst && S.tickEst.d===k) ? S.tickEst.m||{} : {};
+    const e=d.filter(id=>st[id] && es[id]), x=d.filter(id=>st[id] && !es[id]).length;
+    if(prev && prev.d.join(',')===d.join(',') && prev.n.join(',')===nt.join(',') &&
+       (prev.e||[]).join(',')===e.join(',') && (prev.x||0)===x) return;
     if(!d.length && !nt.length){ if(prev) delete S.tlog[k]; return; }
     S.tlog[k]={d:d, n:nt};
+    if(e.length) S.tlog[k].e=e;
+    if(x) S.tlog[k].x=x;
     const keys=Object.keys(S.tlog);
     if(keys.length>TLOG_DAYS+20){
       keys.sort();
@@ -6929,11 +6988,12 @@ function taskLog(key,n){
   for(let i=(n||14)-1;i>=0;i--){
     const day=addDaysISO(t,-i), e=(S.tlog||{})[day];
     let st='none';
+    let est=false;
     if(e){
-      if(e.d.indexOf(key)>-1) st='done';
+      if(e.d.indexOf(key)>-1){ st='done'; est=!!(e.e && e.e.indexOf(key)>-1); }
       else if(e.n.indexOf(key)>-1) st='nt';
     }
-    out.push({day:day, state:st});
+    out.push({day:day, state:st, est:est});
   }
   return out;
 }
@@ -6947,9 +7007,10 @@ function logStrip(key){
   const n=14, l=taskLog(key,n);
   if(!l.some(x=>x.state!=='none')) return '';   /* nothing recorded yet */
   const t=taskTally(key,n);
-  const label=t.done+' of '+n+' days'+(t.nt?', '+t.nt+' not today':'');
+  const ne=l.filter(x=>x.est).length;
+  const label=t.done+' of '+n+' days'+(t.nt?', '+t.nt+' not today':'')+(ne?', '+ne+' at an estimated time':'');
   return `<span class="tstrip" title="${esc(label)}" aria-label="${esc(label)}">`+
-    l.map(x=>`<i class="td ${x.state}"></i>`).join('')+
+    l.map(x=>`<i class="td ${x.state}${x.est?' est':''}"></i>`).join('')+
     `<b>${t.done}</b></span>`;
 }
 /* Streak is the daily protocol only. Routines and one-offs are real work but
@@ -7289,8 +7350,13 @@ function dtNoteBlock(k){
   if(first) h[d]=Math.round((first-dtMidnight())/6e4); else delete h[d];
   const ks=Object.keys(h).sort(); while(ks.length>14) delete h[ks.shift()];
 }
+/* One formatter, made once: toLocaleTimeString builds a new one on every call,
+   and the board writes dozens of clock times on each tick (about a quarter of
+   a tick's script time). Same output, same locale and time zone. */
+let FMTCLK=null;
 function fmtClock(ms){
-  return new Date(ms).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'}).replace(/\s*([AP])M$/i,(m,x)=>x.toLowerCase()+'m');
+  if(!FMTCLK){ try{ FMTCLK=new Intl.DateTimeFormat([], {hour:'numeric',minute:'2-digit'}); }catch(e){ FMTCLK={format:x=>new Date(x).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'})}; } }
+  return FMTCLK.format(new Date(ms)).replace(/\s*([AP])M$/i,(m,x)=>x.toLowerCase()+'m');
 }
 function dtSpan(min){ min=Math.round(min); return min>=60 ? Math.floor(min/60)+'h'+(min%60?' '+(min%60)+'m':'') : min+' min'; }
 function dtMin(r){
@@ -9129,6 +9195,80 @@ document.addEventListener('click',e=>{
 
 /* ---- the Grades settings page ---- */
 const GROPEN=new Set();
+/* WHAT DO I NEED ON THE FINAL. One line on each course card, no taps: the
+   score on the final that keeps (or gets) the course's target letter, worked
+   out by grSolve with the course's real weights and drop rules. Only the work
+   already graded counts besides the final; other upcoming work is left out,
+   the same as Solve with everything else blank. The final is the upcoming
+   row named like one ("Final Exam", "Final", or in a group called Final). */
+function grFinalRow(lid){
+  const up=grState().rows.filter(r=>r.lid===lid && r.got==null && !r.xc && r.pts>0);
+  let best=null, bs=0;
+  up.forEach(r=>{
+    const t=String(r.text||''), g=String(r.grp||'');
+    let sc=0;
+    if(/\bfinal\s*exam/i.test(t)) sc=4;
+    else if(/^\s*final\b|\bfinal\s*$/i.test(t) && !/activit|project|reflect|survey|paper|presentation/i.test(t)) sc=3;
+    else if(/^\s*finals?(\s*exams?)?\s*$/i.test(g)) sc=2;
+    else if(/\bfinal\b/i.test(t) && !/activit|project|reflect|survey|paper|presentation|review/i.test(t)) sc=1;
+    if(sc && (sc>bs || (sc===bs && r.pts>best.pts))){ best=r; bs=sc; }
+  });
+  return best;
+}
+function grFinalAt(l,r){
+  const it=r.it?(l.items||[]).find(i=>i.id===r.it):null;
+  let d=itemDue(it), hm=itemTime(it);
+  if(!d && r.due){
+    const s=String(r.due);
+    if(/T\d\d:\d\d/.test(s) && isFinite(Date.parse(s))){ const x=new Date(s); d=isoOf(x); hm=String(x.getHours()).padStart(2,'0')+':'+String(x.getMinutes()).padStart(2,'0'); if(hm==='23:59') hm=null; }
+    else if(/^\d{4}-\d\d-\d\d/.test(s)) d=s.slice(0,10);
+  }
+  return d?{d,hm:hm||null}:null;
+}
+function grClock(hm){ if(!hm) return ''; const [h,m]=hm.split(':').map(Number); return ((h%12)||12)+(m?':'+String(m).padStart(2,'0'):'')+(h<12?' AM':' PM'); }
+function grFinalWhen(l,r){
+  const at=grFinalAt(l,r); if(!at) return '';
+  const d=at.d, wd=dayOf(d).toLocaleDateString('en-US',{weekday:'short'});
+  const t=at.hm?' '+grClock(at.hm):'';
+  const n=keyGap(today(),d);
+  const away=n===0?'today':n===1?'tomorrow':n>1?'in '+n+' days':'';
+  return wd+' '+prettyDay(d)+t+(away?' \u00b7 '+away:'');
+}
+function grFinalLine(l,c,tg){
+  const r=grFinalRow(l.id); if(!r) return '';
+  const wi={vals:{},solve:[r.id],drop:{}};
+  const sv=grSolve(l.id,tg,wi); if(!sv) return '';
+  const tl=(GR_TARGETS.find(x=>x[1]===tg)||[tg+'%'])[0];
+  const have=c.pct!=null && c.pct>=tg-1e-9;
+  const pts=x=>Math.ceil(x/100*r.pts*10-1e-9)/10;
+  let main;
+  if(sv.kind==='secured') main=`<b>${esc(tl)}</b> is locked in, even with a 0 on it.`;
+  else if(sv.kind==='out') main=`Even 100% reaches ${esc(grPct(sv.at100))} (${esc(grLetter(sv.at100))}), short of <b>${esc(tl)}</b>.`;
+  else {
+    const p=pts(sv.x);
+    main=`You need <b>${esc(grPct(p/r.pts*100))}</b> (${esc(grFmt(p))}/${esc(grFmt(r.pts))}) to ${have?'keep':'get'} <b>${esc(tl)}</b>.`;
+  }
+  /* and the letter below, so a rough day has a known floor */
+  let floor='';
+  if(sv.kind==='out'){
+    /* out of reach: say what the final can still do */
+    for(const t2 of GR_TARGETS.filter(x=>x[1]<tg)){
+      const s2=grSolve(l.id,t2[1],wi);
+      if(s2 && s2.kind==='need'){ floor=` ${esc(grPct(pts(s2.x)/r.pts*100))} on it gets ${esc(t2[0])}.`; break; }
+      if(s2 && s2.kind==='secured'){ floor=` ${esc(t2[0])} is safe whatever happens.`; break; }
+    }
+  }
+  const lo=GR_TARGETS.find(x=>x[1]<tg);
+  if(lo && sv.kind!=='out'){
+    const s2=grSolve(l.id,lo[1],wi);
+    if(s2 && s2.kind==='need') floor=` ${esc(grPct(pts(s2.x)/r.pts*100))} still gets ${esc(lo[0])}.`;
+    else if(s2 && s2.kind==='secured' && sv.kind==='need') floor=` ${esc(lo[0])} is safe whatever happens.`;
+  }
+  const when=grFinalWhen(l,r);
+  return `<div class="grfinal${sv.kind==='out'?' out':sv.kind==='secured'?' safe':''}">`+
+    `<div class="grfh"><b>${esc(r.text)}</b>${when?`<span>${esc(when)}</span>`:''}</div>`+
+    `<p>${main}${floor}</p></div>`;
+}
 function grRowScore(r,dropped){
   if(r.got!=null && r.pts>0) return `<span class="grrs${dropped?' dr':''}">${esc(grFmt(r.got))}/${esc(grFmt(r.pts))}<i>${dropped?'dropped':r.xc?'extra credit':esc(grPct(r.got/r.pts*100))}</i></span>`;
   return `<span class="grrs up">\u2014/${esc(grFmt(r.pts||0))}<i>upcoming</i></span>`;
@@ -9167,7 +9307,7 @@ function grCardHTML(l){
   return `<div class="grc" data-grc="${esc(l.id)}">`+
     `<div class="grchead"><i class="grdot" style="background:${hex}"></i>`+
     `<div class="grname"><b>${esc(code)}</b><span>${esc(l.name)}</span></div>${big}</div>`+
-    `<div class="grsub">${sub}</div>`+syncLine+
+    `<div class="grsub">${sub}</div>`+syncLine+grFinalLine(l,c,tg)+
     `<details class="grdet" data-grk="${esc(l.id)}:s"${open('s')}><summary>Scores${rows.length?' ('+rows.length+')':''}</summary><div class="grin">${list}`+
       `<button class="reset grbtn" type="button" data-gradd="${esc(l.id)}">Add a score</button></div></details>`+
     `<details class="grdet" data-grk="${esc(l.id)}:w"${open('w')}><summary>Weights</summary><div class="grin">`+
@@ -12875,6 +13015,29 @@ const RUNTIMERS=new Proxy((function(){
   set(t,k,v){ t[k]=v; try{ localStorage.setItem(TIMERKEY,JSON.stringify(t)); }catch(e){} return true; },
   deleteProperty(t,k){ delete t[k]; try{ localStorage.setItem(TIMERKEY,JSON.stringify(t)); }catch(e){} return true; }
 });
+/* KEEP THE SCREEN ON WHILE A TIMER RUNS. A 90-second shampoo dwell is
+   exactly long enough for an iPhone on a short auto-lock to go dark, and a
+   locked page stops counting on screen. While any dwell timer is running,
+   Protocol holds a screen wake lock (Safari 16.4+, Chrome, Edge); it lets go
+   the moment none is. The system drops the lock whenever the app is hidden,
+   so it is taken again on return if a timer is still going. */
+(function(){
+  if(!('wakeLock' in navigator)) return;
+  let lock=null, asking=false;
+  const need=()=>{ const now=Date.now(); try{ return Object.keys(RUNTIMERS).some(k=>+RUNTIMERS[k]>now) || !!document.querySelector('.step.running'); }catch(e){ return false; } };
+  function sync(){
+    const want=need() && document.visibilityState==='visible';
+    if(want && !lock && !asking){
+      asking=true;
+      navigator.wakeLock.request('screen').then(l=>{ lock=l; l.addEventListener('release',()=>{ if(lock===l) lock=null; }); })
+        .catch(()=>{}).then(()=>{ asking=false; });
+    }else if(!want && lock){ const l=lock; lock=null; l.release().catch(()=>{}); }
+  }
+  window.wakeSync=sync;
+  setInterval(sync,1000);
+  document.addEventListener('visibilitychange',sync);
+  document.addEventListener('click',()=>setTimeout(sync,50),true);
+})();
 
 
 /* =========================================================
@@ -12904,6 +13067,35 @@ function hmLevel(k){
   if(f>=.5) return 'l2';
   return 'l1';
 }
+/* Exact vs estimated, per day. Today reads live state; earlier days read
+   what recordTasks kept. Days from before this build have no split: null. */
+function tickTimes(k){
+  if(k===today()){
+    const st=(S.tickAt && S.tickAt.d===k) ? S.tickAt.m||{} : {}, es=(S.tickEst && S.tickEst.d===k) ? S.tickEst.m||{} : {};
+    let x=0,e=0; (S.checked||[]).forEach(id=>{ if(st[id]){ if(es[id]) e++; else x++; } });
+    return {x:x,e:e};
+  }
+  const t=(S.tlog||{})[k]; if(!t || (t.x==null && !t.e)) return null;
+  return {x:t.x||0, e:(t.e||[]).length};
+}
+function paintTickTimes(){
+  const m=document.getElementById('ttmount'); if(!m) return;
+  const days=[]; for(let i=13;i>=0;i--) days.push(addDaysISO(today(),-i));
+  const v=days.map(k=>({k:k,t:tickTimes(k)}));
+  if(!v.some(o=>o.t && (o.t.x||o.t.e))){
+    m.innerHTML='<div class="tt"><h4>Tap times</h4><p>From today on, this shows how many of each day\u2019s step times were real taps and how many Protocol estimated for you (the ones shown as ~7:42).</p></div>';
+    return;
+  }
+  const max=Math.max(1,...v.map(o=>o.t?o.t.x+o.t.e:0));
+  let X=0,E=0; v.forEach(o=>{ if(o.t){ X+=o.t.x; E+=o.t.e; } });
+  const share=X+E?Math.round(X/(X+E)*100):0;
+  m.innerHTML='<div class="tt"><h4>Tap times, last 14 days</h4>'+
+    `<p><b>${share}%</b> of step times were real taps (${X}); ${E} were estimated because steps were ticked later in a run.</p>`+
+    '<div class="ttbars">'+v.map(o=>{ const t=o.t||{x:0,e:0};
+      return `<div class="ttbar" title="${esc(prettyDay(o.k))}: ${t.x} tapped, ${t.e} estimated"><i style="height:${t.x/max*100}%"></i><b style="height:${t.e/max*100}%"></b></div>`; }).join('')+'</div>'+
+    '<div class="ttdays">'+v.map(o=>`<span>${dayOf(o.k).toLocaleDateString('en-US',{weekday:'narrow'})}</span>`).join('')+'</div>'+
+    '<div class="ttleg"><span><i></i>tapped at the time</span><span><b></b>estimated (~)</span></div></div>';
+}
 function paintHist(){
   const grid=document.getElementById('hmgrid'); if(!grid) return;
   const t=dayOf(today());
@@ -12922,15 +13114,17 @@ function paintHist(){
   for(let r=0;r<7;r++){
     for(let w=0;w<HM_WEEKS;w++){
       const d=new Date(start); d.setDate(d.getDate()+w*7+r);
-      const k=D(d), lv=hmLevel(k), v=(S.hist||{})[k];
+      const k=D(d), lv=hmLevel(k), v=(S.hist||{})[k], tt=tickTimes(k);
       const tip = lv==='fut' ? '' :
         lv==='pre' ? PRETTY(k)+' \u2014 before you started' :
-        PRETTY(k)+' \u2014 '+(v?v[0]+'/'+v[1]:'nothing checked');
-      cells+=`<div class="hmc ${lv}${k===today()?' today':''}" style="grid-row:${r+1};grid-column:${w+1}" title="${esc(tip)}"></div>`;
+        PRETTY(k)+' \u2014 '+(v?v[0]+'/'+v[1]:'nothing checked')+(tt&&(tt.x||tt.e)?' \u00b7 '+tt.x+' tapped at the time, '+tt.e+' estimated':'');
+      const mk=tt && tt.e && tt.e>=Math.max(2,(tt.x+tt.e)*0.2) ? ' est' : '';
+      cells+=`<div class="hmc ${lv}${mk}${k===today()?' today':''}" style="grid-row:${r+1};grid-column:${w+1}" title="${esc(tip)}"></div>`;
     }
   }
   grid.innerHTML=cells;
   document.getElementById('hmmon').innerHTML=months;
+  paintTickTimes();
 
   const r30=histRate(30), r90=histRate(90);
   const pct=o=>o.seen?Math.round(o.full/o.seen*100)+'%':'\u2014';
@@ -13123,8 +13317,9 @@ function setSub(id){
   try{
     if(id==='review'){ const n=reviewItems().length; return n?`<em class="hot">${n} overdue</em>`:'Nothing overdue'; }
     if(id==='hist') return `${S.streak||0} day run`;
-    if(id==='sync'){ const c=document.getElementById('syncchip'); if(!c) return '';
-      const t=esc(c.textContent.replace(/^Sync:\s*/,'')); return c.dataset.s==='err'?`<em class="hot">${t}</em>`:t; }
+    if(id==='sync'){ const say=(SYNCSAY[SYNCST.k]||SYNCSAY.err)[0], last=syncLastOk();
+      if(SYNCST.k==='ok') return esc(last?'Synced '+syncAgo(last):say);
+      return /wrong|err|guard|unreachable/.test(SYNCST.k)?`<em class="hot">${esc(say)}</em>`:esc(say); }
     if(id==='about') return esc(BUILD);
     if(id==='hours'){ let m=0; hrState().log.forEach(e=>{ m+=e.m; }); return m?esc(hrText(m)):''; }
     if(id==='grades'){ const n=grState().rows.filter(r=>r.got!=null).length; return n?n+' scored':''; }
@@ -13740,9 +13935,45 @@ function sweepItems(){
 }
 const SOMEDAYAGE=42;
 function staleSomeday(){ return someday().filter(c=>c.made && c.made<=addDaysISO(today(),-SOMEDAYAGE)); }
+/* =========================================================
+   FINALS CARD. During finals the Today board lists every final in the
+   next 7 days with its day, time and the score it needs (the same sum as
+   the line on each Grades course card). Read only: it opens Grades.
+   ========================================================= */
+function finalsSoon(){
+  const out=[], t=today(), G=grState();
+  if(!G.rows.length) return out;
+  grCourses().forEach(l=>{
+    const r=grFinalRow(l.id); if(!r) return;
+    const at=grFinalAt(l,r); if(!at) return;
+    const n=keyGap(t,at.d); if(n<0 || n>7) return;
+    if(n===0 && at.hm && at.hm<hhmmNow()) return;
+    const cfg=G.course[l.id]||{}, tg=+cfg.tg||93;
+    const tl=(GR_TARGETS.find(x=>x[1]===tg)||[tg+'%'])[0];
+    const wi={vals:{},solve:[r.id],drop:{}};
+    let sv=null; try{ sv=grSolve(l.id,tg,wi); }catch(e){}
+    let need='';
+    if(sv && sv.kind==='secured') need=tl+' locked in';
+    else if(sv && sv.kind==='need') need=grPct(Math.ceil(sv.x/100*r.pts*10-1e-9)/10/r.pts*100)+' for '+tl;
+    else if(sv && sv.kind==='out'){
+      for(const t2 of GR_TARGETS.filter(x=>x[1]<tg)){
+        let s2=null; try{ s2=grSolve(l.id,t2[1],wi); }catch(e){}
+        if(s2 && s2.kind==='need'){ need=grPct(Math.ceil(s2.x/100*r.pts*10-1e-9)/10/r.pts*100)+' for '+t2[0]; break; }
+        if(s2 && s2.kind==='secured'){ need=t2[0]+' locked in'; break; }
+      }
+    }
+    const m=String(l.name||'').match(/^[A-Z][A-Z ]{1,8}?\s?\d{3}[A-Z]?/);
+    out.push({lid:l.id, name:m?m[0].trim():String(l.name||'').slice(0,18), d:at.d, hm:at.hm, n, need});
+  });
+  return out.sort((a,b)=>(a.d+(a.hm||'99'))<(b.d+(b.hm||'99'))?-1:1);
+}
+function hhmmNow(){ const x=new Date(); return String(x.getHours()).padStart(2,'0')+':'+String(x.getMinutes()).padStart(2,'0'); }
+function finalsDay(f){ return f.n===0?'Today':f.n===1?'Tomorrow':dayOf(f.d).toLocaleDateString('en-US',{weekday:'short'}); }
 function whichCard(){
   const h=hourNow();
   if((h>=21 || h<(+S.dayStart||4)) && !waved('sweep') && sweepItems().length) return 'sweep';
+  /* finals week: every final in the next 7 days and what each needs */
+  if(!waved('finals') && finalsSoon().length) return 'finals';
   /* Sunday's card is the week in review now, so it shows even with Someday empty */
   if(dayOf(today()).getDay()===0 && !waved('plan')) return 'plan';
   /* an exam close enough that its prep wants spreading out */
@@ -13822,7 +14053,7 @@ function paintCards(){
   let wb=null, wa=null, sx=null;
   if(k==='plan'){ wb=weekBack(); wa=weekAhead(); }
   if(k==='study') sx=studyNext();
-  const sig=!k?'':k+':'+(k==='sweep'?sweepItems().map(i=>i.id).join(','):k==='plan'?JSON.stringify([wb,wa.due,wa.peak&&wa.peak.iso,wa.exams.length]):k==='study'?(sx?sx.key+':'+sx.target+':'+sx.days+':'+sx.text:''):staleSomeday().length);
+  const sig=!k?'':k+':'+(k==='sweep'?sweepItems().map(i=>i.id).join(','):k==='plan'?JSON.stringify([wb,wa.due,wa.peak&&wa.peak.iso,wa.exams.length]):k==='study'?(sx?sx.key+':'+sx.target+':'+sx.days+':'+sx.text:''):k==='finals'?JSON.stringify(finalsSoon()):staleSomeday().length);
   if(m.dataset.sig===sig) return;
   m.dataset.sig=sig;
   if(!k){ m.innerHTML=''; return; }
@@ -13837,6 +14068,15 @@ function paintCards(){
         (i.kind==='c'?`<button class="tcb" type="button" data-csched="${esc(i.id)}">Day</button>`+
           `<button class="tcb" data-card="some:${esc(i.id)}" type="button">Someday</button>`:'')+`</div>`).join('')+`</div>`+
       `<div class="tcbtns"><button class="tcgo" data-card="alltmr" type="button">All to tomorrow</button></div></div>`;
+  } else if(k==='finals'){
+    const f=finalsSoon(), nx=f[0];
+    const head=f.length>1?f.length+' finals in the next 7 days':'Final '+(nx.n===0?'today':nx.n===1?'tomorrow':'in '+nx.n+' days');
+    m.innerHTML=`<div class="tcard tfinals"><div class="tch"><span class="tce">FINALS</span>${x}</div>`+
+      `<h3>${esc(head)}</h3>`+
+      `<div class="tclist">`+f.map(r=>`<div class="tcrow"><span class="tcl"><b>${esc(r.name)}</b> <span class="tfwhen">${esc(finalsDay(r)+(r.hm?' '+grClock(r.hm):''))}</span></span>`+
+        `<span class="tcv${/locked/.test(r.need)?'':' wkexam'}">${esc(r.need)}</span></div>`).join('')+`</div>`+
+      `<p class="tcp">What each final needs to keep your target grade, from your latest scores.</p>`+
+      `<div class="tcbtns"><button class="tcgo" data-card="grades" type="button">Open grades</button></div></div>`;
   } else if(k==='plan'){
     const n=wb.waiting, rows=[];
     if(wb.seen) rows.push(['Last week',`${wb.full} of ${wb.seen} days finished`,'']);
@@ -13874,6 +14114,7 @@ document.getElementById('cardmount').addEventListener('click',e=>{
   const v=b.dataset.card, tm=addDaysISO(today(),1);
   if(v.indexOf('wave:')===0){ wave(v.slice(5)); paintCards(); return; }
   if(v==='plan'){ wave('plan'); openPlan(); return; }
+  if(v==='grades'){ openSettings('grades'); try{ paintGrades(); }catch(e){} return; }
   if(v==='stale'){ wave('stale'); openTriage('someday'); return; }
   if(v==='study'){ const ex=studyNext(); if(ex) openStudy(ex.key); return; }
   if(v==='studyoff'){ const ex=studyNext(); if(ex){ studyOffAdd(ex.key); toast('Will not suggest study blocks for this one'); } paintCards(); return; }
@@ -14759,7 +15000,64 @@ function syncCfg(){
 function syncSave(url,key){
   try{localStorage.setItem(SYNCKEY,JSON.stringify({url:url,key:key}));}catch(e){}
 }
+/* SYNC STATE IN PLAIN WORDS. What the last attempt came to, sorted into the
+   handful of things that actually happen, plus when this device last synced
+   for real. Kept on the device, never in S, so reading it can't make a change
+   to sync. */
+const SYNCOKKEY='protocol_sync_ok';
+let SYNCST={k:'off',msg:''};
+function syncKind(s,msg){
+  if(s==='ok'||s==='off'||s==='sync') return s==='sync'?'working':s;
+  const m=String(msg||'');
+  if(/Wrong URL/i.test(m)) return 'wrongurl';
+  if(/unauthori[sz]ed|\(401\)|HTTP 401/i.test(m)) return 'wrongkey';
+  if(/more data/i.test(m)) return 'guard';
+  if(navigator.onLine===false) return 'offline';
+  if(/Failed to fetch|NetworkError|Load failed|network|aborted/i.test(m)) return 'unreachable';
+  return 'err';
+}
+function syncLastOk(){ try{ return +localStorage.getItem(SYNCOKKEY)||0; }catch(e){ return 0; } }
+function syncAgo(t){
+  const m=Math.round((Date.now()-t)/60000);
+  if(m<1) return 'just now';
+  if(m<60) return m+' min ago';
+  const h=Math.round(m/60); if(h<24) return h+' h ago';
+  const d=Math.round(h/24); return d+(d===1?' day ago':' days ago');
+}
+function syncWhen(t){
+  const d=new Date(t), now=new Date();
+  const tm=d.toLocaleTimeString([], {hour:'numeric',minute:'2-digit'});
+  if(d.toDateString()===now.toDateString()) return 'today '+tm;
+  const y=new Date(now); y.setDate(now.getDate()-1);
+  if(d.toDateString()===y.toDateString()) return 'yesterday '+tm;
+  return d.toLocaleDateString([], {month:'short',day:'numeric'})+' '+tm;
+}
+const SYNCSAY={
+  off:['Not set up','Open a sync link from your other device, or tap Copy sync settings there and paste it into Worker URL below.'],
+  working:['Syncing\u2026',''],
+  ok:['Synced',''],
+  offline:['Offline','Your changes are safe on this device and go up by themselves when you are back online.'],
+  unreachable:['Can\u2019t reach the Worker','Check the Worker URL for a typo. If it looks right, you may be offline or the Worker may be down; your changes wait on this device.'],
+  wrongurl:['Wrong URL','This URL belongs to a different app\u2019s Worker, so nothing was sent. On a device where sync works, tap Copy sync settings and open that link here.'],
+  wrongkey:['Wrong key','Your Protocol Worker did not accept this secret, so nothing was sent. On a device where sync works, tap Copy sync settings and open that link here.'],
+  guard:['Server has more data','This device\u2019s copy is far smaller than the one on the server, so it was not sent over it. Tap Pull from server to take your synced data.'],
+  err:['Sync failed','']
+};
+function paintSyncCard(){
+  const el=document.getElementById('sycard'); if(!el) return;
+  const k=SYNCST.k, say=SYNCSAY[k]||SYNCSAY.err, last=syncLastOk();
+  let fix=say[1];
+  if(k==='err') fix=String(SYNCST.msg||'').replace(/^Sync:\s*/,'');
+  if(k==='ok' && typeof syncDirty==='function' && syncDirty()) fix='A change from this device is waiting to go up.';
+  el.dataset.k=k;
+  el.innerHTML='<div class="syst"><i></i>'+esc(say[0])+'</div>'+
+    (k==='off'&&!last?'':'<div class="sylast">'+(last?'Last synced '+esc(syncWhen(last))+' \u00b7 '+esc(syncAgo(last)):'Never synced on this device')+'</div>')+
+    (fix?'<div class="syfix">'+esc(fix)+'</div>':'');
+}
 function syncStatus(s,msg){
+  SYNCST={k:syncKind(s,msg),msg:msg||''};
+  if(s==='ok') try{ localStorage.setItem(SYNCOKKEY,String(Date.now())); }catch(e){}
+  try{ paintSyncCard(); }catch(e){}
   const el=document.getElementById('syncchip'); if(!el) return;
   const label={off:'Sync: off',sync:'Sync: working',ok:'Sync: on',err:'Sync: failed'};
   el.dataset.s=s;
@@ -14985,6 +15283,46 @@ function syncPull(){
     .catch(e=>{ syncStatus('err','Sync: '+e.message); syncWarnWrong(e); return 'error'; });
 }
 
+/* SYNC LINK. "Copy sync settings" makes <this page>#protocol-sync=<url+key>.
+   Opening it (or pasting it into Worker URL) sets this device up with exactly
+   the URL and secret that already work elsewhere, then pulls. A second browser
+   set up by hand is how the wrong Worker and the wrong key got in before. */
+function syncLinkMake(c){
+  const b=btoa(unescape(encodeURIComponent(JSON.stringify({u:c.url,k:c.key})))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+  return location.origin+location.pathname+'#protocol-sync='+b;
+}
+function syncLinkRead(text){
+  const m=String(text||'').match(/#protocol-sync=([A-Za-z0-9_-]+)/); if(!m) return null;
+  try{
+    let b=m[1].replace(/-/g,'+').replace(/_/g,'/'); while(b.length%4) b+='=';
+    const o=JSON.parse(decodeURIComponent(escape(atob(b))));
+    if(o && typeof o.u==='string' && /^https?:\/\//i.test(o.u) && typeof o.k==='string' && o.k) return {url:o.u,key:o.k};
+  }catch(e){}
+  return null;
+}
+let SYNC_FROM_LINK=false;
+(function(){
+  const c=syncLinkRead(location.hash); if(!c) return;
+  syncSave(c.url,c.key); SYNC_FROM_LINK=true;
+  try{ history.replaceState(null,'',location.pathname+location.search); }catch(e){}   /* the secret leaves the address bar */
+})();
+/* A device set up from a link is usually new: if it holds far less than the
+   server, take the server's copy outright instead of racing it on clocks. */
+function syncPullFresh(){
+  const c=syncCfg(); if(!c.url) return Promise.resolve('off');
+  syncStatus('sync');
+  return fetch(c.url,{method:'GET',headers:syncHeaders(c)})
+    .then(r=>r.ok&&syncWho(r)!=='playback'?r.json():null)
+    .then(remote=>{
+      if(remote && typeof remote==='object' && Array.isArray(remote.checked) &&
+         JSON.stringify(stripLocal(S)).length*2 < JSON.stringify(remote).length){
+        syncAdopt(remote); syncStatus('ok'); return 'pulled';
+      }
+      return syncPull();
+    })
+    .catch(()=>syncPull());
+}
+
 (function wireSync(){
   const sec=document.getElementById('sync'), head=document.getElementById('synchead');
   const u=document.getElementById('syncurl'), k=document.getElementById('synckey');
@@ -15016,8 +15354,25 @@ function syncPull(){
       if(syncCfg().url) syncPull(); else syncStatus('off');
     },700);
   };
-  u.addEventListener('input',onCfg);
+  u.addEventListener('input',()=>{
+    /* a pasted sync link fills both fields */
+    const l=syncLinkRead(u.value);
+    if(l){ u.value=l.url; k.value=l.key; syncSave(l.url,l.key); clearTimeout(cfgT);
+      toast('Sync settings filled in. Pulling your data\u2026');
+      syncPullFresh().then(r=>toast(r==='pulled'?'Connected: your synced data is here':r==='error'?'Pull failed: see the card above':'Connected and up to date'));
+      return; }
+    onCfg();
+  });
   k.addEventListener('input',onCfg);
+  document.getElementById('synccopy').addEventListener('click',()=>{
+    const cc=syncCfg();
+    if(!cc.url||!cc.key){ toast('Set sync up on this device first, then copy it from here'); return; }
+    if(SYNCST.k==='wrongurl'||SYNCST.k==='wrongkey'){ toast('Sync is not working on this device. Copy it from a device where it is.',null,null,5000); return; }
+    copyText(syncLinkMake(cc),'Sync link copied. Open it on your other device, or paste it into Worker URL there.');
+  });
+  window.addEventListener('online',()=>{ paintSyncCard(); if(syncCfg().url && syncDirty()) syncPush(); else if(SYNCST.k==='offline'||SYNCST.k==='unreachable') syncPull(); });
+  window.addEventListener('offline',()=>{ if(SYNCST.k!=='off'){ SYNCST={k:'offline',msg:''}; paintSyncCard(); } });
+  setInterval(()=>{ if(typeof SETOPEN!=='undefined' && SETOPEN && S.drawer==='sync') paintSyncCard(); },30000);
 
   document.getElementById('syncpull').addEventListener('click',()=>{
     if(!syncCfg().url){ toast('Add the Worker URL first'); return; }
@@ -15096,8 +15451,9 @@ function syncPull(){
   });
 
   syncReady=true;
-  if(c.url) syncPull().then(r=>{
-    if(r==='pulled') toast('Updated from another device');
+  if(SYNC_FROM_LINK) setTimeout(()=>toast('Sync set up from your link. Pulling your data\u2026'),400);
+  if(c.url) (SYNC_FROM_LINK?syncPullFresh():syncPull()).then(r=>{
+    if(r==='pulled') toast(SYNC_FROM_LINK?'Connected: your synced data is here':'Updated from another device');
     /* ROLL OVER AFTER THE PULL, exactly as the visibilitychange handler does.
        This was missing here and the two paths must agree. rollover() runs once
        at load, BEFORE sync; if the pull then adopts a server copy written
@@ -15153,6 +15509,10 @@ document.getElementById('bkrestore').addEventListener('click',()=>{
   if(!v){ toast('Paste a backup first'); return; }
   let o; try{ o=JSON.parse(v); }catch(e){ toast('That is not valid backup text'); return; }
   if(!o||typeof o!=='object'||!('checked' in o)){ toast('That does not look like a backup'); return; }
+  applyBackup(o);
+  toast('Restored');
+});
+function applyBackup(o){
   S=o;
   S.checked=S.checked||[]; S.rlog=S.rlog||{}; S.sched=S.sched||{};
   S.off=S.off||[]; S.links=S.links||{}; S.products=S.products||{};
@@ -15170,8 +15530,87 @@ document.getElementById('bkrestore').addEventListener('click',()=>{
     if(inp) inp.value=p.brand||'';
     if(nt) nt.value=p.mynote||'';
   });
-  toast('Restored');
+}
+
+/* =========================================================
+   DAILY SNAPSHOTS. Once a day, by itself, a full copy of S goes into
+   IndexedDB on this device (localStorage has no room: the state is
+   ~650 KB and Safari caps the origin near 5 MB). Seven days are kept.
+   A day's copy is refreshed at most every 2 hours, and never by a copy
+   less than half its size, so a blank device that overwrote everything
+   can't also overwrite the snapshot you'd restore from.
+   ========================================================= */
+const SNAPDAYS=7, SNAPEVERY=2*3600e3;
+function snapDB(){
+  return new Promise((ok,no)=>{
+    if(!window.indexedDB) return no(new Error('no IndexedDB'));
+    const rq=indexedDB.open('protocol_snapshots',1);
+    rq.onupgradeneeded=()=>{ rq.result.createObjectStore('snaps',{keyPath:'d'}); };
+    rq.onsuccess=()=>ok(rq.result); rq.onerror=()=>no(rq.error);
+  });
+}
+function snapTx(mode,fn){
+  return snapDB().then(db=>new Promise((ok,no)=>{
+    const tx=db.transaction('snaps',mode), st=tx.objectStore('snaps');
+    let out; const r=fn(st); if(r) r.onsuccess=()=>{ out=r.result; };
+    tx.oncomplete=()=>{ db.close(); ok(out); }; tx.onerror=()=>{ db.close(); no(tx.error); };
+  }));
+}
+function snapAll(){ return snapTx('readonly',st=>st.getAll()).then(a=>(a||[]).sort((x,y)=>y.d<x.d?-1:1)); }
+function snapTake(){
+  if(!S || !Array.isArray(S.checked)) return Promise.resolve(null);
+  const d=today(), json=JSON.stringify(S), now=Date.now();
+  return snapTx('readonly',st=>st.get(d)).then(old=>{
+    if(old && now-old.t<SNAPEVERY) return null;
+    if(old && json.length*2<old.n) return null;          /* far smaller: likely a wipe, keep the good one */
+    const rec={d:d,t:now,n:json.length,done:S.checked.length,json:json};
+    return snapTx('readwrite',st=>{
+      st.put(rec);
+      const cut=addDaysISO(d,-(SNAPDAYS-1));
+      st.delete(IDBKeyRange.upperBound(cut,true));
+      return null;
+    }).then(()=>rec);
+  }).catch(()=>null);
+}
+function snapWhen(r){
+  const t=new Date(r.t).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'});
+  const lbl=r.d===today()?'Today':r.d===addDaysISO(today(),-1)?'Yesterday':dayOf(r.d).toLocaleDateString('en-US',{weekday:'long',month:'short',day:'numeric'});
+  return {lbl:lbl,t:t};
+}
+function paintSnaps(){
+  const m=document.getElementById('snaplist'); if(!m) return;
+  snapAll().then(a=>{
+    if(!a.length){ m.innerHTML='<div class="snapnone">No snapshots yet. The first one is saved the next time Protocol opens.</div>'; return; }
+    m.innerHTML=a.map(r=>{ const w=snapWhen(r);
+      return `<div class="snaprow"><div class="snapl"><b>${esc(w.lbl)}</b><span>Saved ${esc(w.t)} \u00b7 ${r.done} ticked that day \u00b7 ${Math.max(1,Math.round(r.n/1024))} KB</span></div>`+
+        `<button type="button" data-snap="${esc(r.d)}">Restore</button></div>`; }).join('');
+  }).catch(()=>{ m.innerHTML='<div class="snapnone">This browser won\u2019t keep snapshots (private tab?).</div>'; });
+}
+document.getElementById('snapbtn').addEventListener('click',()=>{
+  const box=document.getElementById('snaps'), b=document.getElementById('snapbtn');
+  box.hidden=!box.hidden; b.setAttribute('aria-expanded',String(!box.hidden));
+  if(!box.hidden){ paintSnaps(); setReveal(box); }
 });
+document.getElementById('snaplist').addEventListener('click',e=>{
+  const b=e.target.closest('[data-snap]'); if(!b) return;
+  snapTx('readonly',st=>st.get(b.dataset.snap)).then(r=>{
+    if(!r) return toast('That snapshot is gone');
+    let o; try{ o=JSON.parse(r.json); }catch(x){ return toast('That snapshot can\u2019t be read'); }
+    const w=snapWhen(r);
+    if(!confirm('Go back to the copy saved '+w.lbl.toLowerCase()+' at '+w.t+'?\n\nEverything since then on this device is replaced. Your current copy is kept: Settings > Sync > Undo last pull brings it back.')) return;
+    try{ localStorage.setItem(KEY+'_prev', JSON.stringify(S)); }catch(x){}
+    applyBackup(o);
+    if(rollover()) rebuild();                 /* an older day's copy: today starts fresh on top of it */
+    S.mtime=Date.now(); save(S);              /* a deliberate edit: it should win on your other devices */
+    try{ paintLists(); }catch(x){}
+    toast('Back to '+w.lbl.toLowerCase()+' '+w.t+'. It syncs to your other devices.',null,null,6000);
+  });
+});
+/* After load has settled (the first sync pull lands within a few seconds),
+   then whenever the app is put away, and hourly while it stays open. */
+setTimeout(snapTake,8000);
+document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='hidden') snapTake(); });
+setInterval(snapTake,3600e3);
 
 /* Newest first. BUILD is read from the top entry rather than written out
    separately, so the version and the note describing it cannot drift apart —
@@ -15188,7 +15627,20 @@ document.getElementById('bkrestore').addEventListener('click',()=>{
    rather than presenting a guess as a date. The letter on 09.15-a is order
    only; whether other builds preceded it that day is also not recorded. */
 const CHANGELOG=[
-  {v:'2026.12.11-h', note:"A FULLER IPHONE WIDGET. The medium Scriptable widget now shows the step you are on with its live countdown, the next four steps (each one ticks that exact step when tapped), how far through this block you are and your pace, plus your streak, extras, school and steps done, with glowing icons over a sky that has soft light in it. Tapping a step runs the widget's script in Scriptable, which ticks it on your sync Worker at the time you tapped, so the Tick next step Shortcut is no longer needed for the widget. Copy widget script again to get the new version. The Worker needs this update too (it deploys from main)."},
+  {v:'2026.12.11-u', note:"A FULLER IPHONE WIDGET. The medium Scriptable widget now shows the step you are on with its live countdown, the next four steps (each one ticks that exact step when tapped), how far through this block you are and your pace, plus your streak, extras, school and steps done, with glowing icons over a sky that has soft light in it. Tapping a step runs the widget's script in Scriptable, which ticks it on your sync Worker at the time you tapped, so the Tick next step Shortcut is no longer needed for the widget. Copy widget script again to get the new version. The Worker needs this update too (it deploys from main)."},
+  {v:'2026.12.11-t', note:'App shortcuts: right-click Protocol on the Windows taskbar (or long-press its icon on Android) to jump straight to Grades, Streak & history, or Plan the week. Edge picks up the new menu the next time it refreshes the app, which can take a day or a reinstall.'},
+  {v:'2026.12.11-s', note:'Ticking is a little quicker: the clock times on the board (done-by times, the pace strip, Focus) are written with one shared formatter instead of a new one each time. They read exactly the same.'},
+  {v:'2026.12.11-r', note:"FINALS CARD. During finals, Today shows every final in the next 7 days with its day, time and the score it needs to keep your target grade (the same sum as the line on each Grades course card). Open grades goes straight there; the x hides it for the day."},
+  {v:'2026.12.11-q', note:'Keyboard shortcuts on your PC: D marks Up Next done, T starts its timer, E files it as done earlier, L brings it back later, N is not today, U undoes, and ? lists them. They stay out of the way while you type or a sheet is open.'},
+  {v:'2026.12.11-p', note:'Protocol now opens with no signal: it keeps the last copy it loaded and uses it only when there is no connection. Online it still loads fresh every time.'},
+  {v:'2026.12.11-o', note:"SCREEN STAYS ON FOR TIMERS. While a dwell timer is running (shampoo, conditioner, deodorant set and the rest), your phone no longer dims and locks partway through, so the countdown stays in front of you. It lets the screen sleep again as soon as no timer is running."},
+  {v:'2026.12.11-n', note:"HOW TODAY WENT. Once Up Next reaches End of day, a small card under it sums up the day at a glance: core steps done, how many of your real taps landed on time, your longest run of on-time steps, and the day run. In Focus mode it waits until everything is done, then takes the space the step card used."},
+  {v:'2026.12.11-m', note:"REAL TAPS VS ESTIMATES. Streak & history now has Tap times: for each of the last 14 days, how many step times were real taps and how many Protocol estimated (the ~7:42 ones), with the share that were real. Days with a lot of estimates get a dot on the history grid, and the 14-day strip on each step shows an estimated day as an outline instead of a solid bar. It starts counting today; older days never kept the split."},
+  {v:'2026.12.11-l', note:"WHAT DO I NEED ON THE FINAL. Each course in Settings > Grades now shows its final up top with the day and time, and the score you need on it to keep (or get) your target letter, with that course\u2019s real weights and dropped scores worked in, plus what still gets the letter below. No taps, no what-if to set up. It counts what is already graded and the final; other work still to come is left out."},
+  {v:'2026.12.11-k', note:"EASIER TO READ ON EVERY SKY. The small grey text (step numbers, block counts like 0/11, day run, the block name on Up Next, the Coming up list) was measured against all five skies and some of it was as faint as 1.3 to 1; it now clears the 4.5 to 1 small text needs, and Coming up still fades down the list, just not out of sight. Glass cards share one corner shape instead of four, sideways on a phone the page stays clear of the notch, and with Reduce Motion on, the Today/Lists pill no longer slides."},
+  {v:'2026.12.11-j', note:"EASIER TO HIT. Every button on an iPhone now has at least the 44-point target Apple recommends. The details arrow on each step, Remove, the small Settings buttons, the time pickers, the Undo on a toast, the Add sheet\u2019s days and the Lists filters were all smaller, some about half that. Small icons keep their look and get a bigger invisible area around them. On a keyboard, Escape now closes only the sheet in front, and it closes Bring back up in, which it ignored before."},
+  {v:'2026.12.11-i', note:"DAILY SNAPSHOTS. Once a day Protocol now saves a full copy of everything on this device by itself, and keeps the last 7 days. If a sync or a slip wipes something, Settings > About & backup > Restore from snapshot lists each day with how many steps were ticked, and one tap goes back to it. A near-empty copy never replaces a day\u2019s snapshot, so the copy you\u2019d want to restore is still there after a wipe."},
+  {v:'2026.12.11-h', note:"SYNC SAYS HOW IT IS. Settings > Sync now opens on a card that says, in plain words, whether sync is working: Synced, Offline, Can\u2019t reach the Worker, Wrong URL, Wrong key or Server has more data, what to do about it, and when this device last synced for real. Copy sync settings makes a link with the URL and secret from a device that works; open it on another device, or paste it into Worker URL there, and it connects and pulls your data, so a second browser can\u2019t be set up with the wrong Worker or key again."},
   {v:'2026.12.11-g', note:"SCROLLING NO LONGER GETS STUCK. Closing a sheet while Settings was open, or closing one and opening it again quickly, could leave the page locked with nothing on screen, so it would not scroll until you reloaded. The lock now follows the sheets themselves: it is on while one is up and comes off once none is showing."},
   {v:'2026.12.11-f', note:"TICK NEXT STEP AND AN IPHONE WIDGET. A new Shortcut, Tick next step, ticks whatever is on top of Up Next without opening Protocol, at the exact moment you tap, and shows a banner like \u201cFloss done. Next: Mouthwash by 7:54am\u201d. Put it on Back Tap, a Lock Screen button, Control Center, the Action Button, a Home Screen Shortcuts widget or Siri. The tick waits on your sync Worker and lands here the next time Protocol opens (or within a minute if it is open), as a real tick that counts toward your pace, not a guess. Ticking the first step of Wake-up or Touch-up ticks the whole bundle, as it does here. A second Shortcut on /tick/undo takes the last one back. Also new: an Up Next widget for the Home Screen and Lock Screen through the free Scriptable app, in the aurora colours, with the next steps, their done-by times and live countdowns, and a \u2713 that runs Tick next step. Setup for both is under Settings \u203a Alerts & timers \u203a The Shortcuts, where Copy widget script fills in your sync details. The Worker needs this update (it deploys from main)."},
   {v:'2026.12.11-e', note:"PULL WORKS ON A FRESH BROWSER. A new browser copy of Protocol is newer by the clock, so Pull tried to send it up, and the server (rightly) refused it, leaving Pull stuck on Server has more data. Now when that happens the browser takes your synced data instead. Undo last pull still brings back what it had."},
@@ -15625,6 +16077,13 @@ header.gh .title{ font-family:'Fraunces',Georgia,serif; font-style:italic; font-
 .grpaste textarea{height:auto;padding:10px 12px;line-height:1.4;resize:vertical;}
 .grpaste .grbtn{margin-bottom:12px;}
 .grsync{margin-top:-4px;color:var(--dimmer);font-size:11.5px;}
+.grfinal{margin:6px 0 10px;padding:11px 13px;border-radius:14px;background:rgba(142,162,255,.09);border:1px solid rgba(142,162,255,.28);}
+.grfinal.safe{background:rgba(94,230,176,.08);border-color:rgba(94,230,176,.3);}
+.grfinal.out{background:rgba(255,138,122,.08);border-color:rgba(255,138,122,.3);}
+.grfh{display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap;}
+.grfh b{font-size:13px;font-weight:600;color:var(--ink);}
+.grfh span{font-family:'Geist Mono',ui-monospace,monospace;font-size:11.5px;color:var(--dim);}
+.grfinal p{margin:5px 0 0;font-size:14.5px;line-height:1.45;color:var(--ink);}
 .grwi{margin:4px 0 12px;padding-top:10px;border-top:1px solid var(--hair);}
 .grwirow{display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--hair);font-size:14px;}
 .grwirow.on{color:var(--school);}
@@ -15777,6 +16236,11 @@ body.ins-pre #daytime > .dthint:first-child{display:none;}
 @keyframes ins-needle{from{opacity:0;transform:translateY(-8px)}to{opacity:1;transform:none}}
 @keyframes ins-tick{0%{opacity:.25;transform:translateY(-5px)}100%{opacity:1;transform:none}}
 @keyframes ins-flip{0%{opacity:0;transform:translateY(5px)}100%{opacity:1;transform:none}}
+</style>
+<style id="finals-css">
+.tfinals .tcl b{font-weight:650;}
+.tfinals .tfwhen{opacity:.7;font-size:.92em;margin-left:4px;white-space:nowrap;}
+.tfinals .tcv{white-space:nowrap;}
 </style>
 <style id="aurora-css">
 /* ============================================================
@@ -15943,6 +16407,35 @@ header.gh .stat b{font-family:var(--au-head);font-weight:800;letter-spacing:-.04
 }
 @keyframes au-sheen{from{background-position:0% 50%}to{background-position:100% 50%}}
 @keyframes au-glow{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--g2) 70%,transparent)}100%{box-shadow:0 0 0 14px transparent}}
+</style>
+<style id="aurora-polish-css">
+/* ============================================================
+   AURORA POLISH (2026.12.11-k). Measured, not eyeballed: every piece of
+   text 15 px and under was checked against the pixels behind it in all
+   five skies (morning, shower, day, night, late). The small grey text came
+   in between 1.3:1 and 3.8:1, under the 4.5:1 small text needs; these
+   floors bring it over. Glass corners were five different radii (22, 24,
+   26, 30 px) for the same kind of card; now cards are 24 and the one hero
+   card, Up Next, keeps 30.
+   ============================================================ */
+/* -- small text that sits on the sky -- */
+.step .num{color:rgba(255,255,255,.6);}
+.pcount,#slabel,.unph,.fosec,.fosec span{color:rgba(255,255,255,.7);}
+.pseg>em{color:rgba(255,255,255,.82);}
+.upqi .upqn{color:rgba(255,255,255,.62);}
+/* Coming up still fades away down the list, just not past legible */
+.upqi.q0{opacity:.9;} .upqi.q1{opacity:.74;} .upqi.q2{opacity:.6;}
+#daylabel,.geyebrow,.uneye,.fostate{text-shadow:0 1px 10px rgba(0,0,0,.35);}
+.fosheetsub,.foringtxt span{color:rgba(255,255,255,.72);}
+/* -- one corner radius for glass cards -- */
+.gcards,.pcard>.pin,#drawer,#setupnudge,.phase.complete.folded .phead,.fosheet,.folists{border-radius:24px!important;}
+/* -- landscape: keep content off the notch and the rounded corners -- */
+@media (orientation:landscape){
+  .wrap,header.gh,.dock,.selbar,#focus{padding-left:max(20px,env(safe-area-inset-left,0px));padding-right:max(20px,env(safe-area-inset-right,0px));}
+}
+/* -- Reduce Motion: the sliding pill under Today/Lists (and any other
+   ::before/::after) slipped past the global rule, which only matched elements -- */
+@media (prefers-reduced-motion:reduce){ *::before,*::after{animation:none!important;transition:none!important;} }
 </style>
 <style id="focus-css">
 /* ============================================================
@@ -16610,6 +17103,23 @@ function dtAtClick(e){
   dtDoneAt(keys,Math.min(t,Date.now()),{est:est});
 }
 document.addEventListener('keydown',e=>{ if(e.key==='Escape') closeDoneAt(); });
+/* ESCAPE CLOSES THE TOP SHEET ONLY. Each sheet had its own Escape handler, so
+   one press closed every sheet that heard it (a step's details under "Bring
+   back up in" went, the sheet on top stayed), and "Bring back up in" only
+   listened while focus was inside it. This runs first and closes just the
+   sheet that is in front. */
+window.addEventListener('keydown',e=>{
+  if(e.key!=='Escape') return;
+  const CL={laterwrap:closeLater,sheetwrap:closeSheet,triwrap:closeTriage,planwrap:closePlan,schedwrap:closeSched,
+            addwrap:closeAdd,doneatwrap:closeDoneAt,grwrap:grSheetClose};
+  const all=[...document.querySelectorAll('.sheetwrap')];
+  const ws=all.filter(w=>!w.hidden && w.classList.contains('up') && CL[w.id]);
+  if(!ws.length) return;
+  const z=w=>+getComputedStyle(w).zIndex||0;
+  ws.sort((a,b)=>(z(b)-z(a)) || (all.indexOf(b)-all.indexOf(a)));
+  e.stopImmediatePropagation(); e.preventDefault();
+  try{ CL[ws[0].id](); }catch(x){}
+},true);
 /* entry points: the swipe tray, Up Next, select mode */
 document.addEventListener('click',e=>{
   const b=e.target.closest && e.target.closest('[data-doneat]'); if(!b) return;
@@ -16767,6 +17277,29 @@ nudgePaint();
 .anudge #nudgestate{margin-top:6px;}
 .anudge button[disabled]{opacity:.45;pointer-events:none;}
 </style>
+<style id="tap-css">
+/* TAP TARGETS. Apple's floor is 44 by 44 points. An audit of every page and
+   sheet on an iPhone 13 found 40-odd controls under it, the smallest a 21 pt
+   Remove link and the 24 pt details arrow on all 52 rows. Text buttons grow to
+   44 tall. Icon buttons that sit tight in a row keep their look and get an
+   invisible hit area around them instead, so nothing moves. Touch screens only:
+   a mouse is precise enough for the old sizes. */
+@media (pointer:coarse){
+  .reset,.hsbtn,.pchip,.vtab,.lvbtn,.lfchip,.aqchip,.aqdow,.trset,
+  #setpage summary,#nudgego,#apickgo,#handgo,#apicktime,#handname,#handmins,
+  .triage input,.trisheet input,#pq,.money button,.pmode button,.kitchen{min-height:44px;}
+  .reset{display:inline-flex;align-items:center;justify-content:center;}
+  .lrow .lmode,.lrow input.name,.ceil .cin,#money button,
+  #setpage input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]),#setpage select{min-height:44px;}
+  .ghead{min-height:44px;box-sizing:border-box;display:flex;align-items:center;}
+  .ntoggle,.unfocus,.adrop,.hrx,.tundo,.lgrip,.histbtn{position:relative;}
+  .unfocus{z-index:2;}
+  .ntoggle::before,.unfocus::before,.adrop::before,.hrx::before,.minfo::before,.tundo::before,.lgrip::before,.histbtn::before{
+    content:'';position:absolute;left:50%;top:50%;width:max(100%,44px);height:max(100%,44px);transform:translate(-50%,-50%);}
+  #handon{width:22px;height:22px;}
+  #apickgo{min-width:44px;}
+}
+</style>
 
 <script>
 /* =========================================================
@@ -16799,7 +17332,7 @@ function widgetNow(){
     tz:(()=>{ try{ return Intl.DateTimeFormat().resolvedOptions().timeZone||''; }catch(e){ return ''; } })(),
     q:widgetQueue(rows,i)});
 }
-/* THE IPHONE WIDGET'S STAT LINE (2026.12.11-h): the block you are in with its done count, pace,
+/* THE IPHONE WIDGET'S STAT LINE (2026.12.11-u): the block you are in with its done count, pace,
    streak, extras and school, so the medium widget can show the day around the step on top. The
    counts are the header's, and the block is dtBlockOf's (morning, lunch, dinner, end of day). */
 const WIDGET_BLOCKS=['Morning','Lunch','Dinner','Night'];
@@ -16856,6 +17389,9 @@ function widgetDone(id){
   toast('Done from your widget: '+name.slice(0,36),()=>{
     const x=document.querySelector('#list .step[data-n="'+cssEsc(id)+'"]'); if(x && x.classList.contains('done')) toggle(x); });
 }
+/* Offline copy (sw.js OFFLINE): register the worker on every device that can run one,
+   not only where push or the Windows widget needs it, so Protocol opens with no signal. */
+if(('serviceWorker' in navigator) && window.isSecureContext && /^https?:$/.test(location.protocol) && !nudgeCan && !WIDGET_OK) navigator.serviceWorker.register('sw.js').catch(()=>{});
 if(WIDGET_OK){
   /* the nudge code registers sw.js already; this is for a browser where push is missing */
   navigator.serviceWorker.register('sw.js').catch(()=>{});
@@ -16876,5 +17412,132 @@ if(WIDGET_OK){
 }
 </script>
 
+<style id="eod-css">
+/* End of day recap: a glass card once the day reaches End of day */
+#eod{margin:14px 0 4px;padding:16px 18px;border-radius:24px;background:var(--glass,rgba(255,255,255,.06));border:1px solid var(--glass-line,rgba(255,255,255,.14));
+  box-shadow:var(--glass-shadow,none);}
+#eod[hidden]{display:none;}
+#eod .eodh{display:flex;justify-content:space-between;align-items:baseline;gap:10px;}
+#eod .eodh b{font-family:var(--au-head,inherit);font-size:19px;font-weight:700;letter-spacing:-.02em;color:var(--ink);}
+#eod .eodh span{font-family:var(--au-mono,monospace);font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--acc,var(--dim));}
+#eod .eodg{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px;}
+#eod .eodg div{border-radius:14px;padding:10px 10px 9px;background:rgba(255,255,255,.05);}
+#eod .eodg b{display:block;font-family:var(--au-head,inherit);font-size:24px;font-weight:800;letter-spacing:-.04em;color:var(--ink);line-height:1.05;}
+#eod .eodg b small{font-size:14px;font-weight:600;color:rgba(255,255,255,.6);letter-spacing:0;}
+#eod .eodg i{display:block;margin-top:4px;font-style:normal;font-size:11.5px;line-height:1.3;color:rgba(255,255,255,.72);}
+#eod p{margin:10px 0 0;font-size:13.5px;line-height:1.45;color:rgba(255,255,255,.78);}
+#focus #eod{margin:10px 10px 0;padding:12px 14px;}
+#focus #eod .eodg b{font-size:20px;}
+#focus #eod p{display:none;}
+</style>
+<script>
+/* =========================================================
+   END OF DAY RECAP. Once Up Next reaches the End of day block (or the day
+   is done), a short card says how the day went: core steps done, how many
+   real taps landed on time, the longest run of on-time steps, and the day
+   run. Read-only: it reads dtPlan, S.tickAt and S.tickEst and writes nothing.
+   On time = ticked no later than its own done-by plus the usual 2-minute
+   grace. A block's first tick and estimated (~) times are left out, since
+   neither says anything about pace.
+   ========================================================= */
+function eodStats(){
+  const p=dtPlan(); if(!p || !p.rows.length) return null;
+  const nx=p.rows.find(o=>!o.r.classList.contains('done'));
+  if(nx && dtBlockOf(nx.r)!==3) return null;
+  const st=(S.tickAt && S.tickAt.d===today()) ? S.tickAt.m||{} : {};
+  const es=(S.tickEst && S.tickEst.d===today()) ? S.tickEst.m||{} : {};
+  let on=0, timed=0, run=0, best=0;
+  p.rows.forEach(o=>{
+    if(!o.r.classList.contains('done')) return;
+    const v=st[o.id]; if(!v || es[o.id] || o.due==null || o.due===v) return;
+    timed++;
+    if(v<=o.due+DT_LATE*6e4){ on++; run++; best=Math.max(best,run); } else run=0;
+  });
+  const c=coreIds(), done=c.filter(x=>S.checked.indexOf(x)>-1).length;
+  return {done:done, total:c.length, on:on, timed:timed, best:best, streak:S.streak||0, record:S.best||0, all:!nx};
+}
+function eodPaint(){
+  let el=document.getElementById('eod');
+  const q=document.getElementById('upq'); if(!q) return;
+  const v=eodStats();
+  /* Focus mode has no room under the card while steps remain; there it
+     waits for the day to be done. "Your day" shows it in the list meanwhile. */
+  const inFocus=!!q.closest('#focus');
+  if(!v || (inFocus && !v.all)){ if(el) el.hidden=true; return; }
+  if(!el){ el=document.createElement('section'); el.id='eod'; el.setAttribute('aria-label','How today went'); }
+  if(el.previousElementSibling!==q) q.after(el);
+  el.hidden=false;
+  const left=v.total-v.done;
+  const pct=v.timed?Math.round(v.on/v.timed*100):null;
+  const line = v.all
+    ? (v.done===v.total ? 'Every core step done. That keeps the run going.' : 'Day closed with '+left+' core step'+(left===1?'':'s')+' left.')
+    : (left ? left+' core step'+(left===1?'':'s')+' to go, then the day is done.' : 'Core steps all done.');
+  el.innerHTML=`<div class="eodh"><b>${v.all?'Today, done':'How today went'}</b><span>End of day</span></div>`+
+    `<div class="eodg">`+
+      `<div><b>${v.done}<small>/${v.total}</small></b><i>steps done</i></div>`+
+      `<div><b>${v.timed?v.on+'<small>/'+v.timed+'</small>':'—'}</b><i>${v.timed?'on time'+(pct!=null?' · '+pct+'%':''):'no timed taps'}</i></div>`+
+      `<div><b>${v.best}</b><i>longest on-time run</i></div>`+
+    `</div>`+
+    `<p>${esc(line)} Day run ${v.streak}${v.record>v.streak?' (best '+v.record+')':v.streak&&v.streak===v.record?' (your best)':''}.</p>`;
+}
+(function(){
+  const base=paintUpNext;
+  paintUpNext=function(){ const out=base.apply(this,arguments); try{ eodPaint(); }catch(e){} return out; };
+  try{ eodPaint(); }catch(e){}
+  setInterval(()=>{ try{ eodPaint(); }catch(e){} },60000);
+})();
+</script>
+
+<script>
+/* =========================================================
+   KEYBOARD (PC / Edge app). Up Next from the keyboard, no mouse:
+   D Done, T timer, E did it earlier, L bring back later, N not today,
+   U undo the last tick, ? lists them. Ignored while typing, with Ctrl/Alt/Cmd,
+   or while any sheet or dialog is open, so it never fights another key.
+   ========================================================= */
+(function(){
+  const KEYS={d:'[data-updone]',t:'[data-uptimer]',e:'[data-upat]',l:'[data-uplater]',n:'[data-upnt]'};
+  const busy=()=>{
+    const a=document.activeElement;
+    if(a && (a.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))) return true;
+    if(document.body.classList.contains('sheet-open')) return true;
+    return [...document.querySelectorAll('.sheetwrap,[role="dialog"]')].some(w=>!w.hidden && w.offsetParent!==null && getComputedStyle(w).visibility!=='hidden' && !w.closest('#focus'));
+  };
+  document.addEventListener('keydown',e=>{
+    if(e.ctrlKey||e.metaKey||e.altKey||e.repeat||e.defaultPrevented) return;
+    if(busy()) return;
+    const k=(e.key||'').toLowerCase();
+    if(k==='?'){ e.preventDefault(); toast('Keys: D done \u00b7 T timer \u00b7 E did it earlier \u00b7 L later \u00b7 N not today \u00b7 U undo',null,null,6000); return; }
+    if(k==='u'){ const b=document.querySelector('#toast.up .tundo'); if(b){ e.preventDefault(); b.click(); } return; }
+    const sel=KEYS[k]; if(!sel) return;
+    const up=document.getElementById('upnext'); if(!up || up.hidden) return;
+    const b=up.querySelector(sel); if(!b || b.disabled) return;
+    e.preventDefault(); b.click();
+  });
+  /* tooltips on a mouse device so the keys can be found */
+  if(matchMedia('(pointer:fine)').matches && typeof paintUpNext==='function'){
+    const TIP={'[data-updone]':'D','[data-uptimer]':'T','[data-upat]':'E','[data-uplater]':'L','[data-upnt]':'N'};
+    const base=paintUpNext;
+    paintUpNext=function(){ const out=base.apply(this,arguments);
+      try{ const up=document.getElementById('upnext'); for(const s in TIP){ const b=up&&up.querySelector(s); if(b) b.title='Key: '+TIP[s]; } }catch(err){}
+      return out; };
+    try{ paintUpNext(); }catch(err){}
+  }
+})();
+</script>
+<script>
+/* APP SHORTCUTS. Right-click Protocol on the Windows taskbar (or long-press the
+   icon on Android) for Grades, Streak & history and Plan the week. Each opens
+   ./?open=<page>; the address is cleaned up straight after. */
+(function(){
+  const q=new URLSearchParams(location.search).get('open'); if(!q) return;
+  try{ history.replaceState(null,'',location.pathname+location.hash); }catch(e){}
+  setTimeout(()=>{ try{
+    if(q==='grades'){ openSettings('grades'); try{ paintGrades(); }catch(e){} }
+    else if(q==='hist'){ openSettings('hist'); }
+    else if(q==='plan'){ openPlan(); }
+  }catch(e){} },350);
+})();
+</script>
 </body>
 </html>

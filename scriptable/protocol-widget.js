@@ -1,4 +1,4 @@
-// Protocol Up Next widget for Scriptable (iPhone). Build 2026.12.11-h.
+// Protocol Up Next widget for Scriptable (iPhone). Build 2026.12.11-u.
 // Shows the step you are on and the next ones, each with its done-by time and a live
 // countdown, in the Aurora colours for where you are in the day. Reads GET /widget from
 // your protocol-sync Worker, which already counts ticks from the Tick next step Shortcut.
@@ -162,7 +162,7 @@ function small(widget, w, q, sky, now) {
   widget.addSpacer();
   footer(widget, w, sky, 126);
 }
-// ---- glow backgrounds and icons (2026.12.11-h): PNG/JPG files on Protocol's site, kept in
+// ---- glow backgrounds and icons (2026.12.11-u): PNG/JPG files on Protocol's site, kept in
 // Scriptable's cache after the first download, so the widget draws them offline too ----
 const ASSET_V = "1";
 async function asset(name) {
