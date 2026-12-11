@@ -133,6 +133,9 @@ body.on-lists .jbar{display:none;}
    the border and the spacing, and the old per-section header is redundant. */
 #drawer section{margin:0;border:0;border-radius:0;background:transparent;opacity:1;}
 #drawer section .shelfhead{display:none;}
+/* ...except the Shortcuts recipes under Alerts & timers, whose header is the only way to open them
+   (and the Copy widget script button inside). */
+#drawer section .arecipe .shelfhead{display:flex;}
 #drawer section .shelfbody{display:none;padding:14px 16px 16px;}
 #drawer section.open .shelfbody{display:block;}
 #drawer section.open{opacity:1;}
@@ -1761,7 +1764,7 @@ body.set-open{overflow:hidden;}
 #setbody .shelfnote:first-child{margin-top:0;font-size:14px;line-height:1.55;color:var(--dim);}
 #setbody .foot{margin:0;padding:0;border:0;font-size:14px;line-height:1.6;color:var(--dim);}
 #setbody .slot,#setbody .lrow{margin-top:14px;}
-/* Settings cleanup (2026.12.11-v) */
+/* Settings cleanup (2026.12.11-x) */
 .setfold .setfoldrow .setl{color:var(--dim);}
 .setfold.open .setfoldrow .setchev{transform:rotate(180deg);}
 .setfold .setfoldrow .setchev{transition:transform .25s var(--ease);}
@@ -4355,7 +4358,7 @@ SLOTS.forEach(s=>{
   d.className='slot pslot';
   d.dataset.pslot=s.id;
   d.innerHTML=
-    /* Tap to edit (2026.12.11-v): a closed slot is one line, what you use. */
+    /* Tap to edit (2026.12.11-x): a closed slot is one line, what you use. */
     `<button type="button" class="slotsum" data-slotopen="${s.id}" aria-expanded="false"><span class="sslab">${s.label}</span>`+
       `<span class="ssval" id="ssv-${s.id}"></span><svg class="setchev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>`+
     `<div class="slotbody">`+
@@ -4448,7 +4451,7 @@ const linkOpen=new Set();     /* link editor asked for by hand */
 const planOpen=new Set();     /* rows expanded into their editor */
 const pnoteOpen=new Set();     /* notes revealed inside an open row */
 const groupShut=new Set();    /* groups collapsed by hand \u2014 default is open */
-let planFilter='due', planQuery='', planInit=false;   /* opens on Due with groups folded (2026.12.11-v) */
+let planFilter='due', planQuery='', planInit=false;   /* opens on Due with groups folded (2026.12.11-x) */
 
 function planMatch(r){
   if(planQuery){
@@ -5003,7 +5006,7 @@ function paintGuide(){
       ? 'Yours: '+esc(p.brand.trim())
       : (c ? 'Yours: '+esc(c.name) : 'No product attached');
     const empty = (!p.brand||!p.brand.trim()) && !c;
-    /* One line per product, open to read (2026.12.11-v). */
+    /* One line per product, open to read (2026.12.11-x). */
     return `<details class="gitem gacc" data-gslot="${esc(g.slot)}"${(GUIDEOPEN&&GUIDEOPEN.has(g.slot))?' open':''}><summary><h3>${esc(g.title)}</h3>`+
       `<div class="mine${empty?' empty':''}">${mine}</div></summary>`+
       `<p><span class="lead">What it is</span>${g.what}</p>`+
@@ -9541,7 +9544,7 @@ function paintGrades(){
       `<button class="reset grbtn" type="button" id="grpfin">Finish sync</button>`+
       `<button class="reset grbtn" type="button" id="grpcan">Cancel</button></div>`;
   }
-  /* Every course at a glance up top (2026.12.11-v); tap one to jump to its card. */
+  /* Every course at a glance up top (2026.12.11-x); tap one to jump to its card. */
   const strip=`<div class="grstrip">`+cs.map(l=>{ let c=null; try{ c=grCourse(l.id); }catch(e){}
     const has=c&&c.pct!=null;
     return `<button type="button" class="grsc" data-grjump="${esc(l.id)}"><span>${esc(listCode(l.name))}</span>`+
@@ -9802,7 +9805,7 @@ function paintHours(){
   let allM=0, wkM=0; H.cats.forEach(c=>{ const x=hrTotals(c.id); allM+=x.all; wkM+=x.wk; });
   const sum=`<div class="grc"><div class="grchead"><div class="grname"><b>ALL CATEGORIES</b><span>${esc(H.log.length)} entr${H.log.length===1?'y':'ies'}</span></div>`+
     `<div class="grbig"><b>${esc(hrText(allM))}</b></div></div><div class="grsub">${esc(hrText(wkM))} in the last 7 days</div></div>`;
-  /* One compact row per category (2026.12.11-v): name, last 7 days and total,
+  /* One compact row per category (2026.12.11-x): name, last 7 days and total,
      with + opening the quick amounts. Five full cards made the page 2,600px. */
   const cards=`<div class="grc hrcats">`+H.cats.map(c=>{
     const x=hrTotals(c.id), goal=+c.goal>0?+c.goal:0;
@@ -13377,7 +13380,7 @@ function paintReview(){
     m.innerHTML='<div class="rvnone">Nothing overdue. Everything on the board is either done or not due yet.</div>';
     return;
   }
-  /* Split by age and give each row its own quick Done (2026.12.11-v): the
+  /* Split by age and give each row its own quick Done (2026.12.11-x): the
      long tail no longer hides what just went late, and the common answer
      ("I did it") is one tap instead of the whole walk-through. */
   const row=x=>{
@@ -15830,7 +15833,9 @@ setInterval(snapTake,3600e3);
    rather than presenting a guess as a date. The letter on 09.15-a is order
    only; whether other builds preceded it that day is also not recorded. */
 const CHANGELOG=[
-  {v:'2026.12.11-v', note:"TIDIER SETTINGS, IN THE AURORA LOOK. Settings now wears the same glass and sky colours as Today, and is three short groups: Every day (Review, Grades, Pre-med hours, Streak & history), Your routine (Show optional steps, Full schedule, Reminders, Products) and Setup, which folds away (Sync, School feeds, Overdue nudges, Shortcuts & widget, Phone timers, Day ends at). If sync breaks, a red card says so at the top of Settings. Page by page: Review splits what went late this fortnight from the long tail and has a Done on every row (with Undo). Grades opens on a strip with every course’s letter. Pre-med hours puts Log time first and each category on one line with a + for quick amounts. Full schedule shows the week as a readable day list on a phone and opens on what is due. Products are one line each until tapped; Product guide and Monthly cost are tabs inside Products, the guide opens one product at a time and Cost leads with your monthly total. Sync folds the URL, secret and repair buttons away once it works. Canvas and Learning Suite share one School feeds page. The Shortcut recipes are one card each with the widget first, and Copy widget script can be reached again (it could not be opened from Settings before); the timer recipe sits with Phone timers. About & backup puts the backup buttons first, and Reset today (now with Undo) and Reset schedules move into Start over. Nothing was removed, and sync works the same."},
+  {v:'2026.12.11-x', note:"TIDIER SETTINGS, IN THE AURORA LOOK. Settings now wears the same glass and sky colours as Today, and is three short groups: Every day (Review, Grades, Pre-med hours, Streak & history), Your routine (Show optional steps, Full schedule, Reminders, Products) and Setup, which folds away (Sync, School feeds, Overdue nudges, Shortcuts & widget, Phone timers, Day ends at). If sync breaks, a red card says so at the top of Settings. Page by page: Review splits what went late this fortnight from the long tail and has a Done on every row (with Undo). Grades opens on a strip with every course’s letter. Pre-med hours puts Log time first and each category on one line with a + for quick amounts. Full schedule shows the week as a readable day list on a phone and opens on what is due. Products are one line each until tapped; Product guide and Monthly cost are tabs inside Products, the guide opens one product at a time and Cost leads with your monthly total. Sync folds the URL, secret and repair buttons away once it works. Canvas and Learning Suite share one School feeds page. The Shortcut recipes are one card each with the widget first, with Copy widget script on the widget card; the timer recipe sits with Phone timers. About & backup puts the backup buttons first, and Reset today (now with Undo) and Reset schedules move into Start over. Nothing was removed, and sync works the same."},
+  {v:'2026.12.11-w', note:"WIDGET TAPS TICK ONE STEP. Tapping Contacts on the iPhone widget used to tick the whole Wake-up bundle (Contacts, Weigh in, Socks on, Water), with estimated times for all but the last. Now a widget tap ticks only the step you tapped, at the time you tapped it. The bundle still works in the app and from the Tick next step Shortcut. Also on the widget: once a step is past due it says late instead of running a timer that counts up, it asks iOS to redraw right when the step on top falls due, and a step you tapped stays hidden even if the widget redraws from an older copy. Worker update; Copy widget script again for the widget part."},
+  {v:'2026.12.11-v', note:"THE SHORTCUTS ARE BACK. Under Settings \u203a Alerts & timers, the The Shortcuts row (the setup recipes and the Copy widget script button) was hidden by a drawer style, so there was no way to open it. It shows again at the bottom of Alerts & timers."},
   {v:'2026.12.11-u', note:"A FULLER IPHONE WIDGET. The medium Scriptable widget now shows the step you are on with its live countdown, the next four steps (each one ticks that exact step when tapped), how far through this block you are and your pace, plus your streak, extras, school and steps done, with glowing icons over a sky that has soft light in it. Tapping a step runs the widget's script in Scriptable, which ticks it on your sync Worker at the time you tapped, so the Tick next step Shortcut is no longer needed for the widget. Copy widget script again to get the new version. The Worker needs this update too (it deploys from main)."},
   {v:'2026.12.11-t', note:'App shortcuts: right-click Protocol on the Windows taskbar (or long-press its icon on Android) to jump straight to Grades, Streak & history, or Plan the week. Edge picks up the new menu the next time it refreshes the app, which can take a day or a reinstall.'},
   {v:'2026.12.11-s', note:'Ticking is a little quicker: the clock times on the board (done-by times, the pace strip, Focus) are written with one shared formatter instead of a new one each time. They read exactly the same.'},
@@ -17745,7 +17750,7 @@ function eodPaint(){
 </script>
 <style id="settings-aurora-css">
 /* ============================================================
-   SETTINGS IN THE AURORA LOOK (2026.12.11-v). Settings was still the old flat
+   SETTINGS IN THE AURORA LOOK (2026.12.11-x). Settings was still the old flat
    Instrument panel. It now sits on its own dimmed aurora in the block's
    colours, with the same faux-glass cards, Bricolage headlines, JetBrains
    Mono eyebrows in the block accent, and the gradient button for each page's
@@ -17819,7 +17824,7 @@ function eodPaint(){
 #setwrap .hmc.l3{background:color-mix(in srgb,var(--acc) 70%,transparent);}
 #setwrap .hmc.l4{background:linear-gradient(135deg,var(--g1),var(--g2) 55%,var(--g3));}
 #setwrap .hmc.today{box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.85);}
-/* ---- page-level layouts (2026.12.11-v) ---- */
+/* ---- page-level layouts (2026.12.11-x) ---- */
 #setwrap .setwarn{display:block;width:100%;text-align:left;margin:0 0 18px;padding:14px 16px;border-radius:20px;border:1px solid rgba(255,138,122,.45);
   background:linear-gradient(160deg,rgba(255,107,94,.22),rgba(255,107,94,.06));color:var(--ink);font:inherit;cursor:pointer;}
 #setwrap .setwarn b{display:block;font-size:16px;color:#FFD2CA;}

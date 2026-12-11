@@ -1,4 +1,4 @@
-// Protocol Up Next widget for Scriptable (iPhone). Build 2026.12.11-u.
+// Protocol Up Next widget for Scriptable (iPhone). Build 2026.12.11-w.
 // Shows the step you are on and the next ones, each with its done-by time and a live
 // countdown, in the Aurora colours for where you are in the day. Reads GET /widget from
 // your protocol-sync Worker, which already counts ticks from the Tick next step Shortcut.
@@ -121,11 +121,13 @@ function pill(stack, x, sky, now, size) {
   const p = stack.addStack(); p.layoutHorizontally(); p.centerAlignContent();
   p.backgroundColor = col(sky.chip); p.cornerRadius = 9; p.setPadding(3, 8, 3, 8);
   if (x.proj || x.due == null) { text(p, x.proj ? "later" : "—", size, sky.ink, { mono: true }); return p; }
-  const over = now > x.due;
-  text(p, (over ? "was " : "by ") + clock(x.due) + " · ", size, sky.ink, { mono: true });
+  // Once a step is past due the pill says so in plain text. A live timer would count up from
+  // there, and on a widget iOS has not redrawn since you ticked the step, that looked like a
+  // timer still running on a step that was already done.
+  if (now > x.due) { text(p, "was " + clock(x.due) + " · late", size, sky.ink, { mono: true }); return p; }
+  text(p, "by " + clock(x.due) + " · ", size, sky.ink, { mono: true });
   const d = p.addDate(new Date(x.due)); d.applyTimerStyle();
   d.font = Font.mediumMonospacedSystemFont(size); d.textColor = col(sky.ink); d.lineLimit = 1;
-  if (over) text(p, " over", size, sky.ink, { mono: true });
   return p;
 }
 function bar(stack, frac, sky, width) {
@@ -329,7 +331,12 @@ async function build(fam) {
     widget.refreshAfterDate = new Date(now + 15 * 60e3);
     return widget;
   }
-  const w = j.w || {}, q = steps(w, now);
+  const w = j.w || {}, tapped = {};
+  // only taps newer than the copy Protocol last synced (if you untick in the app later, it shows again)
+  tapsRead().forEach(x => { if (x.t > (+w.t || 0)) tapped[x.id] = 1; });
+  if (Array.isArray(w.q)) w.q = w.q.filter(x => !(x && tapped[x.id]));
+  if (w.id && tapped[w.id] && !(w.q && w.q.length)) { w.id = null; w.all = true; }
+  const q = steps(w, now);
   const sky = skyFor(q[0] ? Object.assign({}, w, { due: q[0].due, proj: q[0].proj }) : w, now);
   if (!lock) { bg(widget, sky); widget.setPadding(14, 14, 12, 14); }
   if (j.stale || !q.length) {
@@ -346,8 +353,9 @@ async function build(fam) {
   else if (fam === "large" || fam === "extraLarge") large(widget, w, q, sky, now);
   else small(widget, w, q, sky, now);
   if (j.offline && !lock) { widget.addSpacer(2); text(widget, "offline · last synced " + clock(j.t || now), 9, sky.dim); }
-  // ask iOS to redraw when the top step falls due (to turn coral), else in a few minutes
-  const due = q[0].due && !q[0].proj ? q[0].due + 2 * 60e3 : 0;
+  // ask iOS to redraw the moment the top step falls due (so its countdown never runs on past
+  // zero), else in a few minutes; iOS still decides when, within its own budget
+  const due = q[0].due && !q[0].proj ? q[0].due : 0;
   widget.refreshAfterDate = new Date(due > now ? Math.min(due, now + 15 * 60e3) : now + 5 * 60e3);
   return widget;
 }
@@ -365,16 +373,32 @@ async function tickStep(id) {
     const j = await r.loadJSON();
     say = (j && j.say) || (j && j.ok ? "Ticked." : "Nothing was ticked.");
     a.message = say;
-    if (j && j.ok) { a.addAction("Done"); a.addDestructiveAction("Undo"); }
+    if (j && j.ok) { tapsAdd(id); a.addAction("Done"); a.addDestructiveAction("Undo"); }
     else a.addAction("OK");
   } catch (e) { a.message = "Could not reach your sync Worker, so nothing was ticked."; a.addAction("OK"); }
   const i = await a.presentAlert();
   if (i === 1) {
     try {
       const u = new Request(c.url + "/tick/undo"); u.method = "POST"; u.headers = { "x-sync-key": c.key }; u.timeoutInterval = 12;
-      const j = await u.loadJSON(); const b = new Alert(); b.title = "Protocol"; b.message = (j && j.say) || "Undone."; b.addAction("OK"); await b.presentAlert();
+      const j = await u.loadJSON(); if (j && j.ok) tapsDrop(id); const b = new Alert(); b.title = "Protocol"; b.message = (j && j.say) || "Undone."; b.addAction("OK"); await b.presentAlert();
     } catch (e) {}
   }
+}
+
+// Steps ticked from this phone, kept for a few hours, so a redraw that still gets an older copy
+// (offline, or before the Worker has it) never shows a step you already ticked.
+const TAPS_FILE = "protocol-widget-taps.json";
+function tapsRead() {
+  const fm = FileManager.local(), p = fm.joinPath(fm.documentsDirectory(), TAPS_FILE);
+  try { return fm.fileExists(p) ? JSON.parse(fm.readString(p)).filter(x => x && Date.now() - x.t < 6 * 36e5) : []; } catch (e) { return []; }
+}
+function tapsAdd(id) {
+  const fm = FileManager.local(), p = fm.joinPath(fm.documentsDirectory(), TAPS_FILE);
+  try { const a = tapsRead().filter(x => x.id !== id); a.push({ id: id, t: Date.now() }); fm.writeString(p, JSON.stringify(a.slice(-30))); } catch (e) {}
+}
+function tapsDrop(id) {
+  const fm = FileManager.local(), p = fm.joinPath(fm.documentsDirectory(), TAPS_FILE);
+  try { fm.writeString(p, JSON.stringify(tapsRead().filter(x => x.id !== id))); } catch (e) {}
 }
 
 const TAP = (args.queryParameters || {}).tick;
