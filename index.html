@@ -17638,5 +17638,83 @@ function eodPaint(){
   }catch(e){} },350);
 })();
 </script>
+<style id="settings-aurora-css">
+/* ============================================================
+   SETTINGS IN THE AURORA LOOK (2026.12.11-v). Settings was still the old flat
+   Instrument panel. It now sits on its own dimmed aurora in the block's
+   colours, with the same faux-glass cards, Bricolage headlines, JetBrains
+   Mono eyebrows in the block accent, and the gradient button for each page's
+   one main action. The palette variables are re-pointed inside #setwrap, so
+   every page's own cards and lines follow without touching their code.
+   Delete this block and Settings goes back to the flat look.
+   ============================================================ */
+#setwrap{--done:var(--acc);--card:rgba(255,255,255,.055);--card-2:rgba(255,255,255,.08);--panel:rgba(255,255,255,.05);--panel-2:rgba(255,255,255,.07);
+  --hair:rgba(255,255,255,.09);--hair-2:rgba(255,255,255,.14);--line:rgba(255,255,255,.13);
+  --dim:rgba(255,255,255,.72);--dimmer:rgba(255,255,255,.52);font-family:'Instrument Sans',-apple-system,BlinkMacSystemFont,sans-serif;}
+#setwrap .setstage{background:
+  radial-gradient(70% 26% at 12% 0%,color-mix(in srgb,var(--g2) 34%,transparent),transparent 72%),
+  radial-gradient(60% 24% at 95% 10%,color-mix(in srgb,var(--g3) 30%,transparent),transparent 72%),
+  radial-gradient(80% 30% at 50% 104%,color-mix(in srgb,var(--g1) 16%,transparent),transparent 72%),
+  color-mix(in srgb,var(--solid) 55%,#0B0910);}
+@media (min-width:700px){ #setwrap .setstage{border-color:var(--glass-line);box-shadow:var(--glass-shadow);} }
+#setwrap .setpane{background:transparent;}
+#setwrap .sethead h2,#setwrap #setptitle{font-family:var(--au-head);font-weight:800;letter-spacing:-.05em;
+  background:linear-gradient(180deg,#fff 35%,color-mix(in srgb,var(--acc) 70%,#fff));-webkit-background-clip:text;background-clip:text;color:transparent;}
+#setwrap .sethead h2{font-size:40px;line-height:1.05;}
+#setwrap .shclose{background:var(--glass);border:1px solid var(--glass-line);box-shadow:inset 0 1px 0 rgba(255,255,255,.18);}
+#setwrap .shclose svg{stroke:#fff;}
+#setwrap .setbackbtn{color:var(--acc);}
+#setwrap .setbackbtn svg{stroke:var(--acc);}
+#setwrap .setgh{font-family:var(--au-mono);font-size:11px;letter-spacing:.16em;color:var(--acc);margin:0 6px 9px;}
+#setwrap .setcard{background:var(--glass);border:1px solid var(--glass-line);border-radius:24px;box-shadow:var(--glass-shadow);}
+#setwrap .setrow{background:transparent;border-bottom-color:rgba(255,255,255,.08);font-size:17px;min-height:56px;color:var(--ink);}
+#setwrap .setrow:active{background:rgba(255,255,255,.06);}
+#setwrap .sets{font-size:14.5px;color:rgba(255,255,255,.55);font-variant-numeric:tabular-nums;}
+#setwrap .sets em,#setwrap .sets .hot{color:#FFB3A6;font-weight:600;}
+#setwrap .setchev{stroke:rgba(255,255,255,.38);}
+#setwrap .setsw{background:rgba(255,255,255,.16);}
+#setwrap .setsw.on{background:linear-gradient(115deg,var(--g1),var(--g2) 55%,var(--g3));}
+#setwrap .setsw.on i{background:#fff;}
+#setwrap .setfold .setfoldrow .setl{color:rgba(255,255,255,.7);}
+/* inside a page */
+#setwrap .setnote{background:var(--glass);border:1px solid var(--glass-line);border-radius:18px;}
+#setwrap .setnote summary::before{border-color:var(--acc);color:var(--acc);}
+#setwrap .shelfnote{color:rgba(255,255,255,.72);}
+#setwrap #drawer{background:transparent;border:0;box-shadow:none;border-radius:0;}
+#setwrap h3{font-family:var(--au-head);font-weight:700;letter-spacing:-.025em;font-size:19px;color:#fff;}
+#setwrap .slot>label,#setwrap .lrow .lbl,#setwrap .arowset .lbl,#setwrap .ghead i{font-family:var(--au-mono);color:var(--acc);letter-spacing:.14em;}
+#setwrap .hint{font-size:13px;color:rgba(255,255,255,.62);border-left-color:rgba(255,255,255,.14);}
+#setwrap input:not([type=checkbox]):not([type=radio]):not([type=range]),#setwrap select,#setwrap textarea{
+  background:rgba(0,0,0,.24);border:1px solid rgba(255,255,255,.14);border-radius:14px;color:var(--ink);font-family:'Instrument Sans',sans-serif;}
+#setwrap input:focus,#setwrap select:focus,#setwrap textarea:focus{border-color:var(--acc);outline:none;box-shadow:0 0 0 3px color-mix(in srgb,var(--acc) 22%,transparent);}
+#setwrap .reset,#setwrap .histbtn,#setwrap .lrow button,#setwrap .apick button,#setwrap .ghost,#setwrap .vtab{
+  font-family:'Instrument Sans',sans-serif;font-size:15px;font-weight:500;letter-spacing:-.005em;text-transform:none;
+  background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.16);color:var(--ink);border-radius:16px;min-height:44px;padding:0 16px;}
+#setwrap .vtab[aria-pressed="true"]{background:rgba(255,255,255,.16);border-color:rgba(255,255,255,.3);color:#fff;}
+#setwrap #wipeprod,#setwrap #syncoff,#setwrap #cvoff,#setwrap #schedreset,#setwrap #reset{color:#FFB3A6;border-color:rgba(255,138,122,.3);}
+/* one main action per page wears the Done gradient */
+#setwrap .trgo,#setwrap .sybtn,#setwrap #nudgego:not(:disabled),#setwrap #scrcopy,#setwrap #bkcopy{
+  background:linear-gradient(115deg,var(--g1),var(--g2) 55%,var(--g3));color:var(--gink);border:0;
+  font-family:var(--au-head);font-weight:800;letter-spacing:-.02em;border-radius:18px;
+  box-shadow:0 12px 30px -12px color-mix(in srgb,var(--g2) 70%,transparent),inset 0 1px 0 rgba(255,255,255,.45);}
+#setwrap .trgo,#setwrap .sybtn{min-height:52px;font-size:17px;}
+#setwrap #nudgego:disabled{opacity:.45;}
+#setwrap .sycard{background:var(--glass);border:1px solid var(--glass-line);border-radius:22px;box-shadow:var(--glass-shadow);}
+#setwrap .sycard[data-k="ok"] .syst i{background:var(--acc);box-shadow:0 0 0 4px color-mix(in srgb,var(--acc) 22%,transparent);}
+#setwrap .prodtabs{background:rgba(0,0,0,.24);border:1px solid rgba(255,255,255,.1);border-radius:16px;}
+#setwrap .prodtabs button{border-radius:12px;font-family:'Instrument Sans',sans-serif;}
+#setwrap .prodtabs button[aria-selected="true"]{background:rgba(255,255,255,.16);box-shadow:inset 0 1px 0 rgba(255,255,255,.2);color:#fff;}
+#setwrap .abbuild,#setwrap .foot{color:rgba(255,255,255,.72);}
+#setwrap .abbuild b,#setwrap #buildnote b{color:#fff;}
+#setwrap .arow{border-color:rgba(255,255,255,.08);}
+#setwrap .atime{font-family:var(--au-mono);color:var(--acc);}
+#setwrap .adrop{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.16);color:var(--ink);border-radius:12px;}
+#setwrap .hmc.l1{background:color-mix(in srgb,var(--acc) 22%,transparent);}
+#setwrap .hmc.l2{background:color-mix(in srgb,var(--acc) 45%,transparent);}
+#setwrap .hmc.l3{background:color-mix(in srgb,var(--acc) 70%,transparent);}
+#setwrap .hmc.l4{background:linear-gradient(135deg,var(--g1),var(--g2) 55%,var(--g3));}
+#setwrap .hmc.today{box-shadow:0 0 0 2px #0E0B14,0 0 0 3px rgba(255,255,255,.7);}
+@media (prefers-reduced-motion:reduce){ #setwrap .setfold .setfoldrow .setchev{transition:none;} }
+</style>
 </body>
 </html>
