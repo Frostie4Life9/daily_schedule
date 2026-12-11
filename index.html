@@ -14797,7 +14797,7 @@ function syncPush(keepalive,force){
     .catch(e=>{
       syncStatus('err','Sync: '+e.message);
       syncWarnWrong(e);
-      if(e.guard) try{ toast('This device has far less than the server, so it was not sent. Tap Pull in Settings > Sync to get your data here.',null,null,10000); }catch(x){}
+      if(e.guard){ syncInFlight=false; return 'guard'; }
       if(e.hold) syncHold();   /* same answer next time: wait, don't loop */
       else syncSchedule();     /* stays dirty, so try again rather than forget */
       return 'error';
@@ -14834,6 +14834,14 @@ rebuild(); paintOpt();
   });
   syncQuiet=false;
 }
+/* The server refused this device's copy as far smaller than its own (a fresh
+   browser, a reinstall). The server's copy is the real one: take it. The copy
+   being replaced is kept for Undo last pull, as with any pull. */
+function syncTakeServer(remote){
+  syncAdopt(remote); syncStatus('ok');
+  try{ toast('This browser had a near-empty copy, so it took your synced data instead. Undo last pull brings the old one back.',null,null,8000); }catch(e){}
+  return 'pulled';
+}
 function syncPull(){
   const c=syncCfg(); if(!c.url) return Promise.resolve('off');
   syncStatus('sync');
@@ -14866,7 +14874,7 @@ function syncPull(){
            that silently failed, a half-written server copy. So check the clocks
            anyway: never take a remote revision older than the one we hold. */
         if((+S.mtime||0) > (+remote.mtime||0)){
-          return syncPush().then(()=>'pushed');
+          return syncPush().then(r=>r==='guard'?syncTakeServer(remote):'pushed');
         }
         if(!sameState(remote,S)){
           syncAdopt(remote); syncStatus('ok'); return 'pulled';
@@ -14887,7 +14895,7 @@ function syncPull(){
       }
       /* Genuine conflict: unsynced edits here AND a different copy there. */
       if(rt>lt){ syncAdopt(remote); syncStatus('ok'); return 'pulled'; }
-      return syncPush().then(()=>'pushed');
+      return syncPush().then(r=>r==='guard'?syncTakeServer(remote):'pushed');
     })
     .catch(e=>{ syncStatus('err','Sync: '+e.message); syncWarnWrong(e); return 'error'; });
 }
@@ -15093,6 +15101,7 @@ document.getElementById('bkrestore').addEventListener('click',()=>{
    rather than presenting a guess as a date. The letter on 09.15-a is order
    only; whether other builds preceded it that day is also not recorded. */
 const CHANGELOG=[
+  {v:'2026.12.11-e', note:"PULL WORKS ON A FRESH BROWSER. A new browser copy of Protocol is newer by the clock, so Pull tried to send it up, and the server (rightly) refused it, leaving Pull stuck on Server has more data. Now when that happens the browser takes your synced data instead. Undo last pull still brings back what it had."},
   {v:'2026.12.11-d', note:"BLANK COPIES CAN'T WIPE YOUR DATA. A fresh copy of Protocol (a new Home Screen app, a Safari tab) used to win sync just for being newer, and replaced everything on the server. The Worker now refuses a copy far smaller than what it holds, Settings says Server has more data, and Push asks before overriding. The Worker also keeps the copy it last replaced. Worker update."},
   {v:'2026.12.11-c', note:"SYNC SAYS WHAT'S WRONG. If the sync URL points at one of your other apps' Workers (like Playback's), Settings now shows Wrong URL instead of a bare HTTP 400, a toast says how to fix it, and Protocol never writes its data into that Worker. Any other refusal shows the Worker's own reason, and it retries once a minute instead of every second and a half. Worker update: it now labels itself as Protocol's."},
   {v:'2026.12.11-b', note:"NO MEMORY NEEDED. Catch-up ticks no longer ask when you finished, since you rarely remember. Tick a few steps in a row and Protocol places them itself: on from your last real tick by each step's own minutes, squeezed to fit if that would run past now. A toast shows where they went, with Undo. On Up Next, once a step reads late, Did it earlier is one tap that files it at its done-by time. Placed times show as ~7:42 (dim and slanted) and never count toward your pace report, so the report only learns from real taps. Done at\u2026 is still behind every step for when you do remember, and its Best guess button does the same as Did it earlier. No Worker update."},
