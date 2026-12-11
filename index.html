@@ -1454,6 +1454,24 @@ a.dlink:active{background:rgba(142,162,255,.26);}
 .drow.peek .dtrayR{animation:g-peekshow 1.5s 1.1s ease-in-out both;}
 
 /* folding: filtered rows, separators, empties, deleted rows */
+.dsub{margin:4px 0 2px;border:1px dashed rgba(255,255,255,.13);border-radius:12px;overflow:hidden;max-height:4000px;
+  transition:max-height .36s var(--ease),opacity .28s ease,margin .3s;}
+.dsub.lfout{max-height:0;opacity:0;margin:0;border-color:transparent;pointer-events:none;}
+.dsubhead{all:unset;box-sizing:border-box;width:100%;display:flex;align-items:center;gap:8px;min-height:40px;padding:6px 10px;cursor:pointer;
+  font-size:13px;color:var(--dimmer,#8a909a);-webkit-tap-highlight-color:transparent;}
+.dsubl{flex:none;color:var(--ink,#EEF0F3);opacity:.82;}
+.dsubl b{font-weight:600;}
+.dsubok{color:var(--done,#5BE08F);font-weight:700;}
+.ddone .dsubl{opacity:.7;}
+.dsubnames{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;opacity:.75;}
+.dsubcar{flex:none;width:14px;height:14px;transition:transform .25s var(--ease);}
+.dsubcar svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;}
+.dsub.open .dsubcar{transform:rotate(90deg);}
+.dsub.open .dsubnames{opacity:0;}
+.dsubbody{display:none;padding:0 6px 4px;}
+.dsub.open .dsubbody{display:block;}
+.lnewhere{display:inline-block;margin-left:7px;padding:1px 6px;border-radius:8px;border:1px solid rgba(142,162,255,.45);color:#8EA2FF;
+  font-size:10.5px;font-weight:500;line-height:1.5;vertical-align:2px;letter-spacing:.01em;}
 .drow.lfout,.dsep.lfout,.dgh.lfout,.dempty.lfout{max-height:0;opacity:0;pointer-events:none;}
 .dempty.lfout{padding-top:0!important;padding-bottom:0!important;}
 .dempty.dvempty{transition:max-height .36s var(--ease),opacity .28s ease,padding .36s var(--ease);}
@@ -1764,7 +1782,7 @@ body.set-open{overflow:hidden;}
 #setbody .shelfnote:first-child{margin-top:0;font-size:14px;line-height:1.55;color:var(--dim);}
 #setbody .foot{margin:0;padding:0;border:0;font-size:14px;line-height:1.6;color:var(--dim);}
 #setbody .slot,#setbody .lrow{margin-top:14px;}
-/* Settings cleanup (2026.12.11-x) */
+/* Settings cleanup (2026.12.11-z) */
 .setfold .setfoldrow .setl{color:var(--dim);}
 .setfold.open .setfoldrow .setchev{transform:rotate(180deg);}
 .setfold .setfoldrow .setchev{transition:transform .25s var(--ease);}
@@ -4358,7 +4376,7 @@ SLOTS.forEach(s=>{
   d.className='slot pslot';
   d.dataset.pslot=s.id;
   d.innerHTML=
-    /* Tap to edit (2026.12.11-x): a closed slot is one line, what you use. */
+    /* Tap to edit (2026.12.11-z): a closed slot is one line, what you use. */
     `<button type="button" class="slotsum" data-slotopen="${s.id}" aria-expanded="false"><span class="sslab">${s.label}</span>`+
       `<span class="ssval" id="ssv-${s.id}"></span><svg class="setchev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>`+
     `<div class="slotbody">`+
@@ -4451,7 +4469,7 @@ const linkOpen=new Set();     /* link editor asked for by hand */
 const planOpen=new Set();     /* rows expanded into their editor */
 const pnoteOpen=new Set();     /* notes revealed inside an open row */
 const groupShut=new Set();    /* groups collapsed by hand \u2014 default is open */
-let planFilter='due', planQuery='', planInit=false;   /* opens on Due with groups folded (2026.12.11-x) */
+let planFilter='due', planQuery='', planInit=false;   /* opens on Due with groups folded (2026.12.11-z) */
 
 function planMatch(r){
   if(planQuery){
@@ -4721,7 +4739,7 @@ document.addEventListener('click',e=>{
   if(rpb){
     const id=rpb.dataset.rplan;
     S.rplan=S.rplan||{};
-    if(S.rplan[id]) delete S.rplan[id]; else S.rplan[id]=true;
+    S.rplan[id]=!rplanOn(schedItem(id));
     save(S); rebuild(); paintLists(); try{ paintSchedule(); }catch(err){}
     toast(S.rplan[id]?'On the date list':'Off the date list');
     return;
@@ -5006,7 +5024,7 @@ function paintGuide(){
       ? 'Yours: '+esc(p.brand.trim())
       : (c ? 'Yours: '+esc(c.name) : 'No product attached');
     const empty = (!p.brand||!p.brand.trim()) && !c;
-    /* One line per product, open to read (2026.12.11-x). */
+    /* One line per product, open to read (2026.12.11-z). */
     return `<details class="gitem gacc" data-gslot="${esc(g.slot)}"${(GUIDEOPEN&&GUIDEOPEN.has(g.slot))?' open':''}><summary><h3>${esc(g.title)}</h3>`+
       `<div class="mine${empty?' empty':''}">${mine}</div></summary>`+
       `<p><span class="lead">What it is</span>${g.what}</p>`+
@@ -5526,8 +5544,30 @@ function moveRoutine(id,day){
   toast(day===today()?'Moved to today':day===addDaysISO(today(),1)?'Moved to tomorrow':'Moved to '+prettyDay(day));
   return true;
 }
+/* ON THE DATE LIST BY DEFAULT. Every repeating extra (ROUTINES) sits on
+   Lists > By date on its day unless you hid it, which stores false. Before,
+   only the ones you had tapped plan on were there, and the rest lived only
+   in the board's Extras -- out of sight for anyone who reads Up Next and the
+   date list. Scheduled steps (shaving, the Ask Mia steps) still opt in with
+   plan, and Someday tasks are untouched: no day until you give them one. */
+const RAUTO_TAG_DAYS=7;
+function rplanOn(r){
+  if(!r || !plannable(r)) return false;
+  const v=S.rplan && S.rplan[r.id];
+  if(v===true) return true;
+  if(v===false || ROUTINES.indexOf(r)===-1) return false;
+  if(isOff('r:'+r.id) || optionalNow(r.opt,'r:'+r.id) || unstarted(r)) return false;
+  return true;
+}
+/* Arrived on its own (never planned or hidden), in the first week of the
+   change: the date list tags it "new here" so you can see what came over. */
+function rplanAuto(r){
+  if(!r || (S.rplan && r.id in S.rplan)) return false;
+  if(!S.rautoAt) S.rautoAt=today();
+  return today()<addDaysISO(S.rautoAt,RAUTO_TAG_DAYS);
+}
 function planBtn(id){
-  const on=!!(S.rplan&&S.rplan[id]);
+  const on=rplanOn(schedItem(id));
   return `<button class="skip${on?' on':''}" data-rplan="${esc(id)}" `+
     `title="${on?'On the date list \u2014 tap to take it off':'Put this on the date list in Lists'}" `+
     `aria-pressed="${on}" aria-label="Put this on the date list">${on?'planned':'plan'}</button>`;
@@ -9544,7 +9584,7 @@ function paintGrades(){
       `<button class="reset grbtn" type="button" id="grpfin">Finish sync</button>`+
       `<button class="reset grbtn" type="button" id="grpcan">Cancel</button></div>`;
   }
-  /* Every course at a glance up top (2026.12.11-x); tap one to jump to its card. */
+  /* Every course at a glance up top (2026.12.11-z); tap one to jump to its card. */
   const strip=`<div class="grstrip">`+cs.map(l=>{ let c=null; try{ c=grCourse(l.id); }catch(e){}
     const has=c&&c.pct!=null;
     return `<button type="button" class="grsc" data-grjump="${esc(l.id)}"><span>${esc(listCode(l.name))}</span>`+
@@ -9805,7 +9845,7 @@ function paintHours(){
   let allM=0, wkM=0; H.cats.forEach(c=>{ const x=hrTotals(c.id); allM+=x.all; wkM+=x.wk; });
   const sum=`<div class="grc"><div class="grchead"><div class="grname"><b>ALL CATEGORIES</b><span>${esc(H.log.length)} entr${H.log.length===1?'y':'ies'}</span></div>`+
     `<div class="grbig"><b>${esc(hrText(allM))}</b></div></div><div class="grsub">${esc(hrText(wkM))} in the last 7 days</div></div>`;
-  /* One compact row per category (2026.12.11-x): name, last 7 days and total,
+  /* One compact row per category (2026.12.11-z): name, last 7 days and total,
      with + opening the quick amounts. Five full cards made the page 2,600px. */
   const cards=`<div class="grc hrcats">`+H.cats.map(c=>{
     const x=hrTotals(c.id), goal=+c.goal>0?+c.goal:0;
@@ -11258,10 +11298,12 @@ function listBuckets(){
     else if(d<=wk) B.week.push(row);
     else if(d<=fn) B.fortnight.push(row);
     else B.later.push(row); };
-  SCHEDALL().filter(r=>S.rplan && S.rplan[r.id] && plannable(r)).forEach(r=>{
+  SCHEDALL().filter(rplanOn).forEach(r=>{
     const d=planDate(r);
+    const auto=!(S.rplan && r.id in S.rplan);
+    if(!d && auto) return;
     const base={routine:true, rid:r.id, text:r.l, at:null, top:!!(S.rtop&&S.rtop[r.id]),
-                code:'ROUTINE', list:'Recurring', user:!!r.user};
+                code:'ROUTINE', list:'Recurring', user:!!r.user, fresh:rplanAuto(r)};
     put(Object.assign({},base,{due:d, done:doneOn(r.id)===t && d===t}));
     repeatDates(r,d,fn).forEach(x=>put(Object.assign({},base,{due:x, done:false, rep:true})));
   });
@@ -11283,7 +11325,7 @@ function listBuckets(){
      sorts straight after its parent and inherits the parent's pin. */
   ROUTINES.filter(r=>r.afterOf).forEach(r=>{
     const par=ROUTINES.find(x=>x.id===r.afterOf);
-    if(!par || !plannable(par) || !(S.rplan && S.rplan[par.id])) return;
+    if(!par || !rplanOn(par)) return;
     if(!afterDue(r)) return;
     put({routine:true, after:true, rid:r.id, text:r.l, sk:par.l+'\u0001'+r.l, at:null,
          top:!!(S.rtop&&S.rtop[par.id]), code:'ROUTINE', list:'Recurring', user:false,
@@ -11477,6 +11519,7 @@ function dateRow(r,big,inlist){
   }
   /* On the date list in-class work already sits under its own label. */
   const chips=(r.inclass&&inlist?`<span class="lclasschip">in class</span>`:'')+
+    (r.fresh&&!r.rep?`<span class="lnewhere" title="Repeats now show on the date list by default. Swipe left › Hide to take one off.">new here</span>`:'')+
     (opensChip(r.opens)?`<span class="lopen">${esc(opensChip(r.opens))}</span>`:'');
   const onToday=r.pin&&!r.task&&!r.routine&&r.due!==today();
   return `<div class="drow${r.task?' dtask':''}${r.routine?' dtask droutine':''}${r.rep?' drep':''}${r.plan?' dplan':''}${r.done?' done':''}${late?' overdue':''}${r.top?' ptop':''}${big?' big':''}" ${attrs} `+
@@ -11555,14 +11598,50 @@ function daySection(iso,rows){
   return `<section class="dsec dday${iso===t?' now':''}" data-sec="${iso}" data-day="${iso}">`+
     `<button class="dhead dopen" data-dday="${iso}" data-dopen="${iso}" aria-label="Open ${esc(full)}">`+
       `<span class="dwk">${esc(wk)}</span><span class="dnum">${d.getDate()}</span></button>`+
-    `<div class="drows"><div class="dempty">${rows.length?'—':'Free'}</div>${dateRowsHTML(rows)}</div>`+
+    `<div class="drows"><div class="dempty">${rows.length?'—':'Free'}</div>${dayRowsHTML(iso,rows)}</div>`+
   `</section>`;
+}
+/* EACH DAY READS OPEN WORK FIRST. Done rows leave the run and fold into one
+   "N done" line at the bottom of their day; on days after today, repeating
+   chores fold into one "Chores" line so the coursework and one-offs read
+   first. Today and Late never fold chores. A row you tick stays where it is
+   for the moment (LTICK), so it does not vanish under your finger; it moves
+   down at the next repaint. Folds open with a tap and remember it. */
+let LTICK={k:null,t:0};
+const DSUBKEY='protocol_dsub';
+const DSUB=(()=>{ try{ return new Set(JSON.parse(localStorage.getItem(DSUBKEY)||'[]')); }catch(e){ return new Set(); } })();
+function dsubSave(){
+  const t=today();
+  [...DSUB].forEach(k=>{ const d=k.slice(3); if(/^\d{4}-/.test(d) && d<t) DSUB.delete(k); });
+  try{ localStorage.setItem(DSUBKEY,JSON.stringify([...DSUB])); }catch(e){}
+}
+function rowTickKey(r){ return r.task?'C:'+r.cid : r.routine?'R:'+r.rid : 'L:'+r.lid+'|'+r.iid; }
+function dayRowsHTML(iso,rows,big,heads){
+  const t=today(), fresh=LTICK.k && Date.now()-LTICK.t<60000 ? LTICK.k : null;
+  const done=[], open=[];
+  rows.forEach(r=>((r.done && !r.plan && rowTickKey(r)!==fresh) ? done : open).push(r));
+  const chores=(!big && /^\d/.test(iso) && iso>t) ? open.filter(r=>r.routine && !r.top) : [];
+  const main=open.filter(r=>chores.indexOf(r)===-1);
+  return dateRowsHTML(main,big,heads)+subFold('ch:'+iso,'chores',chores,big)+subFold('dn:'+iso,'done',done,big);
+}
+function subFold(key,kind,rows,big){
+  if(!rows.length) return '';
+  const open=DSUB.has(key), n=rows.length;
+  const names=rows.slice(0,3).map(r=>r.text.replace(/\s+\u2014.*$/,'')).join(', ')+(n>3?', +'+(n-3):'');
+  return `<div class="dsub d${kind}${open?' open':''}" data-subkey="${esc(key)}">`+
+    `<button class="dsubhead" type="button" data-dsub="${esc(key)}" aria-expanded="${open}">`+
+      (kind==='done'?`<span class="dsubok" aria-hidden="true">\u2713</span><span class="dsubl"><b class="dsubc">${n}</b> done</span>`
+                    :`<span class="dsubl">Chores <b class="dsubc">${n}</b></span>`)+
+      `<span class="dsubnames">${esc(names)}</span>`+
+      `<span class="dsubcar" aria-hidden="true"><svg viewBox="0 0 24 24"><polyline points="9 6 15 12 9 18"/></svg></span>`+
+    `</button>`+
+    `<div class="dsubbody">${rows.map(r=>dateRow(r,big)).join('')}</div></div>`;
 }
 function lateSection(rows){
   if(!rows.length) return '';
   return `<section class="dsec dlate" data-sec="late">`+
     `<div class="dhead dlatehd"><span class="dwk">Late</span><span class="dnum">${rows.length}</span></div>`+
-    `<div class="drows"><div class="dempty">—</div>${dateRowsHTML(rows)}</div></section>`;
+    `<div class="drows"><div class="dempty">—</div>${dayRowsHTML('late',rows)}</div></section>`;
 }
 function filterChips(B){
   const seen={}, out=[];
@@ -11616,7 +11695,7 @@ function paintByDate(host){
           (()=>{ const m=rows.filter(x=>!x.done&&!x.routine).reduce((n,x)=>n+(x.est||0),0); return m?`<span class="dvest">≈${esc(estText(m))} planned</span>`:''; })()+`</div>`+
         `<section class="dsec dday" data-sec="${LDAY}" data-day="${LDAY}">`+
           `<div class="drows"><div class="dempty dvempty">${rows.length?'Nothing for this course today.':'Nothing due. A free day.'}</div>`+
-          dateRowsHTML(rows,true,true)+`</div></section>`+
+          dayRowsHTML(LDAY,rows,true,true)+`</div></section>`+
         addBox(LDAY,'Add to '+(LDAY===t?'today':title))+
       `</div>`;
   } else {
@@ -11663,6 +11742,11 @@ function lfApply(instant){
       sp.classList.toggle('lfout',!(n[g]&&before));
     });
     sec.querySelectorAll('.dgh').forEach(h=>h.classList.toggle('lfout',!(n[h.dataset.g]&&groups>1)));
+    sec.querySelectorAll('.dsub').forEach(fd=>{
+      const v=fd.querySelectorAll('.drow:not(.lfout)').length;
+      fd.classList.toggle('lfout',!v);
+      const c=fd.querySelector('.dsubc'); if(c && v) c.textContent=v;
+    });
     const em=sec.querySelector('.dempty'); if(em) em.classList.toggle('lfout',!!(vs+vt));
     if(sec.classList.contains('dlate')) sec.classList.toggle('lfgone',!(vs+vt));
     if(sec.classList.contains('dfold') && rows.length){
@@ -12001,6 +12085,13 @@ listsRoot.addEventListener('click',e=>{
   const lf=e.target.closest('[data-lfilt]');
   if(lf){ const v=lf.dataset.lfilt;
           setLfilter(lfilter()===v && v!=='all' ? 'all' : v); lfApply(false); return; }
+  const sub=e.target.closest('[data-dsub]');
+  if(sub){
+    const k=sub.dataset.dsub, box=sub.parentNode, on=!box.classList.contains('open');
+    box.classList.toggle('open',on); sub.setAttribute('aria-expanded',on);
+    if(on) DSUB.add(k); else DSUB.delete(k);
+    dsubSave(); return;
+  }
   const fold=e.target.closest('[data-dfold]');
   if(fold){
     const k=fold.dataset.dfold;
@@ -12160,7 +12251,7 @@ listsRoot.addEventListener('click',e=>{
   }
   const run=e.target.closest('[data-runplan]');
   if(run){
-    if(S.rplan) delete S.rplan[run.dataset.runplan];
+    S.rplan=S.rplan||{}; S.rplan[run.dataset.runplan]=false;
     save(S); paintLists(); rebuild(); toast('Off the list \u2014 the routine is unchanged'); return;
   }
   const rtp=e.target.closest('[data-rtop]');
@@ -12176,14 +12267,14 @@ listsRoot.addEventListener('click',e=>{
     const id=rit.dataset.rit, r=schedItem(id);
     if(!r){
       /* an ordinary protocol step on the date list: tick it like on the board */
-      JUST={k:'R:'+id,t:Date.now()};
+      JUST={k:'R:'+id,t:Date.now()}; LTICK={k:'R:'+id,t:Date.now()};
       const k=S.checked.indexOf(id);
       if(k>-1) S.checked.splice(k,1); else S.checked.push(id);
       commit({rebuild:true,schedule:true}); paintLists(); return;
     }
     if(r.afterOf){
       /* A follow-up: ticked on the day, unticked on the day, no date to move. */
-      JUST={k:'R:'+id,t:Date.now()};
+      JUST={k:'R:'+id,t:Date.now()}; LTICK={k:'R:'+id,t:Date.now()};
       const t=today(), key=rkey(r);
       if(doneOn(id)===t){
         unlogDone(id);
@@ -12195,7 +12286,7 @@ listsRoot.addEventListener('click',e=>{
       commit({rebuild:true,schedule:true}); paintLists(); return;
     }
     if(!plannable(r)) return;
-    JUST={k:'R:'+id,t:Date.now()};
+    JUST={k:'R:'+id,t:Date.now()}; LTICK={k:'R:'+id,t:Date.now()};
     const t=today(), key=rkey(r);
     if(doneOn(id)===t && planDate(r)===t){
       unlogDone(id);
@@ -12232,7 +12323,7 @@ listsRoot.addEventListener('click',e=>{
   const cit=e.target.closest('[data-cit]');
   if(cit && !e.target.closest('button, a, input, label, .dgrip')){
     const c=(S.custom||[]).find(x=>x.id===cit.dataset.cit); if(!c) return;
-    JUST={k:'C:'+c.id,t:Date.now()};
+    JUST={k:'C:'+c.id,t:Date.now()}; LTICK={k:'C:'+c.id,t:Date.now()};
     /* Same two stores the board's toggle writes: the task itself, and today's
        board key -- the key only when the task is actually on today's board,
        since S.checked is today's record and nothing else. */
@@ -12265,7 +12356,7 @@ listsRoot.addEventListener('click',e=>{
   }
   const it=e.target.closest('[data-lit]');
   if(it){
-    JUST={k:'L:'+it.dataset.lit,t:Date.now()};
+    JUST={k:'L:'+it.dataset.lit,t:Date.now()}; LTICK={k:'L:'+it.dataset.lit,t:Date.now()};
     const [lid,iid]=it.dataset.lit.split('|');
     const l=listById(lid); if(!l) return;
     const item=(l.items||[]).find(x=>x.id===iid); if(!item) return;
@@ -13380,7 +13471,7 @@ function paintReview(){
     m.innerHTML='<div class="rvnone">Nothing overdue. Everything on the board is either done or not due yet.</div>';
     return;
   }
-  /* Split by age and give each row its own quick Done (2026.12.11-x): the
+  /* Split by age and give each row its own quick Done (2026.12.11-z): the
      long tail no longer hides what just went late, and the common answer
      ("I did it") is one tap instead of the whole walk-through. */
   const row=x=>{
@@ -15833,7 +15924,8 @@ setInterval(snapTake,3600e3);
    rather than presenting a guess as a date. The letter on 09.15-a is order
    only; whether other builds preceded it that day is also not recorded. */
 const CHANGELOG=[
-  {v:'2026.12.11-x', note:"TIDIER SETTINGS, IN THE AURORA LOOK. Settings now wears the same glass and sky colours as Today, and is three short groups: Every day (Review, Grades, Pre-med hours, Streak & history), Your routine (Show optional steps, Full schedule, Reminders, Products) and Setup, which folds away (Sync, School feeds, Overdue nudges, Shortcuts & widget, Phone timers, Day ends at). If sync breaks, a red card says so at the top of Settings. Page by page: Review splits what went late this fortnight from the long tail and has a Done on every row (with Undo). Grades opens on a strip with every course’s letter. Pre-med hours puts Log time first and each category on one line with a + for quick amounts. Full schedule shows the week as a readable day list on a phone and opens on what is due. Products are one line each until tapped; Product guide and Monthly cost are tabs inside Products, the guide opens one product at a time and Cost leads with your monthly total. Sync folds the URL, secret and repair buttons away once it works. Canvas and Learning Suite share one School feeds page. The Shortcut recipes are one card each with the widget first, with Copy widget script on the widget card; the timer recipe sits with Phone timers. About & backup puts the backup buttons first, and Reset today (now with Undo) and Reset schedules move into Start over. Nothing was removed, and sync works the same."},
+  {v:'2026.12.11-z', note:"TIDIER SETTINGS, IN THE AURORA LOOK. Settings now wears the same glass and sky colours as Today, and is three short groups: Every day (Review, Grades, Pre-med hours, Streak & history), Your routine (Show optional steps, Full schedule, Reminders, Products) and Setup, which folds away (Sync, School feeds, Overdue nudges, Shortcuts & widget, Phone timers, Day ends at). If sync breaks, a red card says so at the top of Settings. Page by page: Review splits what went late this fortnight from the long tail and has a Done on every row (with Undo). Grades opens on a strip with every course’s letter. Pre-med hours puts Log time first and each category on one line with a + for quick amounts. Full schedule shows the week as a readable day list on a phone and opens on what is due. Products are one line each until tapped; Product guide and Monthly cost are tabs inside Products, the guide opens one product at a time and Cost leads with your monthly total. Sync folds the URL, secret and repair buttons away once it works. Canvas and Learning Suite share one School feeds page. The Shortcut recipes are one card each with the widget first, with Copy widget script on the widget card; the timer recipe sits with Phone timers. About & backup puts the backup buttons first, and Reset today (now with Undo) and Reset schedules move into Start over. Nothing was removed, and sync works the same."},
+  {v:'2026.12.11-y', note:"NOTHING DUE HIDES OFF THE DATE LIST. Every repeating extra now sits on Lists \u203a By date on its day by default. Before, only the ones you had tapped plan on showed there, and the rest (sheets, towel, pillowcase, desk wipe, AirPods, flashcards, week review\u2026) lived only in the board's Extras, so they went unseen. For the first week each one that came over this way wears a small new here tag. Swipe left \u203a Hide (or tap planned on the board row) to take one off for good. Scheduled steps still opt in with plan, and Someday ideas still never get a day until you give them one. EACH DAY READS OPEN WORK FIRST: done rows fold into one \u2713 N done line at the bottom of their day instead of sitting on top struck through (a row you just ticked stays put until the list next redraws), and on days after today the repeating chores fold into one Chores line so coursework and one-offs read first. Today and Late never fold chores. Tap a fold to open it; it remembers. Course filters count inside the folds."},
   {v:'2026.12.11-w', note:"WIDGET TAPS TICK ONE STEP. Tapping Contacts on the iPhone widget used to tick the whole Wake-up bundle (Contacts, Weigh in, Socks on, Water), with estimated times for all but the last. Now a widget tap ticks only the step you tapped, at the time you tapped it. The bundle still works in the app and from the Tick next step Shortcut. Also on the widget: once a step is past due it says late instead of running a timer that counts up, it asks iOS to redraw right when the step on top falls due, and a step you tapped stays hidden even if the widget redraws from an older copy. Worker update; Copy widget script again for the widget part."},
   {v:'2026.12.11-v', note:"THE SHORTCUTS ARE BACK. Under Settings \u203a Alerts & timers, the The Shortcuts row (the setup recipes and the Copy widget script button) was hidden by a drawer style, so there was no way to open it. It shows again at the bottom of Alerts & timers."},
   {v:'2026.12.11-u', note:"A FULLER IPHONE WIDGET. The medium Scriptable widget now shows the step you are on with its live countdown, the next four steps (each one ticks that exact step when tapped), how far through this block you are and your pace, plus your streak, extras, school and steps done, with glowing icons over a sky that has soft light in it. Tapping a step runs the widget's script in Scriptable, which ticks it on your sync Worker at the time you tapped, so the Tick next step Shortcut is no longer needed for the widget. Copy widget script again to get the new version. The Worker needs this update too (it deploys from main)."},
@@ -17750,7 +17842,7 @@ function eodPaint(){
 </script>
 <style id="settings-aurora-css">
 /* ============================================================
-   SETTINGS IN THE AURORA LOOK (2026.12.11-x). Settings was still the old flat
+   SETTINGS IN THE AURORA LOOK (2026.12.11-z). Settings was still the old flat
    Instrument panel. It now sits on its own dimmed aurora in the block's
    colours, with the same faux-glass cards, Bricolage headlines, JetBrains
    Mono eyebrows in the block accent, and the gradient button for each page's
@@ -17824,7 +17916,7 @@ function eodPaint(){
 #setwrap .hmc.l3{background:color-mix(in srgb,var(--acc) 70%,transparent);}
 #setwrap .hmc.l4{background:linear-gradient(135deg,var(--g1),var(--g2) 55%,var(--g3));}
 #setwrap .hmc.today{box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.85);}
-/* ---- page-level layouts (2026.12.11-x) ---- */
+/* ---- page-level layouts (2026.12.11-z) ---- */
 #setwrap .setwarn{display:block;width:100%;text-align:left;margin:0 0 18px;padding:14px 16px;border-radius:20px;border:1px solid rgba(255,138,122,.45);
   background:linear-gradient(160deg,rgba(255,107,94,.22),rgba(255,107,94,.06));color:var(--ink);font:inherit;cursor:pointer;}
 #setwrap .setwarn b{display:block;font-size:16px;color:#FFD2CA;}
