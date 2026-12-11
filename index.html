@@ -1761,6 +1761,22 @@ body.set-open{overflow:hidden;}
 #setbody .shelfnote:first-child{margin-top:0;font-size:14px;line-height:1.55;color:var(--dim);}
 #setbody .foot{margin:0;padding:0;border:0;font-size:14px;line-height:1.6;color:var(--dim);}
 #setbody .slot,#setbody .lrow{margin-top:14px;}
+/* Settings cleanup (2026.12.11-v) */
+.setfold .setfoldrow .setl{color:var(--dim);}
+.setfold.open .setfoldrow .setchev{transform:rotate(180deg);}
+.setfold .setfoldrow .setchev{transition:transform .25s var(--ease);}
+.prodtabs{display:flex;gap:0;background:rgba(255,255,255,.06);border-radius:12px;padding:3px;margin:0 0 16px;}
+.prodtabs[hidden]{display:none;}
+.prodtabs button{flex:1;min-height:36px;border:0;border-radius:9px;background:transparent;color:var(--dim);font:inherit;font-size:14px;cursor:pointer;}
+.prodtabs button[aria-selected="true"]{background:rgba(255,255,255,.12);color:var(--ink);font-weight:600;}
+#setbody #shortcuts .arecipe{margin-top:0;padding-top:0;border-top:0;}
+#setbody #about .footbtns{margin-top:0;}
+#setbody #about #snaps,#setbody #about #backup{margin-top:14px;}
+#setbody .abbuild{margin:22px 0 0;padding-top:16px;border-top:1px solid var(--hair);}
+#setbody .whatsnew{display:block;font-size:13.5px;}
+#setbody .whatsnew .histbtn{display:block;margin-top:10px;}
+#setbody .abhow{margin-top:22px;}
+#setbody #nudges .anudge>h3{display:none;}
 /* toasts must show over settings and the select bar too */
 #toast{z-index:120;}
 body.set-open #toast{bottom:calc(24px + env(safe-area-inset-bottom));}
@@ -3010,6 +3026,7 @@ html.g-open .dockin{animation:g-open-dock .5s cubic-bezier(.2,.8,.2,1) .3s both}
        ============================================================ -->
   <div id="drawer">
     <nav id="drawtabs" role="tablist" aria-label="Sections"></nav>
+    <div id="prodtabs" class="prodtabs" role="tablist" aria-label="Products" hidden></div>
 
   <section id="review">
     <div class="shelfhead" id="reviewhead" role="button" tabindex="0" aria-expanded="false">
@@ -3024,10 +3041,26 @@ html.g-open .dockin{animation:g-open-dock .5s cubic-bezier(.2,.8,.2,1) .3s both}
 
   <section id="alerts">
     <div class="shelfhead" id="alertshead" role="button" tabindex="0" aria-expanded="false">
-      <h2>Alerts &amp; timers</h2><span class="caret">Open</span>
+      <h2>Reminders</h2><span class="caret">Open</span>
     </div>
     <div class="shelfbody">
-      <p class="shelfnote">This page cannot notify you. A browser tab has no access to Reminders, Calendar or the Clock, and on iOS its timers stop running the moment you switch apps or lock the phone \u2014 so a dwell that finishes while you are elsewhere rings late, when you come back, or not at all. Everything below hands off to iOS instead of pretending otherwise. The one exception is overdue nudges, which come from your sync Worker rather than this page, so they arrive with the app closed.</p>
+      <p class="shelfnote">Clock times you put on steps, like taking the trash out by 6pm. This page cannot notify you: a browser tab has no access to Reminders, Calendar or the Clock. The <b>Protocol Reminders</b> Shortcut (Setup › Shortcuts &amp; widget) reads this list each morning and writes a real Reminder for each one.</p>
+      <div id="alertlist"></div>
+      <div class="apick">
+        <div class="lrow"><span class="lbl">Add</span>
+          <select class="lmode apsel" id="apickid"></select>
+          <input type="time" class="atime-in" id="apicktime">
+          <button id="apickgo">Set</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="nudges">
+    <div class="shelfhead" id="nudgeshead" role="button" tabindex="0" aria-expanded="false">
+      <h2>Overdue nudges</h2><span class="caret">Open</span>
+    </div>
+    <div class="shelfbody">
       <div class="ahand anudge" id="nudgebox">
         <h3>Overdue nudges</h3>
         <p class="hint">When the step you are on is a few minutes past its done-by time and still unticked, your phone buzzes: <i>Brush was due 7:52am</i>. Tap it to open Protocol. Nothing comes before your day (or a block) has started, and only one step is ever nudged at a time.</p>
@@ -3038,17 +3071,18 @@ html.g-open .dockin{animation:g-open-dock .5s cubic-bezier(.2,.8,.2,1) .3s both}
           <label class="app">then<select class="lmode" id="nudgeagain"><option value="0">no reminder</option><option value="10">again 10 min later</option><option value="15">again 15 min later</option><option value="30">again 30 min later</option></select></label>
         </div>
       </div>
-      <div id="alertlist"></div>
-      <div class="apick">
-        <div class="lrow"><span class="lbl">Add</span>
-          <select class="lmode apsel" id="apickid"></select>
-          <input type="time" class="atime-in" id="apicktime">
-          <button id="apickgo">Set</button>
-        </div>
-      </div>
+    </div>
+  </section>
+
+  <section id="timers">
+    <div class="shelfhead" id="timershead" role="button" tabindex="0" aria-expanded="false">
+      <h2>Phone timers</h2><span class="caret">Open</span>
+    </div>
+    <div class="shelfbody">
+      <p class="shelfnote">On iOS a web page’s timers stop the moment you switch apps or lock the phone, so a dwell that finishes while you are elsewhere rings late or not at all. This hands the timer to the Clock app instead.</p>
       <div class="ahand">
         <h3>Hand timers to the Clock</h3>
-        <p class="hint">With this on, starting a dwell here also starts a real timer on your phone, so it rings on the lock screen whether or not you are looking at this page. It needs a Shortcut to receive the duration \u2014 the recipe is below.</p>
+        <p class="hint">With this on, starting a dwell here also starts a real timer on your phone, so it rings on the lock screen whether or not you are looking at this page. It needs a Shortcut to receive the duration — the recipe is under Setup › Shortcuts &amp; widget.</p>
         <div class="lrow"><label class="app"><input type="checkbox" id="handon">Also start a phone timer</label></div>
         <div class="lrow"><span class="lbl">Shortcut</span>
           <input class="name" type="text" id="handname" placeholder="Protocol Timer" autocapitalize="off" autocorrect="off" spellcheck="false">
@@ -3060,15 +3094,20 @@ html.g-open .dockin{animation:g-open-dock .5s cubic-bezier(.2,.8,.2,1) .3s both}
           <input class="name" type="number" min="1" step="1" id="handmins" placeholder="Minutes">
           <button id="handgo">Start phone timer</button>
         </div>
-        <p class="hint">The one-off is for anything not on the board \u2014 laundry, a rest between sets, something in the oven. It goes straight to the Clock and never touches this page.</p>
+        <p class="hint">The one-off is for anything not on the board — laundry, a rest between sets, something in the oven. It goes straight to the Clock and never touches this page.</p>
       </div>
-      <div class="arecipe">
-        <div class="shelfhead" id="rechead" role="button" tabindex="0" aria-expanded="false">
-          <h3>The Shortcuts</h3><span class="caret">Open</span>
-        </div>
+    </div>
+  </section>
+
+  <section id="shortcuts">
+    <div class="shelfhead" id="shortcutshead" role="button" tabindex="0" aria-expanded="false">
+      <h2>Shortcuts &amp; widget</h2><span class="caret">Open</span>
+    </div>
+    <div class="shelfbody">
+      <div class="arecipe open">
         <div class="recbody" id="recbody">
           <p class="hint"><b>1. Protocol Timer</b> — receives a duration from this page and starts a real timer.<br>
-          New Shortcut, named exactly what you put in the Shortcut box above. One action: <b>Start Timer</b>. Set the unit to <b>seconds</b> and tap the number field, then pick the <b>Shortcut Input</b> variable. That is the whole thing. Test it by turning the toggle on and tapping any dial on the board.</p>
+          New Shortcut, named exactly what you put in the Shortcut box under Setup › Phone timers. One action: <b>Start Timer</b>. Set the unit to <b>seconds</b> and tap the number field, then pick the <b>Shortcut Input</b> variable. That is the whole thing. Test it by turning Phone timers on and tapping any dial on the board.</p>
           <p class="hint"><b>2. Protocol Reminders</b> — writes your alerts into Reminders each morning, and tells you what the day holds.<br>
           Actions in order: <b>Get Contents of URL</b> pointed at your sync URL, with method GET and a header <b>x-sync-key</b> set to your sync key (both are on the Sync tab). Then <b>Get Dictionary Value</b>, key <b>summary</b>, and from that another <b>Get Dictionary Value</b>, key <b>alerts</b> — they sit inside the summary, not at the top. Then <b>Repeat with Each</b>. Inside the repeat: <b>Get Dictionary Value</b> key <b>l</b> from Repeat Item for the title, <b>Get Dictionary Value</b> key <b>atPretty</b> from Repeat Item, then <b>Text</b> reading <b>Today at</b> followed by that value, then <b>Get Dates from Input</b>, then <b>Add New Reminder</b> with the title and that date as the alert. End Repeat.<br>
           <b>The morning line:</b> after End Repeat, <b>Format Date</b> on Current Date with a custom format of <b>yyyy-MM-dd</b>. Then <b>Get Dictionary Value</b> key <b>briefs</b> from the summary, then <b>Get Dictionary Value</b> with the formatted date as the key. Then <b>If</b> it has any value, <b>Show Notification</b> with it. You get something like “Today: 3 assignments, 1 task due. Coming up: Exam 2 Wednesday.”<br>
@@ -3081,7 +3120,8 @@ html.g-open .dockin{animation:g-open-dock .5s cubic-bezier(.2,.8,.2,1) .3s both}
           Put it anywhere: Settings › Accessibility › Touch › <b>Back Tap</b> › Double Tap; a Lock Screen button (long-press the Lock Screen › Customize › Lock Screen › tap a bottom corner › Shortcut); Control Center; the Action Button; a Shortcuts widget on the Home Screen; or “Hey Siri, Tick next step”. A copy with <b>/tick/undo</b> in place of /tick takes the last one back until this app has picked it up. Ticks wait on the Worker and land here at the time you tapped, as real ticks that count toward your pace.</p>
           <p class="hint"><b>5. Up Next widget</b> — your next steps, their done-by times and live countdowns on the Home Screen and Lock Screen, through the free <b>Scriptable</b> app.<br>
           Install Scriptable from the App Store. Tap <button type="button" class="ghost" id="scrcopy">Copy widget script</button> (it already has your sync URL and key in it), open Scriptable, tap <b>+</b>, paste, and name it <b>Protocol</b>. Run it once to see a preview. Then long-press the Home Screen › Edit › Add Widget › Scriptable, pick a size, tap the new widget › Script › <b>Protocol</b>. On the medium size, tap any step to tick that step (Scriptable opens for a moment to send it); on the large size the ✓ runs Tick next step; to make a small one tick when tapped, set its Parameter to <b>tick</b>. Lock Screen widgets work the same way, in one tint. iOS redraws widgets every few minutes, so a tick can take a moment to show; the countdowns run on their own.</p>
-          <p class="hint">Alerts here are a published list, not a live connection. Change a time and the Shortcut picks it up the next morning — or run it by hand to see it now.</p>
+          <p class="hint">Reminders are a published list, not a live connection. Change a time and the Shortcut picks it up the next morning — or run it by hand to see it now.</p>
+        </div>
       </div>
     </div>
   </section>
@@ -7052,7 +7092,7 @@ function paintAlerts(){
           `<span class="atime">${esc(prettyTime(a.at))}</span>`+
           `<span class="alab">${esc(a.l)}</span>`+
           `<button class="adrop" data-adrop="${esc(a.id)}">Remove</button></div>`).join('')+`</div>`+
-        `<p class="hint">These are published to the widget feed. The Shortcut under Guide reads them once each morning and writes a Reminder for each one \u2014 this page is not what makes them fire.</p>`
+        `<p class="hint">These are published to the widget feed. The Protocol Reminders Shortcut (Setup \u203a Shortcuts & widget) reads them once each morning and writes a Reminder for each one \u2014 this page is not what makes them fire.</p>`
       : `<p class="hint">Nothing set. Open any row on the board, expand its description, and use <b>Remind me at</b> to put a time on it. Good candidates are the ones with a real clock time rather than a place in the order: weighing in, the water and food cutoffs, lights out.</p>`;
   }
   /* Options come from the rows actually on the board today, plus anything that
@@ -13178,7 +13218,8 @@ histhead.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preve
    permanently hidden, which was work nobody could see. */
 const PANEL_PAINT={ alerts:()=>paintAlerts(), hist:()=>{ paintHist(); try{ paintSkips(); }catch(e){} }, money:()=>paintMoney(),
                     guide:()=>paintGuide(), plan:()=>paintSchedule(),
-                    review:()=>paintReview(), grades:()=>paintGrades(), hours:()=>paintHours(), canvas:()=>paintCanvas(), lsuite:()=>paintLS(), shelf:()=>{}, sync:()=>{}, about:()=>{} };
+                    review:()=>paintReview(), grades:()=>paintGrades(), hours:()=>paintHours(), canvas:()=>paintCanvas(), lsuite:()=>paintLS(), shelf:()=>{}, sync:()=>{}, about:()=>{},
+                    nudges:()=>{ try{ nudgePaint(); }catch(e){} }, timers:()=>paintAlerts(), shortcuts:()=>{ try{ scrFetch().catch(()=>{}); }catch(e){} } };
 function setPanel(id,force){
   const sec=document.getElementById(id); if(!sec) return;
   const open=force!==undefined?force:!sec.classList.contains('open');
@@ -13194,6 +13235,9 @@ const DRAWTABS=[
   {id:'hours',  label:'Pre-med hours', open:f=>setPanel('hours',f)},
   {id:'canvas', label:'Canvas',   open:f=>setPanel('canvas',f)},
   {id:'lsuite', label:'Learning Suite', open:f=>setPanel('lsuite',f)},
+  {id:'nudges', label:'Nudges',   open:f=>setPanel('nudges',f)},
+  {id:'timers', label:'Phone timers', open:f=>setPanel('timers',f)},
+  {id:'shortcuts', label:'Shortcuts', open:f=>setPanel('shortcuts',f)},
   {id:'hist',   label:'Streak',   open:f=>toggleH(f)},
   {id:'plan',   label:'Schedule', open:f=>toggleP(f)},
   {id:'money',  label:'Cost',     open:f=>toggleMoney(f)},
@@ -13306,38 +13350,69 @@ document.getElementById('histcopy').addEventListener('click',()=>{
 /* =========================================================
    THE SETTINGS SCREEN.
    ========================================================= */
+/* Three groups by how often you open them: every day, the routine itself, and
+   Setup, the pages you visit once (sync, school feeds, nudges, Shortcuts).
+   Setup folds away; its folded row carries the worst status inside it, so a
+   broken sync still shows in red without unfolding. */
 const SETGROUPS=[
-  ['Your days',[['review','Review'],['hist','Streak & history'],['alerts','Alerts & timers'],['grades','Grades'],['hours','Pre-med hours'],['canvas','Canvas'],['lsuite','Learning Suite']]],
-  ['The protocol',[['@opt','Show optional steps'],['plan','Full schedule'],['shelf','Products'],['guide','Product guide'],['money','Monthly cost']]],
-  ['This device',[['sync','Sync'],['about','About & backup']]]
+  ['Every day',[['review','Review'],['grades','Grades'],['hours','Pre-med hours'],['hist','Streak & history']]],
+  ['Your routine',[['@opt','Show optional steps'],['plan','Full schedule'],['alerts','Reminders'],['shelf','Products']]],
+  ['@setup',[['sync','Sync'],['canvas','Canvas'],['lsuite','Learning Suite'],['nudges','Overdue nudges'],['shortcuts','Shortcuts & widget'],['timers','Phone timers']]],
+  ['',[['about','About & backup']]]
 ];
-const SETTITLE={grades:'Grades',hours:'Pre-med hours',canvas:'Canvas',lsuite:'Learning Suite',review:'Review',hist:'Streak & history',alerts:'Alerts & timers',plan:'Full schedule',
-  shelf:'Products',guide:'Product guide',money:'Monthly cost',sync:'Sync',about:'About & backup'};
+const SETTITLE={grades:'Grades',hours:'Pre-med hours',canvas:'Canvas',lsuite:'Learning Suite',review:'Review',hist:'Streak & history',alerts:'Reminders',plan:'Full schedule',
+  shelf:'Products',guide:'Products',money:'Products',sync:'Sync',about:'About & backup',nudges:'Overdue nudges',timers:'Phone timers',shortcuts:'Shortcuts & widget'};
+/* Product guide and Monthly cost are tabs of Products, not rows of their own. */
+const PRODTABS=[['shelf','Yours'],['guide','What they are'],['money','Cost']];
 function setSub(id){
   try{
-    if(id==='review'){ const n=reviewItems().length; return n?`<em class="hot">${n} overdue</em>`:'Nothing overdue'; }
-    if(id==='hist') return `${S.streak||0} day run`;
+    if(id==='review'){ const n=reviewItems().length; return n?`<em class="hot">${n} overdue</em>`:'All clear'; }
+    if(id==='hist'){ const n=S.streak||0; return n+(n===1?' day':' days'); }
     if(id==='sync'){ const say=(SYNCSAY[SYNCST.k]||SYNCSAY.err)[0], last=syncLastOk();
       if(SYNCST.k==='ok') return esc(last?'Synced '+syncAgo(last):say);
       return /wrong|err|guard|unreachable/.test(SYNCST.k)?`<em class="hot">${esc(say)}</em>`:esc(say); }
     if(id==='about') return esc(BUILD);
     if(id==='hours'){ let m=0; hrState().log.forEach(e=>{ m+=e.m; }); return m?esc(hrText(m)):''; }
-    if(id==='grades'){ const n=grState().rows.filter(r=>r.got!=null).length; return n?n+' scored':''; }
+    if(id==='grades'){ const c={}; grState().rows.forEach(r=>{ if(r.got!=null) c[r.lid]=1; }); const n=Object.keys(c).length; return n?n+(n===1?' course':' courses'):''; }
     if(id==='canvas') return cvSub();
     if(id==='lsuite') return lsSub();
-    if(id==='money'){ const m=document.getElementById('mtotal'); return m?esc(m.textContent)+'/mo':''; }
+    if(id==='alerts'){ const n=alertList().length; return n?n+' set':'None'; }
+    if(id==='plan'){ const all=SCHEDALL(); const n=all.filter(r=>dueToday(r)&&!unstarted(r)).length; return n?n+' due':''; }
+    if(id==='shelf'){ const m=document.getElementById('mtotal'); return m?esc(m.textContent)+'/mo':''; }
+    if(id==='nudges'){ const c=nudgeCfg(); return (c.on && syncCfg().url) ? c.grace+' min late' : 'Off'; }
+    if(id==='timers') return handCfg().on?'On':'Off';
   }catch(e){}
   return '';
 }
+function setFoldOpen(){ try{ return localStorage.getItem('protoSetupOpen')==='1'; }catch(e){ return false; } }
+function setRow(id,l){
+  return id==='@opt'
+    ? `<button class="setrow" type="button" data-setopt role="switch" aria-checked="${!S.hideopt}"><span class="setl">${esc(l)}</span>`+
+      `<span class="setsw${S.hideopt?'':' on'}"><i></i></span></button>`
+    : `<button class="setrow" type="button" data-setgo="${id}"><span class="setl">${esc(l)}</span>`+
+      `<span class="sets">${setSub(id)}</span><svg class="setchev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>`;
+}
 function paintSettings(){
   const m=document.getElementById('setlist'); if(!m) return;
-  m.innerHTML=SETGROUPS.map(([g,rows])=>`<div class="setgroup"><div class="setgh">${esc(g)}</div><div class="setcard">`+
-    rows.map(([id,l])=>id==='@opt'
-      ? `<button class="setrow" type="button" data-setopt role="switch" aria-checked="${!S.hideopt}"><span class="setl">${esc(l)}</span>`+
-        `<span class="setsw${S.hideopt?'':' on'}"><i></i></span></button>`
-      : `<button class="setrow" type="button" data-setgo="${id}"><span class="setl">${esc(l)}</span>`+
-      `<span class="sets">${setSub(id)}</span><svg class="setchev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>`).join('')+
-    `</div></div>`).join('');
+  m.innerHTML=SETGROUPS.map(([g,rows])=>{
+    if(g==='@setup'){
+      const open=setFoldOpen();
+      /* folded: the sync status, or the first setup row that needs you */
+      let v=setSub('sync');
+      for(const [id] of rows){ const x=setSub(id); if(/class="hot"/.test(x)){ v=x; break; } }
+      return `<div class="setgroup setfold${open?' open':''}"><div class="setgh">Setup</div><div class="setcard">`+
+        `<button class="setrow setfoldrow" type="button" data-setfold aria-expanded="${open}"><span class="setl">${open?'Hide setup':'Show setup'}</span>`+
+        `<span class="sets">${open?'':v}</span><svg class="setchev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>`+
+        (open?rows.map(([id,l])=>setRow(id,l)).join(''):'')+`</div></div>`;
+    }
+    return `<div class="setgroup">${g?`<div class="setgh">${esc(g)}</div>`:''}<div class="setcard">`+rows.map(([id,l])=>setRow(id,l)).join('')+`</div></div>`;
+  }).join('');
+}
+function paintProdTabs(id){
+  const bar=document.getElementById('prodtabs'); if(!bar) return;
+  const on=PRODTABS.some(t=>t[0]===id);
+  bar.hidden=!on;
+  if(on) bar.innerHTML=PRODTABS.map(([t,l])=>`<button type="button" role="tab" data-prodtab="${t}" aria-selected="${t===id}">${esc(l)}</button>`).join('');
 }
 function setMount(){
   /* once: the drawer and the old footer move into the settings page */
@@ -13348,6 +13423,27 @@ function setMount(){
     const sec=document.createElement('section'); sec.id='about';
     const sb=document.createElement('div'); sb.className='shelfbody';
     sec.appendChild(sb); sb.appendChild(foot); dr.appendChild(sec);
+    /* About & backup reads in the order you need it: the backup buttons, then
+       which build this is and what is new, then how the app works, folded. */
+    try{
+      const kids=[...foot.childNodes], bi=kids.findIndex(n=>n.nodeName==='B' && /^Build/.test(n.textContent));
+      const wn=foot.querySelector('.whatsnew');
+      if(bi>0 && wn){
+        const how=document.createElement('details'); how.className='setnote abhow';
+        const su=document.createElement('summary'); su.textContent='How the app works'; how.appendChild(su);
+        const hp=document.createElement('p'); hp.className='shelfnote'; how.appendChild(hp);
+        kids.slice(0,bi).forEach(n=>hp.appendChild(n));
+        while(hp.lastChild && (hp.lastChild.nodeName==='BR' || (hp.lastChild.nodeType===3 && !hp.lastChild.textContent.trim()))) hp.removeChild(hp.lastChild);
+        const bl=document.createElement('p'); bl.className='abbuild';
+        for(let n=kids[bi]; n && n!==wn; ){ const nx=n.nextSibling; bl.appendChild(n); n=nx; }
+        const btns=foot.querySelector('.footbtns'), snaps=document.getElementById('snaps'), bk=document.getElementById('backup');
+        if(btns) foot.insertBefore(btns,foot.firstChild);
+        if(snaps) btns.after(snaps); if(bk) (snaps||btns).after(bk);
+        (bk||snaps||btns).after(bl); bl.after(wn);
+        const hl=document.getElementById('histlist'); if(hl) wn.after(hl);
+        foot.appendChild(how);
+      }
+    }catch(e){}
   }
   body.appendChild(dr);
   /* The explanations at the top of each page are worth having and not worth
@@ -13373,7 +13469,7 @@ function openSettings(id){
 }
 function setGo(id){
   const w=document.getElementById('setwrap');
-  applyDrawer(id); save(S);
+  applyDrawer(id); save(S); paintProdTabs(id);
   document.getElementById('setptitle').textContent=SETTITLE[id]||'';
   const pg=document.getElementById('setpage'); pg.scrollTop=0;
   w.classList.add('deep');
@@ -13416,8 +13512,10 @@ function closeSettings(){
 function setReveal(el){ if(el && el.scrollIntoView) setTimeout(()=>el.scrollIntoView({behavior:'smooth',block:'center'}),380); }
 document.getElementById('setlist').addEventListener('click',e=>{
   if(e.target.closest('[data-setopt]')){ S.hideopt=!S.hideopt; save(S); paintOpt(); paintSettings(); return; }
+  if(e.target.closest('[data-setfold]')){ try{ localStorage.setItem('protoSetupOpen',setFoldOpen()?'0':'1'); }catch(x){} paintSettings(); return; }
   const b=e.target.closest('[data-setgo]'); if(b) setGo(b.dataset.setgo);
 });
+document.getElementById('prodtabs').addEventListener('click',e=>{ const b=e.target.closest('[data-prodtab]'); if(b) setGo(b.dataset.prodtab); });
 document.getElementById('setbackbtn').addEventListener('click',setBack);
 document.getElementById('setclose').addEventListener('click',closeSettings);
 document.getElementById('setclose2').addEventListener('click',closeSettings);
@@ -15627,6 +15725,7 @@ setInterval(snapTake,3600e3);
    rather than presenting a guess as a date. The letter on 09.15-a is order
    only; whether other builds preceded it that day is also not recorded. */
 const CHANGELOG=[
+  {v:'2026.12.11-v', note:"TIDIER SETTINGS. Settings now has three short groups: Every day (Review, Grades, Pre-med hours, Streak & history), Your routine (Show optional steps, Full schedule, Reminders, Products) and Setup, which folds away and holds Sync, Canvas, Learning Suite, Overdue nudges, Shortcuts & widget and Phone timers. If sync or a school feed needs you, the folded Setup row shows it in red. Alerts & timers is split: your reminder times are Reminders, and nudges, phone timers and the Shortcut recipes have their own pages. The Shortcut recipes and Copy widget script could not be opened from Settings before; they now have their own page under Setup. Product guide and Monthly cost are tabs inside Products. Every row shows one short value on the right. About & backup puts the backup buttons first. Nothing was removed, and sync works the same."},
   {v:'2026.12.11-u', note:"A FULLER IPHONE WIDGET. The medium Scriptable widget now shows the step you are on with its live countdown, the next four steps (each one ticks that exact step when tapped), how far through this block you are and your pace, plus your streak, extras, school and steps done, with glowing icons over a sky that has soft light in it. Tapping a step runs the widget's script in Scriptable, which ticks it on your sync Worker at the time you tapped, so the Tick next step Shortcut is no longer needed for the widget. Copy widget script again to get the new version. The Worker needs this update too (it deploys from main)."},
   {v:'2026.12.11-t', note:'App shortcuts: right-click Protocol on the Windows taskbar (or long-press its icon on Android) to jump straight to Grades, Streak & history, or Plan the week. Edge picks up the new menu the next time it refreshes the app, which can take a day or a reinstall.'},
   {v:'2026.12.11-s', note:'Ticking is a little quicker: the clock times on the board (done-by times, the pace strip, Focus) are written with one shared formatter instead of a new one each time. They read exactly the same.'},
