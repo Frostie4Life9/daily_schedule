@@ -12875,6 +12875,29 @@ const RUNTIMERS=new Proxy((function(){
   set(t,k,v){ t[k]=v; try{ localStorage.setItem(TIMERKEY,JSON.stringify(t)); }catch(e){} return true; },
   deleteProperty(t,k){ delete t[k]; try{ localStorage.setItem(TIMERKEY,JSON.stringify(t)); }catch(e){} return true; }
 });
+/* KEEP THE SCREEN ON WHILE A TIMER RUNS. A 90-second shampoo dwell is
+   exactly long enough for an iPhone on a short auto-lock to go dark, and a
+   locked page stops counting on screen. While any dwell timer is running,
+   Protocol holds a screen wake lock (Safari 16.4+, Chrome, Edge); it lets go
+   the moment none is. The system drops the lock whenever the app is hidden,
+   so it is taken again on return if a timer is still going. */
+(function(){
+  if(!('wakeLock' in navigator)) return;
+  let lock=null, asking=false;
+  const need=()=>{ const now=Date.now(); try{ return Object.keys(RUNTIMERS).some(k=>+RUNTIMERS[k]>now) || !!document.querySelector('.step.running'); }catch(e){ return false; } };
+  function sync(){
+    const want=need() && document.visibilityState==='visible';
+    if(want && !lock && !asking){
+      asking=true;
+      navigator.wakeLock.request('screen').then(l=>{ lock=l; l.addEventListener('release',()=>{ if(lock===l) lock=null; }); })
+        .catch(()=>{}).then(()=>{ asking=false; });
+    }else if(!want && lock){ const l=lock; lock=null; l.release().catch(()=>{}); }
+  }
+  window.wakeSync=sync;
+  setInterval(sync,1000);
+  document.addEventListener('visibilitychange',sync);
+  document.addEventListener('click',()=>setTimeout(sync,50),true);
+})();
 
 
 /* =========================================================
@@ -15188,6 +15211,7 @@ document.getElementById('bkrestore').addEventListener('click',()=>{
    rather than presenting a guess as a date. The letter on 09.15-a is order
    only; whether other builds preceded it that day is also not recorded. */
 const CHANGELOG=[
+  {v:'2026.12.11-o', note:"SCREEN STAYS ON FOR TIMERS. While a dwell timer is running (shampoo, conditioner, deodorant set and the rest), your phone no longer dims and locks partway through, so the countdown stays in front of you. It lets the screen sleep again as soon as no timer is running."},
   {v:'2026.12.11-g', note:"SCROLLING NO LONGER GETS STUCK. Closing a sheet while Settings was open, or closing one and opening it again quickly, could leave the page locked with nothing on screen, so it would not scroll until you reloaded. The lock now follows the sheets themselves: it is on while one is up and comes off once none is showing."},
   {v:'2026.12.11-f', note:"TICK NEXT STEP AND AN IPHONE WIDGET. A new Shortcut, Tick next step, ticks whatever is on top of Up Next without opening Protocol, at the exact moment you tap, and shows a banner like \u201cFloss done. Next: Mouthwash by 7:54am\u201d. Put it on Back Tap, a Lock Screen button, Control Center, the Action Button, a Home Screen Shortcuts widget or Siri. The tick waits on your sync Worker and lands here the next time Protocol opens (or within a minute if it is open), as a real tick that counts toward your pace, not a guess. Ticking the first step of Wake-up or Touch-up ticks the whole bundle, as it does here. A second Shortcut on /tick/undo takes the last one back. Also new: an Up Next widget for the Home Screen and Lock Screen through the free Scriptable app, in the aurora colours, with the next steps, their done-by times and live countdowns, and a \u2713 that runs Tick next step. Setup for both is under Settings \u203a Alerts & timers \u203a The Shortcuts, where Copy widget script fills in your sync details. The Worker needs this update (it deploys from main)."},
   {v:'2026.12.11-e', note:"PULL WORKS ON A FRESH BROWSER. A new browser copy of Protocol is newer by the clock, so Pull tried to send it up, and the server (rightly) refused it, leaving Pull stuck on Server has more data. Now when that happens the browser takes your synced data instead. Undo last pull still brings back what it had."},
