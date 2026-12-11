@@ -9129,6 +9129,77 @@ document.addEventListener('click',e=>{
 
 /* ---- the Grades settings page ---- */
 const GROPEN=new Set();
+/* WHAT DO I NEED ON THE FINAL. One line on each course card, no taps: the
+   score on the final that keeps (or gets) the course's target letter, worked
+   out by grSolve with the course's real weights and drop rules. Only the work
+   already graded counts besides the final; other upcoming work is left out,
+   the same as Solve with everything else blank. The final is the upcoming
+   row named like one ("Final Exam", "Final", or in a group called Final). */
+function grFinalRow(lid){
+  const up=grState().rows.filter(r=>r.lid===lid && r.got==null && !r.xc && r.pts>0);
+  let best=null, bs=0;
+  up.forEach(r=>{
+    const t=String(r.text||''), g=String(r.grp||'');
+    let sc=0;
+    if(/\bfinal\s*exam/i.test(t)) sc=4;
+    else if(/^\s*final\b|\bfinal\s*$/i.test(t) && !/activit|project|reflect|survey|paper|presentation/i.test(t)) sc=3;
+    else if(/^\s*finals?(\s*exams?)?\s*$/i.test(g)) sc=2;
+    else if(/\bfinal\b/i.test(t) && !/activit|project|reflect|survey|paper|presentation|review/i.test(t)) sc=1;
+    if(sc && (sc>bs || (sc===bs && r.pts>best.pts))){ best=r; bs=sc; }
+  });
+  return best;
+}
+function grFinalWhen(l,r){
+  const it=r.it?(l.items||[]).find(i=>i.id===r.it):null;
+  let d=itemDue(it), hm=itemTime(it);
+  if(!d && r.due){
+    const s=String(r.due);
+    if(/T\d\d:\d\d/.test(s) && isFinite(Date.parse(s))){ const x=new Date(s); d=isoOf(x); hm=String(x.getHours()).padStart(2,'0')+':'+String(x.getMinutes()).padStart(2,'0'); if(hm==='23:59') hm=null; }
+    else if(/^\d{4}-\d\d-\d\d/.test(s)) d=s.slice(0,10);
+  }
+  if(!d) return '';
+  const dd=dayOf(d), wd=dd.toLocaleDateString('en-US',{weekday:'short'});
+  let t='';
+  if(hm){ const [h,m]=hm.split(':').map(Number); t=' '+((h%12)||12)+(m?':'+String(m).padStart(2,'0'):'')+(h<12?' AM':' PM'); }
+  const n=keyGap(today(),d);
+  const away=n===0?'today':n===1?'tomorrow':n>1?'in '+n+' days':'';
+  return wd+' '+prettyDay(d)+t+(away?' \u00b7 '+away:'');
+}
+function grFinalLine(l,c,tg){
+  const r=grFinalRow(l.id); if(!r) return '';
+  const wi={vals:{},solve:[r.id],drop:{}};
+  const sv=grSolve(l.id,tg,wi); if(!sv) return '';
+  const tl=(GR_TARGETS.find(x=>x[1]===tg)||[tg+'%'])[0];
+  const have=c.pct!=null && c.pct>=tg-1e-9;
+  const pts=x=>Math.ceil(x/100*r.pts*10-1e-9)/10;
+  let main;
+  if(sv.kind==='secured') main=`<b>${esc(tl)}</b> is locked in, even with a 0 on it.`;
+  else if(sv.kind==='out') main=`Even 100% reaches ${esc(grPct(sv.at100))} (${esc(grLetter(sv.at100))}), short of <b>${esc(tl)}</b>.`;
+  else {
+    const p=pts(sv.x);
+    main=`You need <b>${esc(grPct(p/r.pts*100))}</b> (${esc(grFmt(p))}/${esc(grFmt(r.pts))}) to ${have?'keep':'get'} <b>${esc(tl)}</b>.`;
+  }
+  /* and the letter below, so a rough day has a known floor */
+  let floor='';
+  if(sv.kind==='out'){
+    /* out of reach: say what the final can still do */
+    for(const t2 of GR_TARGETS.filter(x=>x[1]<tg)){
+      const s2=grSolve(l.id,t2[1],wi);
+      if(s2 && s2.kind==='need'){ floor=` ${esc(grPct(pts(s2.x)/r.pts*100))} on it gets ${esc(t2[0])}.`; break; }
+      if(s2 && s2.kind==='secured'){ floor=` ${esc(t2[0])} is safe whatever happens.`; break; }
+    }
+  }
+  const lo=GR_TARGETS.find(x=>x[1]<tg);
+  if(lo && sv.kind!=='out'){
+    const s2=grSolve(l.id,lo[1],wi);
+    if(s2 && s2.kind==='need') floor=` ${esc(grPct(pts(s2.x)/r.pts*100))} still gets ${esc(lo[0])}.`;
+    else if(s2 && s2.kind==='secured' && sv.kind==='need') floor=` ${esc(lo[0])} is safe whatever happens.`;
+  }
+  const when=grFinalWhen(l,r);
+  return `<div class="grfinal${sv.kind==='out'?' out':sv.kind==='secured'?' safe':''}">`+
+    `<div class="grfh"><b>${esc(r.text)}</b>${when?`<span>${esc(when)}</span>`:''}</div>`+
+    `<p>${main}${floor}</p></div>`;
+}
 function grRowScore(r,dropped){
   if(r.got!=null && r.pts>0) return `<span class="grrs${dropped?' dr':''}">${esc(grFmt(r.got))}/${esc(grFmt(r.pts))}<i>${dropped?'dropped':r.xc?'extra credit':esc(grPct(r.got/r.pts*100))}</i></span>`;
   return `<span class="grrs up">\u2014/${esc(grFmt(r.pts||0))}<i>upcoming</i></span>`;
@@ -9167,7 +9238,7 @@ function grCardHTML(l){
   return `<div class="grc" data-grc="${esc(l.id)}">`+
     `<div class="grchead"><i class="grdot" style="background:${hex}"></i>`+
     `<div class="grname"><b>${esc(code)}</b><span>${esc(l.name)}</span></div>${big}</div>`+
-    `<div class="grsub">${sub}</div>`+syncLine+
+    `<div class="grsub">${sub}</div>`+syncLine+grFinalLine(l,c,tg)+
     `<details class="grdet" data-grk="${esc(l.id)}:s"${open('s')}><summary>Scores${rows.length?' ('+rows.length+')':''}</summary><div class="grin">${list}`+
       `<button class="reset grbtn" type="button" data-gradd="${esc(l.id)}">Add a score</button></div></details>`+
     `<details class="grdet" data-grk="${esc(l.id)}:w"${open('w')}><summary>Weights</summary><div class="grin">`+
@@ -15188,6 +15259,7 @@ document.getElementById('bkrestore').addEventListener('click',()=>{
    rather than presenting a guess as a date. The letter on 09.15-a is order
    only; whether other builds preceded it that day is also not recorded. */
 const CHANGELOG=[
+  {v:'2026.12.11-l', note:"WHAT DO I NEED ON THE FINAL. Each course in Settings > Grades now shows its final up top with the day and time, and the score you need on it to keep (or get) your target letter, with that course\u2019s real weights and dropped scores worked in, plus what still gets the letter below. No taps, no what-if to set up. It counts what is already graded and the final; other work still to come is left out."},
   {v:'2026.12.11-g', note:"SCROLLING NO LONGER GETS STUCK. Closing a sheet while Settings was open, or closing one and opening it again quickly, could leave the page locked with nothing on screen, so it would not scroll until you reloaded. The lock now follows the sheets themselves: it is on while one is up and comes off once none is showing."},
   {v:'2026.12.11-f', note:"TICK NEXT STEP AND AN IPHONE WIDGET. A new Shortcut, Tick next step, ticks whatever is on top of Up Next without opening Protocol, at the exact moment you tap, and shows a banner like \u201cFloss done. Next: Mouthwash by 7:54am\u201d. Put it on Back Tap, a Lock Screen button, Control Center, the Action Button, a Home Screen Shortcuts widget or Siri. The tick waits on your sync Worker and lands here the next time Protocol opens (or within a minute if it is open), as a real tick that counts toward your pace, not a guess. Ticking the first step of Wake-up or Touch-up ticks the whole bundle, as it does here. A second Shortcut on /tick/undo takes the last one back. Also new: an Up Next widget for the Home Screen and Lock Screen through the free Scriptable app, in the aurora colours, with the next steps, their done-by times and live countdowns, and a \u2713 that runs Tick next step. Setup for both is under Settings \u203a Alerts & timers \u203a The Shortcuts, where Copy widget script fills in your sync details. The Worker needs this update (it deploys from main)."},
   {v:'2026.12.11-e', note:"PULL WORKS ON A FRESH BROWSER. A new browser copy of Protocol is newer by the clock, so Pull tried to send it up, and the server (rightly) refused it, leaving Pull stuck on Server has more data. Now when that happens the browser takes your synced data instead. Undo last pull still brings back what it had."},
@@ -15624,6 +15696,13 @@ header.gh .title{ font-family:'Fraunces',Georgia,serif; font-style:italic; font-
 .grpaste textarea{height:auto;padding:10px 12px;line-height:1.4;resize:vertical;}
 .grpaste .grbtn{margin-bottom:12px;}
 .grsync{margin-top:-4px;color:var(--dimmer);font-size:11.5px;}
+.grfinal{margin:6px 0 10px;padding:11px 13px;border-radius:14px;background:rgba(142,162,255,.09);border:1px solid rgba(142,162,255,.28);}
+.grfinal.safe{background:rgba(94,230,176,.08);border-color:rgba(94,230,176,.3);}
+.grfinal.out{background:rgba(255,138,122,.08);border-color:rgba(255,138,122,.3);}
+.grfh{display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap;}
+.grfh b{font-size:13px;font-weight:600;color:var(--ink);}
+.grfh span{font-family:'Geist Mono',ui-monospace,monospace;font-size:11.5px;color:var(--dim);}
+.grfinal p{margin:5px 0 0;font-size:14.5px;line-height:1.45;color:var(--ink);}
 .grwi{margin:4px 0 12px;padding-top:10px;border-top:1px solid var(--hair);}
 .grwirow{display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--hair);font-size:14px;}
 .grwirow.on{color:var(--school);}
