@@ -15188,6 +15188,7 @@ document.getElementById('bkrestore').addEventListener('click',()=>{
    rather than presenting a guess as a date. The letter on 09.15-a is order
    only; whether other builds preceded it that day is also not recorded. */
 const CHANGELOG=[
+  {v:'2026.12.11-j', note:"EASIER TO HIT. Every button on an iPhone now has at least the 44-point target Apple recommends. The details arrow on each step, Remove, the small Settings buttons, the time pickers, the Undo on a toast, the Add sheet\u2019s days and the Lists filters were all smaller, some about half that. Small icons keep their look and get a bigger invisible area around them. On a keyboard, Escape now closes only the sheet in front, and it closes Bring back up in, which it ignored before."},
   {v:'2026.12.11-g', note:"SCROLLING NO LONGER GETS STUCK. Closing a sheet while Settings was open, or closing one and opening it again quickly, could leave the page locked with nothing on screen, so it would not scroll until you reloaded. The lock now follows the sheets themselves: it is on while one is up and comes off once none is showing."},
   {v:'2026.12.11-f', note:"TICK NEXT STEP AND AN IPHONE WIDGET. A new Shortcut, Tick next step, ticks whatever is on top of Up Next without opening Protocol, at the exact moment you tap, and shows a banner like \u201cFloss done. Next: Mouthwash by 7:54am\u201d. Put it on Back Tap, a Lock Screen button, Control Center, the Action Button, a Home Screen Shortcuts widget or Siri. The tick waits on your sync Worker and lands here the next time Protocol opens (or within a minute if it is open), as a real tick that counts toward your pace, not a guess. Ticking the first step of Wake-up or Touch-up ticks the whole bundle, as it does here. A second Shortcut on /tick/undo takes the last one back. Also new: an Up Next widget for the Home Screen and Lock Screen through the free Scriptable app, in the aurora colours, with the next steps, their done-by times and live countdowns, and a \u2713 that runs Tick next step. Setup for both is under Settings \u203a Alerts & timers \u203a The Shortcuts, where Copy widget script fills in your sync details. The Worker needs this update (it deploys from main)."},
   {v:'2026.12.11-e', note:"PULL WORKS ON A FRESH BROWSER. A new browser copy of Protocol is newer by the clock, so Pull tried to send it up, and the server (rightly) refused it, leaving Pull stuck on Server has more data. Now when that happens the browser takes your synced data instead. Undo last pull still brings back what it had."},
@@ -16609,6 +16610,23 @@ function dtAtClick(e){
   dtDoneAt(keys,Math.min(t,Date.now()),{est:est});
 }
 document.addEventListener('keydown',e=>{ if(e.key==='Escape') closeDoneAt(); });
+/* ESCAPE CLOSES THE TOP SHEET ONLY. Each sheet had its own Escape handler, so
+   one press closed every sheet that heard it (a step's details under "Bring
+   back up in" went, the sheet on top stayed), and "Bring back up in" only
+   listened while focus was inside it. This runs first and closes just the
+   sheet that is in front. */
+window.addEventListener('keydown',e=>{
+  if(e.key!=='Escape') return;
+  const CL={laterwrap:closeLater,sheetwrap:closeSheet,triwrap:closeTriage,planwrap:closePlan,schedwrap:closeSched,
+            addwrap:closeAdd,doneatwrap:closeDoneAt,grwrap:grSheetClose};
+  const all=[...document.querySelectorAll('.sheetwrap')];
+  const ws=all.filter(w=>!w.hidden && w.classList.contains('up') && CL[w.id]);
+  if(!ws.length) return;
+  const z=w=>+getComputedStyle(w).zIndex||0;
+  ws.sort((a,b)=>(z(b)-z(a)) || (all.indexOf(b)-all.indexOf(a)));
+  e.stopImmediatePropagation(); e.preventDefault();
+  try{ CL[ws[0].id](); }catch(x){}
+},true);
 /* entry points: the swipe tray, Up Next, select mode */
 document.addEventListener('click',e=>{
   const b=e.target.closest && e.target.closest('[data-doneat]'); if(!b) return;
@@ -16765,6 +16783,29 @@ nudgePaint();
 .anudge{margin-top:4px;}
 .anudge #nudgestate{margin-top:6px;}
 .anudge button[disabled]{opacity:.45;pointer-events:none;}
+</style>
+<style id="tap-css">
+/* TAP TARGETS. Apple's floor is 44 by 44 points. An audit of every page and
+   sheet on an iPhone 13 found 40-odd controls under it, the smallest a 21 pt
+   Remove link and the 24 pt details arrow on all 52 rows. Text buttons grow to
+   44 tall. Icon buttons that sit tight in a row keep their look and get an
+   invisible hit area around them instead, so nothing moves. Touch screens only:
+   a mouse is precise enough for the old sizes. */
+@media (pointer:coarse){
+  .reset,.hsbtn,.pchip,.vtab,.lvbtn,.lfchip,.aqchip,.aqdow,.trset,
+  #setpage summary,#nudgego,#apickgo,#handgo,#apicktime,#handname,#handmins,
+  .triage input,.trisheet input,#pq,.money button,.pmode button,.kitchen{min-height:44px;}
+  .reset{display:inline-flex;align-items:center;justify-content:center;}
+  .lrow .lmode,.lrow input.name,.ceil .cin,#money button,
+  #setpage input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]),#setpage select{min-height:44px;}
+  .ghead{min-height:44px;box-sizing:border-box;display:flex;align-items:center;}
+  .ntoggle,.unfocus,.adrop,.hrx,.tundo,.lgrip,.histbtn{position:relative;}
+  .unfocus{z-index:2;}
+  .ntoggle::before,.unfocus::before,.adrop::before,.hrx::before,.minfo::before,.tundo::before,.lgrip::before,.histbtn::before{
+    content:'';position:absolute;left:50%;top:50%;width:max(100%,44px);height:max(100%,44px);transform:translate(-50%,-50%);}
+  #handon{width:22px;height:22px;}
+  #apickgo{min-width:44px;}
+}
 </style>
 
 <script>
