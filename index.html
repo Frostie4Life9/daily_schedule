@@ -561,6 +561,20 @@ input.atime-in{background:var(--ground);border:1px solid var(--line);color:var(-
 .slot .eff{font-size:11.5px;color:var(--live);margin-top:7px;
   font-family:'Geist Mono',ui-monospace,monospace;line-height:1.5;display:none;}
 .slot .eff.on{display:block;}
+/* Sync status card: one plain-language state, the last good sync, and what to do */
+.sycard{border:1px solid var(--hair,var(--line));border-radius:16px;padding:14px 16px;margin:4px 0 14px;background:var(--card,rgba(255,255,255,.04));}
+.sycard .syst{display:flex;align-items:center;gap:10px;font-size:17px;font-weight:600;color:var(--ink);}
+.sycard .syst i{width:10px;height:10px;border-radius:50%;flex:none;background:var(--dimmer);}
+.sycard[data-k="ok"] .syst i{background:var(--done);box-shadow:0 0 0 4px rgba(94,230,176,.16);}
+.sycard[data-k="working"] .syst i{background:var(--extra);}
+.sycard[data-k="offline"] .syst i,.sycard[data-k="unreachable"] .syst i,.sycard[data-k="guard"] .syst i{background:var(--warn);}
+.sycard[data-k="wrongurl"] .syst i,.sycard[data-k="wrongkey"] .syst i,.sycard[data-k="err"] .syst i{background:var(--live);box-shadow:0 0 0 4px var(--live-soft);}
+.sycard .sylast{margin-top:6px;font-size:14px;color:var(--dim);}
+.sycard .syfix{margin-top:8px;font-size:14px;line-height:1.45;color:var(--ink);}
+.sycopy{margin:0 0 16px;}
+.sycopy p{margin:8px 2px 0;font-size:13px;line-height:1.45;color:var(--dimmer);}
+.sybtn{min-height:44px;width:100%;border-radius:12px;border:1px solid var(--line);background:rgba(255,255,255,.06);color:var(--ink);font:inherit;font-size:15px;font-weight:600;cursor:pointer;}
+.sybtn:active{transform:scale(.98);}
 
 .addlink{font-family:'Geist Mono',ui-monospace,monospace;font-size:9px;letter-spacing:.08em;
   text-transform:uppercase;background:transparent;border:1px dashed var(--line);
@@ -3170,6 +3184,11 @@ html.g-open .dockin{animation:g-open-dock .5s cubic-bezier(.2,.8,.2,1) .3s both}
     </div>
     <div class="shelfbody">
       <p class="shelfnote">Keeps this file's state on a server you own, so your streak survives a new copy of the file and your phone and desktop show the same thing. <b>Local storage stays the source of truth</b> — the server is a mirror. Lose signal and nothing breaks; it catches up when you're back.</p>
+      <div class="sycard" id="sycard" aria-live="polite"></div>
+      <div class="sycopy">
+        <button class="sybtn" id="synccopy" type="button">Copy sync settings</button>
+        <p>Makes a link with this device's URL and secret. On your other device, open the link, or paste it into Worker URL below, and it connects and pulls your data. Nothing to type, so nothing to mix up. Keep it private: it holds your secret.</p>
+      </div>
       <div class="slot">
         <label for="syncurl">Worker URL</label>
         <div class="fields"><input id="syncurl" type="url" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="https://protocol-sync.you.workers.dev"></div>
@@ -13123,8 +13142,9 @@ function setSub(id){
   try{
     if(id==='review'){ const n=reviewItems().length; return n?`<em class="hot">${n} overdue</em>`:'Nothing overdue'; }
     if(id==='hist') return `${S.streak||0} day run`;
-    if(id==='sync'){ const c=document.getElementById('syncchip'); if(!c) return '';
-      const t=esc(c.textContent.replace(/^Sync:\s*/,'')); return c.dataset.s==='err'?`<em class="hot">${t}</em>`:t; }
+    if(id==='sync'){ const say=(SYNCSAY[SYNCST.k]||SYNCSAY.err)[0], last=syncLastOk();
+      if(SYNCST.k==='ok') return esc(last?'Synced '+syncAgo(last):say);
+      return /wrong|err|guard|unreachable/.test(SYNCST.k)?`<em class="hot">${esc(say)}</em>`:esc(say); }
     if(id==='about') return esc(BUILD);
     if(id==='hours'){ let m=0; hrState().log.forEach(e=>{ m+=e.m; }); return m?esc(hrText(m)):''; }
     if(id==='grades'){ const n=grState().rows.filter(r=>r.got!=null).length; return n?n+' scored':''; }
@@ -14759,7 +14779,64 @@ function syncCfg(){
 function syncSave(url,key){
   try{localStorage.setItem(SYNCKEY,JSON.stringify({url:url,key:key}));}catch(e){}
 }
+/* SYNC STATE IN PLAIN WORDS. What the last attempt came to, sorted into the
+   handful of things that actually happen, plus when this device last synced
+   for real. Kept on the device, never in S, so reading it can't make a change
+   to sync. */
+const SYNCOKKEY='protocol_sync_ok';
+let SYNCST={k:'off',msg:''};
+function syncKind(s,msg){
+  if(s==='ok'||s==='off'||s==='sync') return s==='sync'?'working':s;
+  const m=String(msg||'');
+  if(/Wrong URL/i.test(m)) return 'wrongurl';
+  if(/unauthori[sz]ed|\(401\)|HTTP 401/i.test(m)) return 'wrongkey';
+  if(/more data/i.test(m)) return 'guard';
+  if(navigator.onLine===false) return 'offline';
+  if(/Failed to fetch|NetworkError|Load failed|network|aborted/i.test(m)) return 'unreachable';
+  return 'err';
+}
+function syncLastOk(){ try{ return +localStorage.getItem(SYNCOKKEY)||0; }catch(e){ return 0; } }
+function syncAgo(t){
+  const m=Math.round((Date.now()-t)/60000);
+  if(m<1) return 'just now';
+  if(m<60) return m+' min ago';
+  const h=Math.round(m/60); if(h<24) return h+' h ago';
+  const d=Math.round(h/24); return d+(d===1?' day ago':' days ago');
+}
+function syncWhen(t){
+  const d=new Date(t), now=new Date();
+  const tm=d.toLocaleTimeString([], {hour:'numeric',minute:'2-digit'});
+  if(d.toDateString()===now.toDateString()) return 'today '+tm;
+  const y=new Date(now); y.setDate(now.getDate()-1);
+  if(d.toDateString()===y.toDateString()) return 'yesterday '+tm;
+  return d.toLocaleDateString([], {month:'short',day:'numeric'})+' '+tm;
+}
+const SYNCSAY={
+  off:['Not set up','Open a sync link from your other device, or tap Copy sync settings there and paste it into Worker URL below.'],
+  working:['Syncing\u2026',''],
+  ok:['Synced',''],
+  offline:['Offline','Your changes are safe on this device and go up by themselves when you are back online.'],
+  unreachable:['Can\u2019t reach the Worker','Check the Worker URL for a typo. If it looks right, you may be offline or the Worker may be down; your changes wait on this device.'],
+  wrongurl:['Wrong URL','This URL belongs to a different app\u2019s Worker, so nothing was sent. On a device where sync works, tap Copy sync settings and open that link here.'],
+  wrongkey:['Wrong key','Your Protocol Worker did not accept this secret, so nothing was sent. On a device where sync works, tap Copy sync settings and open that link here.'],
+  guard:['Server has more data','This device\u2019s copy is far smaller than the one on the server, so it was not sent over it. Tap Pull from server to take your synced data.'],
+  err:['Sync failed','']
+};
+function paintSyncCard(){
+  const el=document.getElementById('sycard'); if(!el) return;
+  const k=SYNCST.k, say=SYNCSAY[k]||SYNCSAY.err, last=syncLastOk();
+  let fix=say[1];
+  if(k==='err') fix=String(SYNCST.msg||'').replace(/^Sync:\s*/,'');
+  if(k==='ok' && typeof syncDirty==='function' && syncDirty()) fix='A change from this device is waiting to go up.';
+  el.dataset.k=k;
+  el.innerHTML='<div class="syst"><i></i>'+esc(say[0])+'</div>'+
+    (k==='off'&&!last?'':'<div class="sylast">'+(last?'Last synced '+esc(syncWhen(last))+' \u00b7 '+esc(syncAgo(last)):'Never synced on this device')+'</div>')+
+    (fix?'<div class="syfix">'+esc(fix)+'</div>':'');
+}
 function syncStatus(s,msg){
+  SYNCST={k:syncKind(s,msg),msg:msg||''};
+  if(s==='ok') try{ localStorage.setItem(SYNCOKKEY,String(Date.now())); }catch(e){}
+  try{ paintSyncCard(); }catch(e){}
   const el=document.getElementById('syncchip'); if(!el) return;
   const label={off:'Sync: off',sync:'Sync: working',ok:'Sync: on',err:'Sync: failed'};
   el.dataset.s=s;
@@ -14985,6 +15062,46 @@ function syncPull(){
     .catch(e=>{ syncStatus('err','Sync: '+e.message); syncWarnWrong(e); return 'error'; });
 }
 
+/* SYNC LINK. "Copy sync settings" makes <this page>#protocol-sync=<url+key>.
+   Opening it (or pasting it into Worker URL) sets this device up with exactly
+   the URL and secret that already work elsewhere, then pulls. A second browser
+   set up by hand is how the wrong Worker and the wrong key got in before. */
+function syncLinkMake(c){
+  const b=btoa(unescape(encodeURIComponent(JSON.stringify({u:c.url,k:c.key})))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+  return location.origin+location.pathname+'#protocol-sync='+b;
+}
+function syncLinkRead(text){
+  const m=String(text||'').match(/#protocol-sync=([A-Za-z0-9_-]+)/); if(!m) return null;
+  try{
+    let b=m[1].replace(/-/g,'+').replace(/_/g,'/'); while(b.length%4) b+='=';
+    const o=JSON.parse(decodeURIComponent(escape(atob(b))));
+    if(o && typeof o.u==='string' && /^https?:\/\//i.test(o.u) && typeof o.k==='string' && o.k) return {url:o.u,key:o.k};
+  }catch(e){}
+  return null;
+}
+let SYNC_FROM_LINK=false;
+(function(){
+  const c=syncLinkRead(location.hash); if(!c) return;
+  syncSave(c.url,c.key); SYNC_FROM_LINK=true;
+  try{ history.replaceState(null,'',location.pathname+location.search); }catch(e){}   /* the secret leaves the address bar */
+})();
+/* A device set up from a link is usually new: if it holds far less than the
+   server, take the server's copy outright instead of racing it on clocks. */
+function syncPullFresh(){
+  const c=syncCfg(); if(!c.url) return Promise.resolve('off');
+  syncStatus('sync');
+  return fetch(c.url,{method:'GET',headers:syncHeaders(c)})
+    .then(r=>r.ok&&syncWho(r)!=='playback'?r.json():null)
+    .then(remote=>{
+      if(remote && typeof remote==='object' && Array.isArray(remote.checked) &&
+         JSON.stringify(stripLocal(S)).length*2 < JSON.stringify(remote).length){
+        syncAdopt(remote); syncStatus('ok'); return 'pulled';
+      }
+      return syncPull();
+    })
+    .catch(()=>syncPull());
+}
+
 (function wireSync(){
   const sec=document.getElementById('sync'), head=document.getElementById('synchead');
   const u=document.getElementById('syncurl'), k=document.getElementById('synckey');
@@ -15016,8 +15133,25 @@ function syncPull(){
       if(syncCfg().url) syncPull(); else syncStatus('off');
     },700);
   };
-  u.addEventListener('input',onCfg);
+  u.addEventListener('input',()=>{
+    /* a pasted sync link fills both fields */
+    const l=syncLinkRead(u.value);
+    if(l){ u.value=l.url; k.value=l.key; syncSave(l.url,l.key); clearTimeout(cfgT);
+      toast('Sync settings filled in. Pulling your data\u2026');
+      syncPullFresh().then(r=>toast(r==='pulled'?'Connected: your synced data is here':r==='error'?'Pull failed: see the card above':'Connected and up to date'));
+      return; }
+    onCfg();
+  });
   k.addEventListener('input',onCfg);
+  document.getElementById('synccopy').addEventListener('click',()=>{
+    const cc=syncCfg();
+    if(!cc.url||!cc.key){ toast('Set sync up on this device first, then copy it from here'); return; }
+    if(SYNCST.k==='wrongurl'||SYNCST.k==='wrongkey'){ toast('Sync is not working on this device. Copy it from a device where it is.',null,null,5000); return; }
+    copyText(syncLinkMake(cc),'Sync link copied. Open it on your other device, or paste it into Worker URL there.');
+  });
+  window.addEventListener('online',()=>{ paintSyncCard(); if(syncCfg().url && syncDirty()) syncPush(); else if(SYNCST.k==='offline'||SYNCST.k==='unreachable') syncPull(); });
+  window.addEventListener('offline',()=>{ if(SYNCST.k!=='off'){ SYNCST={k:'offline',msg:''}; paintSyncCard(); } });
+  setInterval(()=>{ if(typeof SETOPEN!=='undefined' && SETOPEN && S.drawer==='sync') paintSyncCard(); },30000);
 
   document.getElementById('syncpull').addEventListener('click',()=>{
     if(!syncCfg().url){ toast('Add the Worker URL first'); return; }
@@ -15096,8 +15230,9 @@ function syncPull(){
   });
 
   syncReady=true;
-  if(c.url) syncPull().then(r=>{
-    if(r==='pulled') toast('Updated from another device');
+  if(SYNC_FROM_LINK) setTimeout(()=>toast('Sync set up from your link. Pulling your data\u2026'),400);
+  if(c.url) (SYNC_FROM_LINK?syncPullFresh():syncPull()).then(r=>{
+    if(r==='pulled') toast(SYNC_FROM_LINK?'Connected: your synced data is here':'Updated from another device');
     /* ROLL OVER AFTER THE PULL, exactly as the visibilitychange handler does.
        This was missing here and the two paths must agree. rollover() runs once
        at load, BEFORE sync; if the pull then adopts a server copy written
@@ -15188,6 +15323,7 @@ document.getElementById('bkrestore').addEventListener('click',()=>{
    rather than presenting a guess as a date. The letter on 09.15-a is order
    only; whether other builds preceded it that day is also not recorded. */
 const CHANGELOG=[
+  {v:'2026.12.11-h', note:"SYNC SAYS HOW IT IS. Settings > Sync now opens on a card that says, in plain words, whether sync is working: Synced, Offline, Can\u2019t reach the Worker, Wrong URL, Wrong key or Server has more data, what to do about it, and when this device last synced for real. Copy sync settings makes a link with the URL and secret from a device that works; open it on another device, or paste it into Worker URL there, and it connects and pulls your data, so a second browser can\u2019t be set up with the wrong Worker or key again."},
   {v:'2026.12.11-g', note:"SCROLLING NO LONGER GETS STUCK. Closing a sheet while Settings was open, or closing one and opening it again quickly, could leave the page locked with nothing on screen, so it would not scroll until you reloaded. The lock now follows the sheets themselves: it is on while one is up and comes off once none is showing."},
   {v:'2026.12.11-f', note:"TICK NEXT STEP AND AN IPHONE WIDGET. A new Shortcut, Tick next step, ticks whatever is on top of Up Next without opening Protocol, at the exact moment you tap, and shows a banner like \u201cFloss done. Next: Mouthwash by 7:54am\u201d. Put it on Back Tap, a Lock Screen button, Control Center, the Action Button, a Home Screen Shortcuts widget or Siri. The tick waits on your sync Worker and lands here the next time Protocol opens (or within a minute if it is open), as a real tick that counts toward your pace, not a guess. Ticking the first step of Wake-up or Touch-up ticks the whole bundle, as it does here. A second Shortcut on /tick/undo takes the last one back. Also new: an Up Next widget for the Home Screen and Lock Screen through the free Scriptable app, in the aurora colours, with the next steps, their done-by times and live countdowns, and a \u2713 that runs Tick next step. Setup for both is under Settings \u203a Alerts & timers \u203a The Shortcuts, where Copy widget script fills in your sync details. The Worker needs this update (it deploys from main)."},
   {v:'2026.12.11-e', note:"PULL WORKS ON A FRESH BROWSER. A new browser copy of Protocol is newer by the clock, so Pull tried to send it up, and the server (rightly) refused it, leaving Pull stuck on Server has more data. Now when that happens the browser takes your synced data instead. Undo last pull still brings back what it had."},
