@@ -8,7 +8,7 @@
 <title>Daily Protocol</title>
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png?v=20261210c">
 <link rel="apple-touch-icon" href="apple-touch-icon.png?v=20261210c">
-<link rel="manifest" href="site.webmanifest?v=20261210e">
+<link rel="manifest" href="site.webmanifest?v=20261211a">
 <meta name="apple-mobile-web-app-title" content="Protocol">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 
@@ -15627,6 +15627,7 @@ setInterval(snapTake,3600e3);
    rather than presenting a guess as a date. The letter on 09.15-a is order
    only; whether other builds preceded it that day is also not recorded. */
 const CHANGELOG=[
+  {v:'2026.12.11-t', note:'App shortcuts: right-click Protocol on the Windows taskbar (or long-press its icon on Android) to jump straight to Grades, Streak & history, or Plan the week. Edge picks up the new menu the next time it refreshes the app, which can take a day or a reinstall.'},
   {v:'2026.12.11-s', note:'Ticking is a little quicker: the clock times on the board (done-by times, the pace strip, Focus) are written with one shared formatter instead of a new one each time. They read exactly the same.'},
   {v:'2026.12.11-r', note:"FINALS CARD. During finals, Today shows every final in the next 7 days with its day, time and the score it needs to keep your target grade (the same sum as the line on each Grades course card). Open grades goes straight there; the x hides it for the day."},
   {v:'2026.12.11-q', note:'Keyboard shortcuts on your PC: D marks Up Next done, T starts its timer, E files it as done earlier, L brings it back later, N is not today, U undoes, and ? lists them. They stay out of the way while you type or a sheet is open.'},
@@ -17504,6 +17505,20 @@ function eodPaint(){
       return out; };
     try{ paintUpNext(); }catch(err){}
   }
+})();
+</script>
+<script>
+/* APP SHORTCUTS. Right-click Protocol on the Windows taskbar (or long-press the
+   icon on Android) for Grades, Streak & history and Plan the week. Each opens
+   ./?open=<page>; the address is cleaned up straight after. */
+(function(){
+  const q=new URLSearchParams(location.search).get('open'); if(!q) return;
+  try{ history.replaceState(null,'',location.pathname+location.hash); }catch(e){}
+  setTimeout(()=>{ try{
+    if(q==='grades'){ openSettings('grades'); try{ paintGrades(); }catch(e){} }
+    else if(q==='hist'){ openSettings('hist'); }
+    else if(q==='plan'){ openPlan(); }
+  }catch(e){} },350);
 })();
 </script>
 </body>
