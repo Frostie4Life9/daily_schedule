@@ -1,4 +1,4 @@
-// Protocol Up Next widget for Scriptable (iPhone). Build 2026.12.11-w.
+// Protocol Up Next widget for Scriptable (iPhone). Build 2026.12.11-x.
 // Shows the step you are on and the next ones, each with its done-by time and a live
 // countdown, in the Aurora colours for where you are in the day. Reads GET /widget from
 // your protocol-sync Worker, which already counts ticks from the Tick next step Shortcut.
@@ -21,6 +21,10 @@ const CONFIG = {
   url: "",   // your sync URL, e.g. https://protocol-sync.you.workers.dev (filled in by Copy widget script)
   key: "",   // your sync key
   app: "https://frostie4life9.github.io/daily_schedule/",
+  // What a tap on the widget opens. "webapp://" opens the web app you added to the Home Screen from
+  // Safari (iOS has no link for one particular web app, so with several it opens whichever iOS picks).
+  // Put "" to open the site in your default browser instead.
+  open: "webapp://",
   shortcut: "Tick next step",
 };
 
@@ -323,7 +327,7 @@ async function build(fam) {
   const widget = new ListWidget();
   const lock = /^accessory/.test(fam);
   const param = String(args.widgetParameter || "").trim().toLowerCase();
-  widget.url = (param === "tick" && fam === "small") ? tickURL() : CONFIG.app;
+  widget.url = (param === "tick" && fam === "small") ? tickURL() : (CONFIG.open || CONFIG.app);
   if (j.err) {
     if (!lock) bg(widget, SKY.night);
     const t = widget.addText(j.err); t.font = Font.mediumRoundedSystemFont(lock ? 11 : 13);
@@ -373,10 +377,11 @@ async function tickStep(id) {
     const j = await r.loadJSON();
     say = (j && j.say) || (j && j.ok ? "Ticked." : "Nothing was ticked.");
     a.message = say;
-    if (j && j.ok) { tapsAdd(id); a.addAction("Done"); a.addDestructiveAction("Undo"); }
+    if (j && j.ok) { tapsAdd(id); a.addAction("Done"); a.addDestructiveAction("Undo"); a.addAction("Open Protocol"); }
     else a.addAction("OK");
   } catch (e) { a.message = "Could not reach your sync Worker, so nothing was ticked."; a.addAction("OK"); }
   const i = await a.presentAlert();
+  if (i === 2) Safari.open(CONFIG.open || CONFIG.app);
   if (i === 1) {
     try {
       const u = new Request(c.url + "/tick/undo"); u.method = "POST"; u.headers = { "x-sync-key": c.key }; u.timeoutInterval = 12;
