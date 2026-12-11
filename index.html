@@ -410,6 +410,7 @@ body.dragging-list{user-select:none;}
   display:inline-block;flex:0 0 auto;}
 .tstrip .td.done{background:var(--done);}
 .tstrip .td.nt{background:var(--opt);}
+.tstrip .td.done.est{background:transparent;box-shadow:inset 0 0 0 1.5px var(--done);}
 .tstrip b{font-family:'Geist Mono',ui-monospace,monospace;font-size:8.5px;letter-spacing:.08em;
   color:var(--dimmer);margin-left:5px;font-weight:400;}
 .step.done .tstrip .td.done{opacity:.55;}
@@ -898,6 +899,22 @@ body.hideopt .step.optional{display:none;}
 .hmleg{display:flex;align-items:center;gap:6px;margin-top:8px;
   font-family:'Geist Mono',ui-monospace,monospace;font-size:9.5px;color:var(--dimmer);}
 .hmleg .hmc{width:9px;height:9px;}
+.hmc.est{position:relative;}
+.hmc.est::after{content:'';position:absolute;left:50%;top:50%;width:5px;height:5px;margin:-2.5px 0 0 -2.5px;border-radius:50%;background:var(--ground,#0E0B14);}
+/* Tap times: for each of the last 14 days, how many step times were real taps and how many Protocol estimated */
+.tt{margin:16px 0 4px;}
+.tt h4{margin:0 0 4px;font-size:13px;font-weight:600;color:var(--ink);}
+.tt p{margin:0 0 10px;font-size:13px;line-height:1.45;color:var(--dim);}
+.ttbars{display:grid;grid-template-columns:repeat(14,1fr);gap:4px;align-items:end;height:64px;}
+.ttbar{display:flex;flex-direction:column-reverse;height:100%;border-radius:4px;overflow:hidden;background:rgba(255,255,255,.04);}
+.ttbar i{display:block;background:var(--done);}
+.ttbar b{display:block;background:repeating-linear-gradient(135deg,rgba(94,230,176,.55) 0 2px,transparent 2px 5px);box-shadow:inset 0 0 0 1px rgba(94,230,176,.55);}
+.ttdays{display:grid;grid-template-columns:repeat(14,1fr);gap:4px;margin-top:4px;font-family:'Geist Mono',ui-monospace,monospace;font-size:9.5px;color:var(--dimmer);text-align:center;}
+.ttleg{display:flex;gap:14px;margin-top:8px;font-size:12px;color:var(--dim);align-items:center;}
+.ttleg span{display:inline-flex;align-items:center;gap:6px;}
+.ttleg i,.ttleg b{display:inline-block;width:12px;height:12px;border-radius:3px;}
+.ttleg i{background:var(--done);}
+.ttleg b{background:repeating-linear-gradient(135deg,rgba(94,230,176,.55) 0 2px,transparent 2px 5px);box-shadow:inset 0 0 0 1px rgba(94,230,176,.55);}
 .bigstats{display:flex;gap:10px;flex-wrap:wrap;margin:2px 0 12px;}
 .bigstat{flex:1 1 120px;background:var(--panel-2);border:1px solid var(--line);
   border-radius:8px;padding:9px 11px;}
@@ -3080,7 +3097,8 @@ html.g-open .dockin{animation:g-open-dock .5s cubic-bezier(.2,.8,.2,1) .3s both}
       <div id="gracemount"></div>
       <div id="skipmount"></div>
       <div class="hmwrap"><div id="hmmon" class="hmmon"></div><div id="hmgrid" class="hmgrid"></div></div>
-      <div class="hmleg"><span>less</span><span class="hmc"></span><span class="hmc l1"></span><span class="hmc l2"></span><span class="hmc l3"></span><span class="hmc l4"></span><span>all clear</span></div>
+      <div class="hmleg"><span>less</span><span class="hmc"></span><span class="hmc l1"></span><span class="hmc l2"></span><span class="hmc l3"></span><span class="hmc l4"></span><span>all clear</span><span class="hmc l3 est" style="margin-left:8px"></span><span>many times estimated</span></div>
+      <div id="ttmount"></div>
       <p class="shelfnote"><b>One missed day never breaks the run.</b> Two consecutive missed days do. Completing anything renews the grace, so the only way to lose a run is to actually stop for two days — not to have one late night.</p>
       <div class="slot">
         <label>The day ends at</label>
@@ -6944,9 +6962,17 @@ function recordTasks(){
     const d=(S.checked||[]).slice().sort();
     const nt=Object.keys(S.notoday||{}).filter(id=>S.notoday[id]===k).sort();
     const prev=S.tlog[k];
-    if(prev && prev.d.join(',')===d.join(',') && prev.n.join(',')===nt.join(',')) return;
+    /* Which of today's times were real taps and which Protocol estimated
+       (catch-up ticks placed on your pace). e lists the estimated ids, x counts
+       the exact ones; anything ticked with no time at all is in neither. */
+    const st=(S.tickAt && S.tickAt.d===k) ? S.tickAt.m||{} : {}, es=(S.tickEst && S.tickEst.d===k) ? S.tickEst.m||{} : {};
+    const e=d.filter(id=>st[id] && es[id]), x=d.filter(id=>st[id] && !es[id]).length;
+    if(prev && prev.d.join(',')===d.join(',') && prev.n.join(',')===nt.join(',') &&
+       (prev.e||[]).join(',')===e.join(',') && (prev.x||0)===x) return;
     if(!d.length && !nt.length){ if(prev) delete S.tlog[k]; return; }
     S.tlog[k]={d:d, n:nt};
+    if(e.length) S.tlog[k].e=e;
+    if(x) S.tlog[k].x=x;
     const keys=Object.keys(S.tlog);
     if(keys.length>TLOG_DAYS+20){
       keys.sort();
@@ -6962,11 +6988,12 @@ function taskLog(key,n){
   for(let i=(n||14)-1;i>=0;i--){
     const day=addDaysISO(t,-i), e=(S.tlog||{})[day];
     let st='none';
+    let est=false;
     if(e){
-      if(e.d.indexOf(key)>-1) st='done';
+      if(e.d.indexOf(key)>-1){ st='done'; est=!!(e.e && e.e.indexOf(key)>-1); }
       else if(e.n.indexOf(key)>-1) st='nt';
     }
-    out.push({day:day, state:st});
+    out.push({day:day, state:st, est:est});
   }
   return out;
 }
@@ -6980,9 +7007,10 @@ function logStrip(key){
   const n=14, l=taskLog(key,n);
   if(!l.some(x=>x.state!=='none')) return '';   /* nothing recorded yet */
   const t=taskTally(key,n);
-  const label=t.done+' of '+n+' days'+(t.nt?', '+t.nt+' not today':'');
+  const ne=l.filter(x=>x.est).length;
+  const label=t.done+' of '+n+' days'+(t.nt?', '+t.nt+' not today':'')+(ne?', '+ne+' at an estimated time':'');
   return `<span class="tstrip" title="${esc(label)}" aria-label="${esc(label)}">`+
-    l.map(x=>`<i class="td ${x.state}"></i>`).join('')+
+    l.map(x=>`<i class="td ${x.state}${x.est?' est':''}"></i>`).join('')+
     `<b>${t.done}</b></span>`;
 }
 /* Streak is the daily protocol only. Routines and one-offs are real work but
@@ -13008,6 +13036,35 @@ function hmLevel(k){
   if(f>=.5) return 'l2';
   return 'l1';
 }
+/* Exact vs estimated, per day. Today reads live state; earlier days read
+   what recordTasks kept. Days from before this build have no split: null. */
+function tickTimes(k){
+  if(k===today()){
+    const st=(S.tickAt && S.tickAt.d===k) ? S.tickAt.m||{} : {}, es=(S.tickEst && S.tickEst.d===k) ? S.tickEst.m||{} : {};
+    let x=0,e=0; (S.checked||[]).forEach(id=>{ if(st[id]){ if(es[id]) e++; else x++; } });
+    return {x:x,e:e};
+  }
+  const t=(S.tlog||{})[k]; if(!t || (t.x==null && !t.e)) return null;
+  return {x:t.x||0, e:(t.e||[]).length};
+}
+function paintTickTimes(){
+  const m=document.getElementById('ttmount'); if(!m) return;
+  const days=[]; for(let i=13;i>=0;i--) days.push(addDaysISO(today(),-i));
+  const v=days.map(k=>({k:k,t:tickTimes(k)}));
+  if(!v.some(o=>o.t && (o.t.x||o.t.e))){
+    m.innerHTML='<div class="tt"><h4>Tap times</h4><p>From today on, this shows how many of each day\u2019s step times were real taps and how many Protocol estimated for you (the ones shown as ~7:42).</p></div>';
+    return;
+  }
+  const max=Math.max(1,...v.map(o=>o.t?o.t.x+o.t.e:0));
+  let X=0,E=0; v.forEach(o=>{ if(o.t){ X+=o.t.x; E+=o.t.e; } });
+  const share=X+E?Math.round(X/(X+E)*100):0;
+  m.innerHTML='<div class="tt"><h4>Tap times, last 14 days</h4>'+
+    `<p><b>${share}%</b> of step times were real taps (${X}); ${E} were estimated because steps were ticked later in a run.</p>`+
+    '<div class="ttbars">'+v.map(o=>{ const t=o.t||{x:0,e:0};
+      return `<div class="ttbar" title="${esc(prettyDay(o.k))}: ${t.x} tapped, ${t.e} estimated"><i style="height:${t.x/max*100}%"></i><b style="height:${t.e/max*100}%"></b></div>`; }).join('')+'</div>'+
+    '<div class="ttdays">'+v.map(o=>`<span>${dayOf(o.k).toLocaleDateString('en-US',{weekday:'narrow'})}</span>`).join('')+'</div>'+
+    '<div class="ttleg"><span><i></i>tapped at the time</span><span><b></b>estimated (~)</span></div></div>';
+}
 function paintHist(){
   const grid=document.getElementById('hmgrid'); if(!grid) return;
   const t=dayOf(today());
@@ -13026,15 +13083,17 @@ function paintHist(){
   for(let r=0;r<7;r++){
     for(let w=0;w<HM_WEEKS;w++){
       const d=new Date(start); d.setDate(d.getDate()+w*7+r);
-      const k=D(d), lv=hmLevel(k), v=(S.hist||{})[k];
+      const k=D(d), lv=hmLevel(k), v=(S.hist||{})[k], tt=tickTimes(k);
       const tip = lv==='fut' ? '' :
         lv==='pre' ? PRETTY(k)+' \u2014 before you started' :
-        PRETTY(k)+' \u2014 '+(v?v[0]+'/'+v[1]:'nothing checked');
-      cells+=`<div class="hmc ${lv}${k===today()?' today':''}" style="grid-row:${r+1};grid-column:${w+1}" title="${esc(tip)}"></div>`;
+        PRETTY(k)+' \u2014 '+(v?v[0]+'/'+v[1]:'nothing checked')+(tt&&(tt.x||tt.e)?' \u00b7 '+tt.x+' tapped at the time, '+tt.e+' estimated':'');
+      const mk=tt && tt.e && tt.e>=Math.max(2,(tt.x+tt.e)*0.2) ? ' est' : '';
+      cells+=`<div class="hmc ${lv}${mk}${k===today()?' today':''}" style="grid-row:${r+1};grid-column:${w+1}" title="${esc(tip)}"></div>`;
     }
   }
   grid.innerHTML=cells;
   document.getElementById('hmmon').innerHTML=months;
+  paintTickTimes();
 
   const r30=histRate(30), r90=histRate(90);
   const pct=o=>o.seen?Math.round(o.full/o.seen*100)+'%':'\u2014';
@@ -15491,6 +15550,7 @@ setInterval(snapTake,3600e3);
    rather than presenting a guess as a date. The letter on 09.15-a is order
    only; whether other builds preceded it that day is also not recorded. */
 const CHANGELOG=[
+  {v:'2026.12.11-m', note:"REAL TAPS VS ESTIMATES. Streak & history now has Tap times: for each of the last 14 days, how many step times were real taps and how many Protocol estimated (the ~7:42 ones), with the share that were real. Days with a lot of estimates get a dot on the history grid, and the 14-day strip on each step shows an estimated day as an outline instead of a solid bar. It starts counting today; older days never kept the split."},
   {v:'2026.12.11-l', note:"WHAT DO I NEED ON THE FINAL. Each course in Settings > Grades now shows its final up top with the day and time, and the score you need on it to keep (or get) your target letter, with that course\u2019s real weights and dropped scores worked in, plus what still gets the letter below. No taps, no what-if to set up. It counts what is already graded and the final; other work still to come is left out."},
   {v:'2026.12.11-k', note:"EASIER TO READ ON EVERY SKY. The small grey text (step numbers, block counts like 0/11, day run, the block name on Up Next, the Coming up list) was measured against all five skies and some of it was as faint as 1.3 to 1; it now clears the 4.5 to 1 small text needs, and Coming up still fades down the list, just not out of sight. Glass cards share one corner shape instead of four, sideways on a phone the page stays clear of the notch, and with Reduce Motion on, the Today/Lists pill no longer slides."},
   {v:'2026.12.11-j', note:"EASIER TO HIT. Every button on an iPhone now has at least the 44-point target Apple recommends. The details arrow on each step, Remove, the small Settings buttons, the time pickers, the Undo on a toast, the Add sheet\u2019s days and the Lists filters were all smaller, some about half that. Small icons keep their look and get a bigger invisible area around them. On a keyboard, Escape now closes only the sheet in front, and it closes Bring back up in, which it ignored before."},
