@@ -7350,8 +7350,13 @@ function dtNoteBlock(k){
   if(first) h[d]=Math.round((first-dtMidnight())/6e4); else delete h[d];
   const ks=Object.keys(h).sort(); while(ks.length>14) delete h[ks.shift()];
 }
+/* One formatter, made once: toLocaleTimeString builds a new one on every call,
+   and the board writes dozens of clock times on each tick (about a quarter of
+   a tick's script time). Same output, same locale and time zone. */
+let FMTCLK=null;
 function fmtClock(ms){
-  return new Date(ms).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'}).replace(/\s*([AP])M$/i,(m,x)=>x.toLowerCase()+'m');
+  if(!FMTCLK){ try{ FMTCLK=new Intl.DateTimeFormat([], {hour:'numeric',minute:'2-digit'}); }catch(e){ FMTCLK={format:x=>new Date(x).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'})}; } }
+  return FMTCLK.format(new Date(ms)).replace(/\s*([AP])M$/i,(m,x)=>x.toLowerCase()+'m');
 }
 function dtSpan(min){ min=Math.round(min); return min>=60 ? Math.floor(min/60)+'h'+(min%60?' '+(min%60)+'m':'') : min+' min'; }
 function dtMin(r){
@@ -15622,6 +15627,7 @@ setInterval(snapTake,3600e3);
    rather than presenting a guess as a date. The letter on 09.15-a is order
    only; whether other builds preceded it that day is also not recorded. */
 const CHANGELOG=[
+  {v:'2026.12.11-s', note:'Ticking is a little quicker: the clock times on the board (done-by times, the pace strip, Focus) are written with one shared formatter instead of a new one each time. They read exactly the same.'},
   {v:'2026.12.11-r', note:"FINALS CARD. During finals, Today shows every final in the next 7 days with its day, time and the score it needs to keep your target grade (the same sum as the line on each Grades course card). Open grades goes straight there; the x hides it for the day."},
   {v:'2026.12.11-q', note:'Keyboard shortcuts on your PC: D marks Up Next done, T starts its timer, E files it as done earlier, L brings it back later, N is not today, U undoes, and ? lists them. They stay out of the way while you type or a sheet is open.'},
   {v:'2026.12.11-p', note:'Protocol now opens with no signal: it keeps the last copy it loaded and uses it only when there is no connection. Online it still loads fresh every time.'},
