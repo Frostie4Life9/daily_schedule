@@ -10866,7 +10866,7 @@ function inboxSync(){
 }
 /* TICK NEXT STEP. Ticks from the iPhone Shortcut wait on the sync Worker under /ticks, each with
    the moment you tapped. They are filed here at exactly that time, as real ticks: they count
-   toward your pace and are never marked as guesses. A bundle tick (Wake-up, Touch-up) is spread
+   toward your pace and are never marked as guesses. A bundle tick (Touch-up) is spread
    back from it the same way a tap here would. Anything from another day, or already ticked here,
    is dropped. While Protocol is open it looks every minute, so a Back Tap shows up here too. */
 let tkBusy=false;
@@ -15630,6 +15630,7 @@ setInterval(snapTake,3600e3);
    rather than presenting a guess as a date. The letter on 09.15-a is order
    only; whether other builds preceded it that day is also not recorded. */
 const CHANGELOG=[
+  {v:'2026.12.11-y', note:"WAKE-UP STEPS TICK ONE AT A TIME. Contacts, Weigh in, Socks on and Water are no longer a bundle. Ticking Contacts used to tick all four with guessed times; now each one is its own step, ticked when you finish it, in the app, from the Tick next step Shortcut and on the widget. Touch-up (nose and ears, brows, neck) is still a bundle."},
   {v:'2026.12.11-w', note:"WIDGET TAPS TICK ONE STEP. Tapping Contacts on the iPhone widget used to tick the whole Wake-up bundle (Contacts, Weigh in, Socks on, Water), with estimated times for all but the last. Now a widget tap ticks only the step you tapped, at the time you tapped it. The bundle still works in the app and from the Tick next step Shortcut. Also on the widget: once a step is past due it says late instead of running a timer that counts up, it asks iOS to redraw right when the step on top falls due, and a step you tapped stays hidden even if the widget redraws from an older copy. Worker update; Copy widget script again for the widget part."},
   {v:'2026.12.11-v', note:"THE SHORTCUTS ARE BACK. Under Settings \u203a Alerts & timers, the The Shortcuts row (the setup recipes and the Copy widget script button) was hidden by a drawer style, so there was no way to open it. It shows again at the bottom of Alerts & timers."},
   {v:'2026.12.11-u', note:"A FULLER IPHONE WIDGET. The medium Scriptable widget now shows the step you are on with its live countdown, the next four steps (each one ticks that exact step when tapped), how far through this block you are and your pace, plus your streak, extras, school and steps done, with glowing icons over a sky that has soft light in it. Tapping a step runs the widget's script in Scriptable, which ticks it on your sync Worker at the time you tapped, so the Tick next step Shortcut is no longer needed for the widget. Copy widget script again to get the new version. The Worker needs this update too (it deploys from main)."},
@@ -16872,8 +16873,9 @@ function foPaint(){
    ~7:42, and never feeds the pace report, on either side of the gap.
    ========================================================= */
 var DTQUIET=false;
+/* Wake-up (Contacts, Weigh in, Socks on, Water) was a bundle until 2026.12.11-y; Skyler wants
+   those four ticked one at a time like any other step. */
 var DT_BUNDLES=[
-  {name:'Wake-up', ids:['contacts','weigh','socks','am_water']},
   {name:'Touch-up', ids:['noseear','brows','neck']}
 ];
 var DT_BURST_MS=15000;
