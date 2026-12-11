@@ -1,7 +1,8 @@
 /* Protocol's service worker. It does two things: overdue nudges (Web Push),
    which it shows and opens the app from, and the Windows widget (below).
-   There is deliberately no fetch handler, so it never caches or serves
-   anything and the app loads exactly as it did before. */
+   Since 2026.12.11-p it also keeps the last copy of the app it loaded, but
+   only to open Protocol when there is NO connection (see OFFLINE below).
+   Online, every request still goes straight to the network as before. */
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
 
@@ -159,4 +160,36 @@ self.addEventListener('widgetclick', e => {
        still the step on top. */
     e.waitUntil(wgLoad('data').then(d => open((d && d.w && d.w.id) || null)));
   }
+});
+
+/* =========================================================
+   OFFLINE. Network first, always: a page or file is fetched from the network
+   exactly as before, and a good same-origin answer is copied into a small
+   cache. Only when the network fails outright (no connection) is that copy
+   served, so Protocol still opens on a plane or in a basement. Never cached:
+   other sites (fonts, the sync Worker), anything but GET, the update check
+   (?_=...) and the widget's own entries. One copy per file (query ignored),
+   so the cache never grows past the app's own handful of files. */
+const SHELL_CACHE = 'protocol-shell-v1';
+self.addEventListener('fetch', e => {
+  const q = e.request;
+  if (q.method !== 'GET') return;
+  const u = new URL(q.url);
+  if (u.origin !== self.location.origin) return;
+  if (u.searchParams.has('_') || u.pathname.indexOf('/__widget/') >= 0) return;
+  if (/sw\.js$/.test(u.pathname)) return;
+  const nav = q.mode === 'navigate';
+  const key = u.origin + u.pathname;
+  e.respondWith(fetch(q).then(r => {
+    if (r && r.ok && r.type === 'basic') {
+      const copy = r.clone();
+      e.waitUntil(caches.open(SHELL_CACHE).then(c => c.put(key, copy)).catch(() => {}));
+    }
+    return r;
+  }, err => caches.open(SHELL_CACHE).then(c => c.match(key).then(hit => {
+    if (hit) return hit;
+    /* a page we never saw (e.g. index.html vs ./): try the app's start page */
+    if (nav) return c.match(new URL('./', self.registration.scope).href).then(h2 => h2 || c.match(new URL('index.html', self.registration.scope).href));
+    return null;
+  })).then(hit => hit || Promise.reject(err))));
 });
