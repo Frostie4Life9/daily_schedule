@@ -3031,6 +3031,11 @@ html.g-open .dockin{animation:g-open-dock .5s cubic-bezier(.2,.8,.2,1) .3s both}
           <p class="hint"><b>3. Add to Someday</b> — say it to Siri, or share it from any app, without opening this one.<br>
           New Shortcut named <b>Add to Someday</b>. In its details, turn on <b>Show in Share Sheet</b> and set it to receive <b>Text</b> and <b>URLs</b>; where it asks what to do if there is no input, pick <b>Ask For Text</b>. Then one action: <b>Get Contents of URL</b>, address your sync URL followed by <b>/inbox</b>, method <b>POST</b>, header <b>x-sync-key</b> set to your sync key, Request Body <b>JSON</b> with one Text field named <b>text</b> set to <b>Shortcut Input</b>. Optional last step: <b>Show Notification</b> “On Someday”.<br>
           Say “Hey Siri, Add to Someday” and it asks what. It waits on the Worker and lands on Someday the next time this app opens.</p>
+          <p class="hint"><b>4. Tick next step</b> — ticks whatever is on top of Up Next without opening this app, at the exact time you tap.<br>
+          New Shortcut named <b>Tick next step</b>. Actions: <b>Get Contents of URL</b>, address your sync URL followed by <b>/tick</b>, method <b>POST</b>, header <b>x-sync-key</b> set to your sync key. Then <b>Get Dictionary Value</b>, key <b>say</b>, from Contents of URL. Then <b>Show Notification</b> with that Dictionary Value. You get a banner like “Floss done. Next: Mouthwash by 7:54am”.<br>
+          Put it anywhere: Settings › Accessibility › Touch › <b>Back Tap</b> › Double Tap; a Lock Screen button (long-press the Lock Screen › Customize › Lock Screen › tap a bottom corner › Shortcut); Control Center; the Action Button; a Shortcuts widget on the Home Screen; or “Hey Siri, Tick next step”. A copy with <b>/tick/undo</b> in place of /tick takes the last one back until this app has picked it up. Ticks wait on the Worker and land here at the time you tapped, as real ticks that count toward your pace.</p>
+          <p class="hint"><b>5. Up Next widget</b> — your next steps, their done-by times and live countdowns on the Home Screen and Lock Screen, through the free <b>Scriptable</b> app.<br>
+          Install Scriptable from the App Store. Tap <button type="button" class="ghost" id="scrcopy">Copy widget script</button> (it already has your sync URL and key in it), open Scriptable, tap <b>+</b>, paste, and name it <b>Protocol</b>. Run it once to see a preview. Then long-press the Home Screen › Edit › Add Widget › Scriptable, pick a size, tap the new widget › Script › <b>Protocol</b>. On the medium and large sizes the ✓ runs Tick next step; to make a small one tick when tapped, set its Parameter to <b>tick</b>. Lock Screen widgets work the same way, in one tint. iOS redraws widgets every few minutes, so a tick can take a moment to show; the countdowns run on their own.</p>
           <p class="hint">Alerts here are a published list, not a live connection. Change a time and the Shortcut picks it up the next morning — or run it by hand to see it now.</p>
       </div>
     </div>
@@ -10715,6 +10720,63 @@ function inboxSync(){
     .catch(()=>'error')
     .then(v=>{ ibBusy=false; return v; });
 }
+/* TICK NEXT STEP. Ticks from the iPhone Shortcut wait on the sync Worker under /ticks, each with
+   the moment you tapped. They are filed here at exactly that time, as real ticks: they count
+   toward your pace and are never marked as guesses. A bundle tick (Wake-up, Touch-up) is spread
+   back from it the same way a tap here would. Anything from another day, or already ticked here,
+   is dropped. While Protocol is open it looks every minute, so a Back Tap shows up here too. */
+let tkBusy=false;
+function tickSync(){
+  const sc=syncCfg();
+  if(!sc.url || !sc.key || tkBusy || !window.fetch || typeof dtDoneAt!=='function') return Promise.resolve('off');
+  tkBusy=true;
+  return fetch(sc.url+'/ticks',{headers:{'x-sync-key':sc.key},cache:'no-store'})
+    .then(r=>r.ok?r.json():null)
+    .then(j=>{
+      const items=(j && Array.isArray(j.items))?j.items:[];
+      if(!items.length) return 'empty';
+      const d=today(), took=[];
+      items.slice().sort((a,b)=>(+a.t||0)-(+b.t||0)).forEach(x=>{
+        if(!x || !Array.isArray(x.ids) || !isFinite(+x.t) || j.day!==d) return;
+        const keys=x.ids.filter(k=>{ const r=dtRowOf(k); return r && !r.classList.contains('done') && S.checked.indexOf(k)===-1; });
+        if(!keys.length) return;
+        dtDoneAt(keys,+x.t,{quiet:true});
+        took.push({l:(dtRowOf(keys[0])?upLabel(dtRowOf(keys[0])):x.l)||'Step', t:+x.t, n:keys.length});
+      });
+      if(took.length){
+        toast(took.length===1 ? took[0].l.slice(0,30)+(took[0].n>1?' + '+(took[0].n-1):'')+' ticked from your iPhone at '+fmtClock(took[0].t)
+          : took.length+' ticks from your iPhone, at the times you tapped');
+      }
+      return fetch(sc.url+'/ticks/ack',{method:'POST',headers:syncHeaders(sc),body:JSON.stringify({ids:items.map(x=>x&&x.id)})})
+        .then(()=>took.length?'ticked':'acked',()=>'ackfail');
+    })
+    .catch(()=>'error')
+    .then(v=>{ tkBusy=false; return v; });
+}
+setInterval(()=>{ if(document.visibilityState==='visible' && syncCfg().url) tickSync(); },60000);
+/* Copy the Scriptable widget with this device's sync URL and key filled in. Fetched when the
+   Shortcuts panel opens, so the copy itself runs inside the tap (iOS refuses a clipboard write
+   that comes after a network wait). */
+let SCRTXT=null;
+function scrFetch(){
+  if(SCRTXT) return Promise.resolve(SCRTXT);
+  return fetch('scriptable/protocol-widget.js',{cache:'no-store'}).then(r=>{ if(!r.ok) throw new Error('HTTP '+r.status); return r.text(); })
+    .then(t=>{ const sc=syncCfg();
+      SCRTXT=t.replace('url: "",','url: '+JSON.stringify(sc.url)+',').replace('key: "",','key: '+JSON.stringify(sc.key)+',');
+      return SCRTXT; });
+}
+document.addEventListener('click',e=>{
+  if(e.target && e.target.id==='rechead' || (e.target.closest && e.target.closest('#rechead'))){ scrFetch().catch(()=>{}); return; }
+  if(!e.target || e.target.id!=='scrcopy') return;
+  if(!syncCfg().url){ toast('Set up Sync first: the widget reads Up Next from your sync Worker'); return; }
+  const done=()=>toast('Widget script copied. Open Scriptable, tap +, paste'), fail=()=>toast('Could not copy. Try again in a second');
+  if(SCRTXT && navigator.clipboard){ navigator.clipboard.writeText(SCRTXT).then(done,fail); return; }
+  if(window.ClipboardItem && navigator.clipboard && navigator.clipboard.write){
+    navigator.clipboard.write([new ClipboardItem({'text/plain':scrFetch().then(t=>new Blob([t],{type:'text/plain'}))})]).then(done,fail);
+    return;
+  }
+  scrFetch().then(t=>navigator.clipboard.writeText(t)).then(done,fail);
+});
 function canvasSync(manual,opts){
   const c=S.canvas||{}, sc=syncCfg();
   if(!c.url) return Promise.resolve('off');
@@ -15006,6 +15068,7 @@ function syncPull(){
       if(r!=='error') lsGradesSync(false);
       if(r!=='error') lsSync(false);
       if(r!=='error') inboxSync();         /* same reason */
+      if(r!=='error') tickSync();          /* ticks from the iPhone Shortcut */
     });
   });
 
@@ -15026,6 +15089,7 @@ function syncPull(){
     if(r!=='error') lsGradesSync(false);
     if(r!=='error') lsSync(false);
     if(r!=='error') inboxSync();
+    if(r!=='error') tickSync();
   });
 })();
 
@@ -15101,6 +15165,7 @@ document.getElementById('bkrestore').addEventListener('click',()=>{
    rather than presenting a guess as a date. The letter on 09.15-a is order
    only; whether other builds preceded it that day is also not recorded. */
 const CHANGELOG=[
+  {v:'2026.12.11-f', note:"TICK NEXT STEP AND AN IPHONE WIDGET. A new Shortcut, Tick next step, ticks whatever is on top of Up Next without opening Protocol, at the exact moment you tap, and shows a banner like \u201cFloss done. Next: Mouthwash by 7:54am\u201d. Put it on Back Tap, a Lock Screen button, Control Center, the Action Button, a Home Screen Shortcuts widget or Siri. The tick waits on your sync Worker and lands here the next time Protocol opens (or within a minute if it is open), as a real tick that counts toward your pace, not a guess. Ticking the first step of Wake-up or Touch-up ticks the whole bundle, as it does here. A second Shortcut on /tick/undo takes the last one back. Also new: an Up Next widget for the Home Screen and Lock Screen through the free Scriptable app, in the aurora colours, with the next steps, their done-by times and live countdowns, and a \u2713 that runs Tick next step. Setup for both is under Settings \u203a Alerts & timers \u203a The Shortcuts, where Copy widget script fills in your sync details. The Worker needs this update (it deploys from main)."},
   {v:'2026.12.11-e', note:"PULL WORKS ON A FRESH BROWSER. A new browser copy of Protocol is newer by the clock, so Pull tried to send it up, and the server (rightly) refused it, leaving Pull stuck on Server has more data. Now when that happens the browser takes your synced data instead. Undo last pull still brings back what it had."},
   {v:'2026.12.11-d', note:"BLANK COPIES CAN'T WIPE YOUR DATA. A fresh copy of Protocol (a new Home Screen app, a Safari tab) used to win sync just for being newer, and replaced everything on the server. The Worker now refuses a copy far smaller than what it holds, Settings says Server has more data, and Push asks before overriding. The Worker also keeps the copy it last replaced. Worker update."},
   {v:'2026.12.11-c', note:"SYNC SAYS WHAT'S WRONG. If the sync URL points at one of your other apps' Workers (like Playback's), Settings now shows Wrong URL instead of a bare HTTP 400, a toast says how to fix it, and Protocol never writes its data into that Worker. Any other refusal shows the Worker's own reason, and it retries once a minute instead of every second and a half. Worker update: it now labels itself as Protocol's."},
@@ -16704,7 +16769,28 @@ function widgetNow(){
   return Object.assign(base,{id:r.dataset.n, l:upLabel(r).slice(0,80), num:num.slice(0,6),
     ph:ph?ph.textContent.replace(/\s+/g,' ').trim().slice(0,40):'',
     due:(o && !o.proj && o.due!=null)?Math.round(o.due):null,
-    proj:!!(o && o.proj), note:(o && o.proj)?dtPace(o.at).s:'', then:then});
+    proj:!!(o && o.proj), note:(o && o.proj)?dtPace(o.at).s:'', then:then,
+    tz:(()=>{ try{ return Intl.DateTimeFormat().resolvedOptions().timeZone||''; }catch(e){ return ''; } })(),
+    q:widgetQueue(rows,i)});
+}
+/* TICK NEXT STEP: the next open steps in Up Next order, with what the sync Worker needs to tick
+   them from the iPhone Shortcut and to keep the Scriptable widget's times right until the app
+   opens again: minutes (to work out the next done-by), block (times only chain inside one),
+   bundle (one tap ticks the run, as here). */
+function widgetQueue(rows,i){
+  let p=null; try{ p=dtPlan(); }catch(e){}
+  const plan=new Map(); if(p) p.rows.forEach(o=>plan.set(o.r,o));
+  return rows.slice(i).filter(x=>!x.classList.contains('done') && !x.classList.contains('later') && !x.closest('.phase.folded'))
+    .slice(0,12).map(x=>{
+      const o=plan.get(x), sec=x.closest('section'), h=sec&&sec.querySelector('.phead h2');
+      let b=0; try{ b=dtBlockOf(x); }catch(e){}
+      let bun=null; try{ const g=typeof dtBundleOf==='function'&&dtBundleOf(x.dataset.n); bun=g?g.name:null; }catch(e){}
+      const it={id:x.dataset.n, l:upLabel(x).slice(0,60), num:((x.querySelector('.num')||{}).textContent||'').trim().slice(0,6),
+        ph:h?h.textContent.replace(/\s+/g,' ').trim().slice(0,30):'', m:Math.round(dtMin(x)*10)/10, b:b,
+        due:(o && o.due!=null)?Math.round(o.due):null, proj:!!(!o || o.proj)};
+      if(bun) it.bun=bun;
+      return it;
+    });
 }
 const WIDGET_OK=('serviceWorker' in navigator) && /Windows/.test(navigator.userAgent);
 let widgetLast='';

@@ -77,6 +77,23 @@
       Nothing is sent for a step more than 3 hours overdue, or before your day
       (or a block) has started, because those have no due time.
 
+   TICK NEXT STEP (added 2026-12-11)
+      For the iPhone, where an installed web app cannot have a widget or a
+      Lock Screen button of its own. Routes, all with x-sync-key:
+        POST /tick        ticks the step on top of Up Next, at this moment, and
+                          answers {say:"Floss done. Next: Mouthwash by 7:54am"}
+                          for the Shortcut's banner. An optional JSON body
+                          {"id":"floss"} only ticks if that step is still on top.
+        POST /tick/undo   takes back the last tick the app has not picked up yet
+        GET  /ticks       what is waiting for the app; POST /ticks/ack {"ids":[...]}
+      The Worker never edits your synced state. A tick waits in KV under "ticks"
+      (like the Someday inbox) and the app files it the next time it opens, at the
+      exact time you tapped, as a real tick that counts toward your pace. Until
+      then /widget and the overdue nudge already treat it as done, so the
+      Scriptable widget moves on straight away. Which step is on top comes from
+      summary.widget.q (the next few open steps, their minutes and done-by
+      times) from the last sync, and a tick is refused if that is not today's.
+
    WINDOWS WIDGET (added 2026-12-10)
       GET /widget with x-sync-key returns {w, t, dayStart}: summary.widget
       from the last sync (the step on top, its done-by time, the next two,
@@ -446,8 +463,10 @@ function nudgeOf(state) {
     due: +n.due, at: String(n.at || '').slice(0, 12), grace: grace, again: again };
 }
 async function nudgeStore(env, state) {
-  const v = JSON.stringify(nudgeOf(state));
-  if ((await env.STATE.get(NUDGE)) !== v) await env.STATE.put(NUDGE, v);
+  let n = nudgeOf(state);
+  /* a step ticked from the iPhone that this sync has not heard of yet is not overdue */
+  if (n) { try { n = liveNudge(liveFrom(state, await ticksRead(env), Date.now())); } catch (e) {} }
+  await nudgePut(env, n);
 }
 /* Which nudge, if any, is owed now: 1 (first), 2 (the reminder) or 0. */
 function nudgeOwed(n, sent, now) {
@@ -479,6 +498,163 @@ async function nudgeTick(env, now) {
   p.sent = {}; p.sent[k] = which;   /* only the current step matters */
   await env.STATE.put(PUSH, JSON.stringify(p));
   return Object.assign({ which: which }, r);
+}
+
+/* =========================================================
+   TICK NEXT STEP: ticks queued here for the app, and the Up Next list
+   as it stands once they are counted.
+   ========================================================= */
+const TICKS = 'ticks';
+const TICK_MAX = 60;
+
+async function ticksRead(env) {
+  try { const t = JSON.parse((await env.STATE.get(TICKS)) || 'null'); if (t && Array.isArray(t.items)) return t; }
+  catch (e) {}
+  return { day: '', items: [] };
+}
+function tzOf(w) {
+  const tz = String((w && w.tz) || 'America/Denver');
+  try { new Intl.DateTimeFormat('en-US', { timeZone: tz }); return tz; } catch (e) { return 'America/Denver'; }
+}
+/* the app's today(): the local date, with the day starting at dayStart (default 4am) */
+function dayKeyAt(ms, sm, tz) {
+  const ds = sm && sm.dayStart != null ? Math.min(11, Math.max(0, +sm.dayStart || 0)) : 4;
+  return new Date(ms - ds * 36e5).toLocaleDateString('en-CA', { timeZone: tz });
+}
+function clockAt(ms, tz) {
+  return new Date(ms).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', timeZone: tz })
+    .replace(/\s*([AP])M$/i, (m, x) => x.toLowerCase() + 'm');
+}
+function stepMs(x) { const m = +x.m; return (isFinite(m) && m > 0 ? m : 1) * 6e4; }
+
+/* Up Next once queued ticks are taken out. Pure, so it can be tested. Only ticks of
+   steps the last sync still had open count (the rest the app has filed already). */
+function liveFrom(st, tk, now) {
+  const sm = (st && st.summary) || {};
+  const w = sm.widget && typeof sm.widget === 'object' ? sm.widget : null;
+  const tz = tzOf(w), day = dayKeyAt(now, sm, tz);
+  const L = { st: st, sm: sm, w: w, tz: tz, day: day, stale: !w || w.day !== day, q: null, pending: [] };
+  if (!w || !Array.isArray(w.q)) return L;
+  const open = {}; w.q.forEach(x => { if (x && x.id) open[x.id] = 1; });
+  L.pending = (tk && tk.day === w.day ? tk.items : []).filter(x => x && Array.isArray(x.ids) && x.ids.some(id => open[id]));
+  const gone = {}; L.pending.forEach(x => x.ids.forEach(id => { gone[id] = 1; }));
+  const q = w.q.filter(x => x && x.id && !gone[x.id]).map(x => Object.assign({}, x));
+  /* done-by times, as the app works them out: the first open step in the block is due its
+     minutes after your last tick; the ones after it follow on (from now, once it is overdue) */
+  const last = L.pending[L.pending.length - 1];
+  const b = last ? last.b : (q[0] && q[0].b);
+  let cur = null;
+  q.forEach(x => {
+    /* a tick starts its block, so steps the app only projected there get real times */
+    if (x.b !== b || (x.proj && !last)) return;
+    if (last) x.proj = false;
+    if (cur == null) {
+      if (last) x.due = last.t + stepMs(x);
+      if (x.due == null) return;
+      cur = Math.max(x.due, now);
+      return;
+    }
+    cur += stepMs(x); x.due = cur;
+  });
+  L.q = q;
+  return L;
+}
+/* summary.widget with queued ticks counted: what /widget hands both widgets */
+function liveWidget(L) {
+  const w = L.w; if (!w) return null;
+  if (!L.q) return w;
+  const n = L.pending.reduce((a, x) => a + x.ids.length, 0);
+  const out = Object.assign({}, w, { done: Math.min(+w.total || 0, (+w.done || 0) + n), q: L.q, pending: n });
+  const top = L.q[0];
+  if (!top) return Object.assign(out, { all: true, id: null, l: '', due: null, then: [] });
+  return Object.assign(out, { all: false, id: top.id, l: top.l, num: top.num || '', ph: top.ph || '',
+    due: top.due == null ? null : Math.round(top.due), proj: !!top.proj,
+    note: top.proj && top.id === w.id ? w.note : '', then: L.q.slice(1, 3).map(x => String(x.l).slice(0, 40)) });
+}
+/* the nudge to keep in KV: the app's settings, pointed at the live top step */
+function liveNudge(L) {
+  const base = nudgeOf(L.st);
+  if (!base || !L.q || !L.pending.length) return base;
+  const top = L.q[0];
+  if (!top || top.proj || top.due == null) return null;
+  return Object.assign(base, { id: String(top.id).slice(0, 60), l: String(top.l).slice(0, 80),
+    due: Math.round(top.due), at: clockAt(top.due, L.tz) });
+}
+async function stateRead(env) {
+  try { return JSON.parse((await env.STATE.get(KEYNAME)) || 'null'); } catch (e) { return null; }
+}
+async function nudgePut(env, n) {
+  const v = JSON.stringify(n);
+  if ((await env.STATE.get(NUDGE)) !== v) await env.STATE.put(NUDGE, v);
+}
+function tickSay(L, done, now) {
+  const nx = L.q && L.q[0];
+  const what = done.length > 1 ? done[0] + ' + ' + (done.length - 1) + ' more' : done[0];
+  if (!nx) return what + ' done. That was the last step today.';
+  const by = (!nx.proj && nx.due != null) ? ' by ' + clockAt(nx.due, L.tz) : '';
+  return what + ' done. Next: ' + nx.l + by;
+}
+
+async function tickRoute(request, env, url, now) {
+  now = now || Date.now();
+  if (url.pathname === '/ticks') {
+    if (request.method !== 'GET') return reply({ error: 'method not allowed' }, 405);
+    const tk = await ticksRead(env);
+    return new Response(JSON.stringify(tk), {
+      headers: Object.assign({ 'content-type': 'application/json', 'cache-control': 'no-store' }, CORS)
+    });
+  }
+  if (request.method !== 'POST') return reply({ error: 'method not allowed' }, 405);
+  const body = await request.text();
+  if (body.length > 8 * 1024) return reply({ error: 'payload too large' }, 413);
+  let d = {}; try { d = JSON.parse(body || '{}') || {}; } catch (e) { d = {}; }   /* a Shortcut may send no body at all */
+
+  if (url.pathname === '/ticks/ack') {
+    if (!Array.isArray(d.ids)) return reply({ error: 'expected {"ids":[...]}' }, 400);
+    const tk = await ticksRead(env);
+    const left = tk.items.filter(x => d.ids.indexOf(x.id) === -1);
+    if (left.length !== tk.items.length) { tk.items = left; await env.STATE.put(TICKS, JSON.stringify(tk)); }
+    return reply({ ok: true, left: left.length });
+  }
+
+  const st = await stateRead(env);
+  let tk = await ticksRead(env);
+  let L = liveFrom(st, tk, now);
+  if (!L.w) return reply({ error: 'nosync', say: 'Protocol has not synced yet. Open it once with Sync on.' }, 409);
+  if (!L.q) return reply({ error: 'oldapp', say: 'Open Protocol once so it sends the newer Up Next list, then try again.' }, 409);
+  if (L.stale) return reply({ error: 'stale', say: 'Open Protocol once today first, so it knows today\'s steps. Nothing was ticked.' }, 409);
+
+  if (url.pathname === '/tick/undo') {
+    const x = L.pending[L.pending.length - 1];
+    if (!x) return reply({ ok: false, say: 'Nothing to undo here. If Protocol already took the tick, untick it in the app.' }, 200);
+    tk.items = tk.items.filter(y => y.id !== x.id);
+    await env.STATE.put(TICKS, JSON.stringify(tk));
+    L = liveFrom(st, tk, now);
+    try { await nudgePut(env, L.pending.length ? liveNudge(L) : nudgeOf(st)); } catch (e) {}
+    return reply({ ok: true, undone: x.ids, say: 'Undone: ' + x.l + (x.ids.length > 1 ? ' + ' + (x.ids.length - 1) + ' more' : '') + ' back on Up Next.' });
+  }
+
+  if (url.pathname !== '/tick') return reply({ error: 'not found' }, 404);
+  const top = L.q[0];
+  if (!top) return reply({ ok: false, all: true, say: 'Everything is done today.' }, 200);
+  if (d.id && String(d.id) !== top.id) {
+    return reply({ ok: false, error: 'moved', say: 'Up Next is now ' + top.l + '. Nothing was ticked.' }, 409);
+  }
+  /* a bundle (Wake-up, Touch-up) goes in one tap, as it does in the app */
+  const ids = [top.id];
+  if (top.bun) for (let i = 1; i < L.q.length && L.q[i].bun === top.bun; i++) ids.push(L.q[i].id);
+  const item = { id: 't' + now.toString(36) + Math.random().toString(36).slice(2, 6), ids: ids, t: now,
+    b: top.b, l: String(top.l).slice(0, 80) };
+  if (tk.day !== L.w.day) tk = { day: L.w.day, items: [] };
+  tk.items.push(item);
+  while (tk.items.length > TICK_MAX) tk.items.shift();
+  await env.STATE.put(TICKS, JSON.stringify(tk));
+  L = liveFrom(st, tk, now);
+  try { await nudgePut(env, liveNudge(L)); } catch (e) {}
+  const names = ids.map(id => { const x = (L.w.q || []).find(y => y.id === id); return x ? x.l : id; });
+  const nx = L.q[0] || null;
+  return reply({ ok: true, ticked: ids, at: now, say: tickSay(L, names, now),
+    next: nx ? { id: nx.id, l: nx.l, due: nx.proj ? null : nx.due } : null });
 }
 
 export default {
@@ -592,14 +768,19 @@ export default {
       return pushRoute(request, env, url);
     }
 
-    // ---- Windows widget: the small Up Next summary from the last sync ----
+    // ---- tick next step (iPhone Shortcut) ----
+    if (url.pathname === '/tick' || url.pathname === '/tick/undo' || url.pathname === '/ticks' || url.pathname === '/ticks/ack') {
+      return tickRoute(request, env, url);
+    }
+
+    // ---- widgets (Windows, Scriptable): Up Next from the last sync, queued ticks counted ----
     if (url.pathname === '/widget') {
       if (request.method !== 'GET') return reply({ error: 'method not allowed' }, 405);
-      let st = null;
-      try { st = JSON.parse((await env.STATE.get(KEYNAME)) || 'null'); } catch (e) {}
-      const sm = st && st.summary || {};
-      const w = sm.widget && typeof sm.widget === 'object' ? sm.widget : null;
-      return new Response(JSON.stringify({ w: w, t: (w && +w.t) || +(st && st.mtime) || null, dayStart: sm.dayStart == null ? 4 : sm.dayStart }), {
+      const st = await stateRead(env);
+      const L = liveFrom(st, await ticksRead(env), Date.now());
+      const sm = L.sm, w = liveWidget(L);
+      return new Response(JSON.stringify({ w: w, t: (L.w && +L.w.t) || +(st && st.mtime) || null,
+        dayStart: sm.dayStart == null ? 4 : sm.dayStart, stale: L.stale, today: L.day }), {
         headers: Object.assign({ 'content-type': 'application/json', 'cache-control': 'no-store' }, CORS)
       });
     }
