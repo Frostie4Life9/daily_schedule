@@ -9210,7 +9210,7 @@ function grFinalRow(lid){
   });
   return best;
 }
-function grFinalWhen(l,r){
+function grFinalAt(l,r){
   const it=r.it?(l.items||[]).find(i=>i.id===r.it):null;
   let d=itemDue(it), hm=itemTime(it);
   if(!d && r.due){
@@ -9218,10 +9218,13 @@ function grFinalWhen(l,r){
     if(/T\d\d:\d\d/.test(s) && isFinite(Date.parse(s))){ const x=new Date(s); d=isoOf(x); hm=String(x.getHours()).padStart(2,'0')+':'+String(x.getMinutes()).padStart(2,'0'); if(hm==='23:59') hm=null; }
     else if(/^\d{4}-\d\d-\d\d/.test(s)) d=s.slice(0,10);
   }
-  if(!d) return '';
-  const dd=dayOf(d), wd=dd.toLocaleDateString('en-US',{weekday:'short'});
-  let t='';
-  if(hm){ const [h,m]=hm.split(':').map(Number); t=' '+((h%12)||12)+(m?':'+String(m).padStart(2,'0'):'')+(h<12?' AM':' PM'); }
+  return d?{d,hm:hm||null}:null;
+}
+function grClock(hm){ if(!hm) return ''; const [h,m]=hm.split(':').map(Number); return ((h%12)||12)+(m?':'+String(m).padStart(2,'0'):'')+(h<12?' AM':' PM'); }
+function grFinalWhen(l,r){
+  const at=grFinalAt(l,r); if(!at) return '';
+  const d=at.d, wd=dayOf(d).toLocaleDateString('en-US',{weekday:'short'});
+  const t=at.hm?' '+grClock(at.hm):'';
   const n=keyGap(today(),d);
   const away=n===0?'today':n===1?'tomorrow':n>1?'in '+n+' days':'';
   return wd+' '+prettyDay(d)+t+(away?' \u00b7 '+away:'');
@@ -13927,9 +13930,45 @@ function sweepItems(){
 }
 const SOMEDAYAGE=42;
 function staleSomeday(){ return someday().filter(c=>c.made && c.made<=addDaysISO(today(),-SOMEDAYAGE)); }
+/* =========================================================
+   FINALS CARD. During finals the Today board lists every final in the
+   next 7 days with its day, time and the score it needs (the same sum as
+   the line on each Grades course card). Read only: it opens Grades.
+   ========================================================= */
+function finalsSoon(){
+  const out=[], t=today(), G=grState();
+  if(!G.rows.length) return out;
+  grCourses().forEach(l=>{
+    const r=grFinalRow(l.id); if(!r) return;
+    const at=grFinalAt(l,r); if(!at) return;
+    const n=keyGap(t,at.d); if(n<0 || n>7) return;
+    if(n===0 && at.hm && at.hm<hhmmNow()) return;
+    const cfg=G.course[l.id]||{}, tg=+cfg.tg||93;
+    const tl=(GR_TARGETS.find(x=>x[1]===tg)||[tg+'%'])[0];
+    const wi={vals:{},solve:[r.id],drop:{}};
+    let sv=null; try{ sv=grSolve(l.id,tg,wi); }catch(e){}
+    let need='';
+    if(sv && sv.kind==='secured') need=tl+' locked in';
+    else if(sv && sv.kind==='need') need=grPct(Math.ceil(sv.x/100*r.pts*10-1e-9)/10/r.pts*100)+' for '+tl;
+    else if(sv && sv.kind==='out'){
+      for(const t2 of GR_TARGETS.filter(x=>x[1]<tg)){
+        let s2=null; try{ s2=grSolve(l.id,t2[1],wi); }catch(e){}
+        if(s2 && s2.kind==='need'){ need=grPct(Math.ceil(s2.x/100*r.pts*10-1e-9)/10/r.pts*100)+' for '+t2[0]; break; }
+        if(s2 && s2.kind==='secured'){ need=t2[0]+' locked in'; break; }
+      }
+    }
+    const m=String(l.name||'').match(/^[A-Z][A-Z ]{1,8}?\s?\d{3}[A-Z]?/);
+    out.push({lid:l.id, name:m?m[0].trim():String(l.name||'').slice(0,18), d:at.d, hm:at.hm, n, need});
+  });
+  return out.sort((a,b)=>(a.d+(a.hm||'99'))<(b.d+(b.hm||'99'))?-1:1);
+}
+function hhmmNow(){ const x=new Date(); return String(x.getHours()).padStart(2,'0')+':'+String(x.getMinutes()).padStart(2,'0'); }
+function finalsDay(f){ return f.n===0?'Today':f.n===1?'Tomorrow':dayOf(f.d).toLocaleDateString('en-US',{weekday:'short'}); }
 function whichCard(){
   const h=hourNow();
   if((h>=21 || h<(+S.dayStart||4)) && !waved('sweep') && sweepItems().length) return 'sweep';
+  /* finals week: every final in the next 7 days and what each needs */
+  if(!waved('finals') && finalsSoon().length) return 'finals';
   /* Sunday's card is the week in review now, so it shows even with Someday empty */
   if(dayOf(today()).getDay()===0 && !waved('plan')) return 'plan';
   /* an exam close enough that its prep wants spreading out */
@@ -14009,7 +14048,7 @@ function paintCards(){
   let wb=null, wa=null, sx=null;
   if(k==='plan'){ wb=weekBack(); wa=weekAhead(); }
   if(k==='study') sx=studyNext();
-  const sig=!k?'':k+':'+(k==='sweep'?sweepItems().map(i=>i.id).join(','):k==='plan'?JSON.stringify([wb,wa.due,wa.peak&&wa.peak.iso,wa.exams.length]):k==='study'?(sx?sx.key+':'+sx.target+':'+sx.days+':'+sx.text:''):staleSomeday().length);
+  const sig=!k?'':k+':'+(k==='sweep'?sweepItems().map(i=>i.id).join(','):k==='plan'?JSON.stringify([wb,wa.due,wa.peak&&wa.peak.iso,wa.exams.length]):k==='study'?(sx?sx.key+':'+sx.target+':'+sx.days+':'+sx.text:''):k==='finals'?JSON.stringify(finalsSoon()):staleSomeday().length);
   if(m.dataset.sig===sig) return;
   m.dataset.sig=sig;
   if(!k){ m.innerHTML=''; return; }
@@ -14024,6 +14063,15 @@ function paintCards(){
         (i.kind==='c'?`<button class="tcb" type="button" data-csched="${esc(i.id)}">Day</button>`+
           `<button class="tcb" data-card="some:${esc(i.id)}" type="button">Someday</button>`:'')+`</div>`).join('')+`</div>`+
       `<div class="tcbtns"><button class="tcgo" data-card="alltmr" type="button">All to tomorrow</button></div></div>`;
+  } else if(k==='finals'){
+    const f=finalsSoon(), nx=f[0];
+    const head=f.length>1?f.length+' finals in the next 7 days':'Final '+(nx.n===0?'today':nx.n===1?'tomorrow':'in '+nx.n+' days');
+    m.innerHTML=`<div class="tcard tfinals"><div class="tch"><span class="tce">FINALS</span>${x}</div>`+
+      `<h3>${esc(head)}</h3>`+
+      `<div class="tclist">`+f.map(r=>`<div class="tcrow"><span class="tcl"><b>${esc(r.name)}</b> <span class="tfwhen">${esc(finalsDay(r)+(r.hm?' '+grClock(r.hm):''))}</span></span>`+
+        `<span class="tcv${/locked/.test(r.need)?'':' wkexam'}">${esc(r.need)}</span></div>`).join('')+`</div>`+
+      `<p class="tcp">What each final needs to keep your target grade, from your latest scores.</p>`+
+      `<div class="tcbtns"><button class="tcgo" data-card="grades" type="button">Open grades</button></div></div>`;
   } else if(k==='plan'){
     const n=wb.waiting, rows=[];
     if(wb.seen) rows.push(['Last week',`${wb.full} of ${wb.seen} days finished`,'']);
@@ -14061,6 +14109,7 @@ document.getElementById('cardmount').addEventListener('click',e=>{
   const v=b.dataset.card, tm=addDaysISO(today(),1);
   if(v.indexOf('wave:')===0){ wave(v.slice(5)); paintCards(); return; }
   if(v==='plan'){ wave('plan'); openPlan(); return; }
+  if(v==='grades'){ openSettings('grades'); try{ paintGrades(); }catch(e){} return; }
   if(v==='stale'){ wave('stale'); openTriage('someday'); return; }
   if(v==='study'){ const ex=studyNext(); if(ex) openStudy(ex.key); return; }
   if(v==='studyoff'){ const ex=studyNext(); if(ex){ studyOffAdd(ex.key); toast('Will not suggest study blocks for this one'); } paintCards(); return; }
@@ -15573,6 +15622,7 @@ setInterval(snapTake,3600e3);
    rather than presenting a guess as a date. The letter on 09.15-a is order
    only; whether other builds preceded it that day is also not recorded. */
 const CHANGELOG=[
+  {v:'2026.12.11-r', note:"FINALS CARD. During finals, Today shows every final in the next 7 days with its day, time and the score it needs to keep your target grade (the same sum as the line on each Grades course card). Open grades goes straight there; the x hides it for the day."},
   {v:'2026.12.11-q', note:'Keyboard shortcuts on your PC: D marks Up Next done, T starts its timer, E files it as done earlier, L brings it back later, N is not today, U undoes, and ? lists them. They stay out of the way while you type or a sheet is open.'},
   {v:'2026.12.11-p', note:'Protocol now opens with no signal: it keeps the last copy it loaded and uses it only when there is no connection. Online it still loads fresh every time.'},
   {v:'2026.12.11-o', note:"SCREEN STAYS ON FOR TIMERS. While a dwell timer is running (shampoo, conditioner, deodorant set and the rest), your phone no longer dims and locks partway through, so the countdown stays in front of you. It lets the screen sleep again as soon as no timer is running."},
@@ -16178,6 +16228,11 @@ body.ins-pre #daytime > .dthint:first-child{display:none;}
 @keyframes ins-needle{from{opacity:0;transform:translateY(-8px)}to{opacity:1;transform:none}}
 @keyframes ins-tick{0%{opacity:.25;transform:translateY(-5px)}100%{opacity:1;transform:none}}
 @keyframes ins-flip{0%{opacity:0;transform:translateY(5px)}100%{opacity:1;transform:none}}
+</style>
+<style id="finals-css">
+.tfinals .tcl b{font-weight:650;}
+.tfinals .tfwhen{opacity:.7;font-size:.92em;margin-left:4px;white-space:nowrap;}
+.tfinals .tcv{white-space:nowrap;}
 </style>
 <style id="aurora-css">
 /* ============================================================
