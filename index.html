@@ -14707,6 +14707,44 @@ function stripLocal(o){
 }
 function sameState(a,b){ return JSON.stringify(stripLocal(a))===JSON.stringify(stripLocal(b)); }
 
+/* Which Worker answered. Protocol's says so in a header; Playback's sends its own.
+   null = an older Protocol Worker or something else entirely. */
+function syncWho(r){
+  try{
+    if(r.headers.get('x-protocol-sync')) return 'protocol';
+    if(r.headers.get('x-pb-worker')) return 'playback';
+  }catch(e){}
+  return null;
+}
+/* A 4xx from a Worker that is not Protocol's means the sync URL is wrong. Say so,
+   instead of a bare status code, and stop hammering it every 1.5 s. */
+function syncFail(r,t){
+  const who=syncWho(r);
+  let msg='HTTP '+r.status;
+  try{ const j=JSON.parse(t||''); if(j&&j.error) msg=j.error+' ('+r.status+')'; }catch(e){}
+  const e=new Error(msg);
+  if(r.status>=400 && r.status<500 && r.status!==408 && r.status!==429) e.hold=true;
+  if(who!=='protocol' && (who || r.status===400 || r.status===404 || r.status===405)){
+    e.wrong=who||'other'; e.hold=true;
+    e.message=who==='playback'?'Wrong URL (Playback)':'Wrong URL';
+  }
+  return e;
+}
+let syncWarned='';
+function syncWarnWrong(e){
+  if(!e||!e.wrong||syncWarned===syncCfg().url) return;
+  syncWarned=syncCfg().url;
+  try{ toast(e.wrong==='playback'
+    ?'Sync is pointed at your Playback Worker. Settings > Sync: put back your protocol-sync URL and key.'
+    :'Sync URL is not your Protocol Worker. Settings > Sync: check the URL and key.',null,null,9000); }catch(x){}
+}
+let syncHoldT=null;
+function syncHold(){
+  /* a refusal will not change by itself in 1.5 s; try again in a minute */
+  clearTimeout(syncHoldT); clearTimeout(syncTimer);
+  syncHoldT=setTimeout(()=>{ if(syncDirty()) syncPush(); },60000);
+}
+
 function syncPush(keepalive){
   const c=syncCfg(); if(!c.url) return Promise.resolve('off');
   if(syncInFlight){ syncSchedule(); return Promise.resolve('busy'); }
@@ -14740,7 +14778,7 @@ function syncPush(keepalive){
           .sort((a,b)=>b[1]-a[1]).slice(0,3).map(x=>x[0]+' '+kb(x[1])).join(', ');
         throw new Error('too big ('+kb(body.length)+'; '+big+')');
       }
-      if(!r.ok) throw new Error('HTTP '+r.status);
+      if(!r.ok) return r.text().catch(()=>'').then(t=>{ throw syncFail(r,t); });
       /* Confirmed. Clean only for the revision that actually landed — if you
          checked something else while this was in flight, mtime has moved past
          `stamp` and we must stay dirty so the next push carries it. */
@@ -14753,7 +14791,9 @@ function syncPush(keepalive){
     })
     .catch(e=>{
       syncStatus('err','Sync: '+e.message);
-      syncSchedule();          /* stays dirty, so try again rather than forget */
+      syncWarnWrong(e);
+      if(e.hold) syncHold();   /* same answer next time: wait, don't loop */
+      else syncSchedule();     /* stays dirty, so try again rather than forget */
       return 'error';
     })
     .then(v=>{ syncInFlight=false; return v; });
@@ -14791,14 +14831,20 @@ rebuild(); paintOpt();
 function syncPull(){
   const c=syncCfg(); if(!c.url) return Promise.resolve('off');
   syncStatus('sync');
+  let who=null;
   return fetch(c.url,{method:'GET',headers:syncHeaders(c)})
     .then(r=>{
-      if(!r.ok) throw new Error('HTTP '+r.status);
+      who=syncWho(r);
+      if(!r.ok) return r.text().catch(()=>'').then(t=>{ throw syncFail(r,t); });
       return r.json();
     })
     .then(remote=>{
-      /* Nothing stored yet — seed the server from this device. */
+      /* Not a Protocol state. Empty is fine (seed it), but something else's data
+         means this URL belongs to another app's Worker: never write over it. */
       if(!remote||typeof remote!=='object'||!Array.isArray(remote.checked)){
+        if(who==='playback' || (who!=='protocol' && remote && typeof remote==='object')){
+          const e=new Error(who==='playback'?'Wrong URL (Playback)':'Wrong URL'); e.wrong=who||'other'; throw e;
+        }
         return syncPush().then(()=>'seeded');
       }
       /* Clean device: nothing here to protect, so take the server's copy
@@ -14837,7 +14883,7 @@ function syncPull(){
       if(rt>lt){ syncAdopt(remote); syncStatus('ok'); return 'pulled'; }
       return syncPush().then(()=>'pushed');
     })
-    .catch(e=>{ syncStatus('err','Sync: '+e.message); return 'error'; });
+    .catch(e=>{ syncStatus('err','Sync: '+e.message); syncWarnWrong(e); return 'error'; });
 }
 
 (function wireSync(){
@@ -15035,6 +15081,7 @@ document.getElementById('bkrestore').addEventListener('click',()=>{
    rather than presenting a guess as a date. The letter on 09.15-a is order
    only; whether other builds preceded it that day is also not recorded. */
 const CHANGELOG=[
+  {v:'2026.12.11-c', note:"SYNC SAYS WHAT'S WRONG. If the sync URL points at one of your other apps' Workers (like Playback's), Settings now shows Wrong URL instead of a bare HTTP 400, a toast says how to fix it, and Protocol never writes its data into that Worker. Any other refusal shows the Worker's own reason, and it retries once a minute instead of every second and a half. Worker update: it now labels itself as Protocol's."},
   {v:'2026.12.11-b', note:"NO MEMORY NEEDED. Catch-up ticks no longer ask when you finished, since you rarely remember. Tick a few steps in a row and Protocol places them itself: on from your last real tick by each step's own minutes, squeezed to fit if that would run past now. A toast shows where they went, with Undo. On Up Next, once a step reads late, Did it earlier is one tap that files it at its done-by time. Placed times show as ~7:42 (dim and slanted) and never count toward your pace report, so the report only learns from real taps. Done at\u2026 is still behind every step for when you do remember, and its Best guess button does the same as Did it earlier. No Worker update."},
   {v:'2026.12.10-f', note:"APPS BAR TUCKED AWAY. The bar with your other apps no longer sits across the top. A small tab hangs from the top edge instead; tap it and the bar slides down over the page, then tap the tab, anywhere else or Esc to put it back. Same on all your apps."},
   {v:'2026.12.10-e', note:"TASKBAR ICON. When Protocol is installed as an app on a computer, its taskbar icon is now a round aurora orb with one glowing arc, the sun and a big check, so it sits round like the other taskbar icons and still reads at the smallest sizes. Your phone's Home Screen icon and the tab icon don't change. To see it, uninstall Protocol from the browser's apps and install it again. No Worker update."},
