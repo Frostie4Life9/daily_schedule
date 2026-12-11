@@ -3035,7 +3035,7 @@ html.g-open .dockin{animation:g-open-dock .5s cubic-bezier(.2,.8,.2,1) .3s both}
           New Shortcut named <b>Tick next step</b>. Actions: <b>Get Contents of URL</b>, address your sync URL followed by <b>/tick</b>, method <b>POST</b>, header <b>x-sync-key</b> set to your sync key. Then <b>Get Dictionary Value</b>, key <b>say</b>, from Contents of URL. Then <b>Show Notification</b> with that Dictionary Value. You get a banner like “Floss done. Next: Mouthwash by 7:54am”.<br>
           Put it anywhere: Settings › Accessibility › Touch › <b>Back Tap</b> › Double Tap; a Lock Screen button (long-press the Lock Screen › Customize › Lock Screen › tap a bottom corner › Shortcut); Control Center; the Action Button; a Shortcuts widget on the Home Screen; or “Hey Siri, Tick next step”. A copy with <b>/tick/undo</b> in place of /tick takes the last one back until this app has picked it up. Ticks wait on the Worker and land here at the time you tapped, as real ticks that count toward your pace.</p>
           <p class="hint"><b>5. Up Next widget</b> — your next steps, their done-by times and live countdowns on the Home Screen and Lock Screen, through the free <b>Scriptable</b> app.<br>
-          Install Scriptable from the App Store. Tap <button type="button" class="ghost" id="scrcopy">Copy widget script</button> (it already has your sync URL and key in it), open Scriptable, tap <b>+</b>, paste, and name it <b>Protocol</b>. Run it once to see a preview. Then long-press the Home Screen › Edit › Add Widget › Scriptable, pick a size, tap the new widget › Script › <b>Protocol</b>. On the medium and large sizes the ✓ runs Tick next step; to make a small one tick when tapped, set its Parameter to <b>tick</b>. Lock Screen widgets work the same way, in one tint. iOS redraws widgets every few minutes, so a tick can take a moment to show; the countdowns run on their own.</p>
+          Install Scriptable from the App Store. Tap <button type="button" class="ghost" id="scrcopy">Copy widget script</button> (it already has your sync URL and key in it), open Scriptable, tap <b>+</b>, paste, and name it <b>Protocol</b>. Run it once to see a preview. Then long-press the Home Screen › Edit › Add Widget › Scriptable, pick a size, tap the new widget › Script › <b>Protocol</b>. On the medium size, tap any step to tick that step (Scriptable opens for a moment to send it); on the large size the ✓ runs Tick next step; to make a small one tick when tapped, set its Parameter to <b>tick</b>. Lock Screen widgets work the same way, in one tint. iOS redraws widgets every few minutes, so a tick can take a moment to show; the countdowns run on their own.</p>
           <p class="hint">Alerts here are a published list, not a live connection. Change a time and the Shortcut picks it up the next morning — or run it by hand to see it now.</p>
       </div>
     </div>
@@ -15188,6 +15188,7 @@ document.getElementById('bkrestore').addEventListener('click',()=>{
    rather than presenting a guess as a date. The letter on 09.15-a is order
    only; whether other builds preceded it that day is also not recorded. */
 const CHANGELOG=[
+  {v:'2026.12.11-h', note:"A FULLER IPHONE WIDGET. The medium Scriptable widget now shows the step you are on with its live countdown, the next four steps (each one ticks that exact step when tapped), how far through this block you are and your pace, plus your streak, extras, school and steps done, with glowing icons over a sky that has soft light in it. Tapping a step runs the widget's script in Scriptable, which ticks it on your sync Worker at the time you tapped, so the Tick next step Shortcut is no longer needed for the widget. Copy widget script again to get the new version. The Worker needs this update too (it deploys from main)."},
   {v:'2026.12.11-g', note:"SCROLLING NO LONGER GETS STUCK. Closing a sheet while Settings was open, or closing one and opening it again quickly, could leave the page locked with nothing on screen, so it would not scroll until you reloaded. The lock now follows the sheets themselves: it is on while one is up and comes off once none is showing."},
   {v:'2026.12.11-f', note:"TICK NEXT STEP AND AN IPHONE WIDGET. A new Shortcut, Tick next step, ticks whatever is on top of Up Next without opening Protocol, at the exact moment you tap, and shows a banner like \u201cFloss done. Next: Mouthwash by 7:54am\u201d. Put it on Back Tap, a Lock Screen button, Control Center, the Action Button, a Home Screen Shortcuts widget or Siri. The tick waits on your sync Worker and lands here the next time Protocol opens (or within a minute if it is open), as a real tick that counts toward your pace, not a guess. Ticking the first step of Wake-up or Touch-up ticks the whole bundle, as it does here. A second Shortcut on /tick/undo takes the last one back. Also new: an Up Next widget for the Home Screen and Lock Screen through the free Scriptable app, in the aurora colours, with the next steps, their done-by times and live countdowns, and a \u2713 that runs Tick next step. Setup for both is under Settings \u203a Alerts & timers \u203a The Shortcuts, where Copy widget script fills in your sync details. The Worker needs this update (it deploys from main)."},
   {v:'2026.12.11-e', note:"PULL WORKS ON A FRESH BROWSER. A new browser copy of Protocol is newer by the clock, so Pull tried to send it up, and the server (rightly) refused it, leaving Pull stuck on Server has more data. Now when that happens the browser takes your synced data instead. Undo last pull still brings back what it had."},
@@ -16783,6 +16784,7 @@ function widgetNow(){
   const base={t:Date.now(), day:today(), done:ids.filter(x=>S.checked.indexOf(x)>-1).length, total:ids.length,
               au:document.body.dataset.au||'morning'};
   const r=upNextRow();
+  base.x=widgetMore(rows,r);
   if(!r) return Object.assign(base,{all:true, streak:S.streak||0});
   const sec=r.closest('section'), ph=sec&&sec.querySelector('.phead h2');
   const num=((r.querySelector('.num')||{}).textContent||'').trim();
@@ -16796,6 +16798,22 @@ function widgetNow(){
     proj:!!(o && o.proj), note:(o && o.proj)?dtPace(o.at).s:'', then:then,
     tz:(()=>{ try{ return Intl.DateTimeFormat().resolvedOptions().timeZone||''; }catch(e){ return ''; } })(),
     q:widgetQueue(rows,i)});
+}
+/* THE IPHONE WIDGET'S STAT LINE (2026.12.11-g): the block you are in with its done count, pace,
+   streak, extras and school, so the medium widget can show the day around the step on top. The
+   counts are the header's, and the block is dtBlockOf's (morning, lunch, dinner, end of day). */
+const WIDGET_BLOCKS=['Morning','Lunch','Dinner','Night'];
+function widgetMore(rows,r){
+  const o={streak:S.streak||0, best:S.best||0}, has=k=>S.checked.indexOf(k)>-1;
+  try{ const x=extraRows().map(e=>e.dataset.n); o.ex=[x.filter(has).length, x.length]; }catch(e){}
+  try{ const c=courseRows().map(e=>e.dataset.n); o.sc=[c.filter(has).length, c.length]; }catch(e){}
+  try{
+    const top=r||null, b=top?dtBlockOf(top):3;
+    const br=rows.filter(e=>!e.classList.contains('later') && !e.classList.contains('notoday') && dtBlockOf(e)===b);
+    o.blk={b:b, n:WIDGET_BLOCKS[b]||'Today', d:br.filter(e=>e.classList.contains('done')).length, t:br.length};
+  }catch(e){}
+  try{ const pv=paceView(); if(pv && pv.state && pv.state.text) o.pace=String(pv.state.text).slice(0,30); }catch(e){}
+  return o;
 }
 /* TICK NEXT STEP: the next open steps in Up Next order, with what the sync Worker needs to tick
    them from the iPhone Shortcut and to keep the Scriptable widget's times right until the app

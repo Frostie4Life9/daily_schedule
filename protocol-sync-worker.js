@@ -565,6 +565,12 @@ function liveWidget(L) {
   if (!L.q) return w;
   const n = L.pending.reduce((a, x) => a + x.ids.length, 0);
   const out = Object.assign({}, w, { done: Math.min(+w.total || 0, (+w.done || 0) + n), q: L.q, pending: n });
+  /* the widget's block count moves with queued ticks too */
+  if (n && w.x && w.x.blk) {
+    const inB = {}; (w.q || []).forEach(x => { if (x && x.b === w.x.blk.b) inB[x.id] = 1; });
+    const k = L.pending.reduce((a, x) => a + x.ids.filter(id => inB[id]).length, 0);
+    out.x = Object.assign({}, w.x, { blk: Object.assign({}, w.x.blk, { d: Math.min(+w.x.blk.t || 0, (+w.x.blk.d || 0) + k) }) });
+  }
   const top = L.q[0];
   if (!top) return Object.assign(out, { all: true, id: null, l: '', due: null, then: [] });
   return Object.assign(out, { all: false, id: top.id, l: top.l, num: top.num || '', ph: top.ph || '',
@@ -635,14 +641,19 @@ async function tickRoute(request, env, url, now) {
   }
 
   if (url.pathname !== '/tick') return reply({ error: 'not found' }, 404);
-  const top = L.q[0];
-  if (!top) return reply({ ok: false, all: true, say: 'Everything is done today.' }, 200);
-  if (d.id && String(d.id) !== top.id) {
-    return reply({ ok: false, error: 'moved', say: 'Up Next is now ' + top.l + '. Nothing was ticked.' }, 409);
+  if (!L.q[0]) return reply({ ok: false, all: true, say: 'Everything is done today.' }, 200);
+  /* {id} alone must still be on top (the Shortcut's guard); {id, any:true} is a tap on one row of
+     the iPhone widget and ticks that step wherever it is in the list */
+  let at = 0;
+  if (d.id) {
+    at = L.q.findIndex(x => x.id === String(d.id));
+    if (at < 0) return reply({ ok: false, error: 'gone', say: 'That step is already done or no longer on today\'s list. Nothing was ticked.' }, 409);
+    if (at > 0 && !d.any) return reply({ ok: false, error: 'moved', say: 'Up Next is now ' + L.q[0].l + '. Nothing was ticked.' }, 409);
   }
+  const top = L.q[at];
   /* a bundle (Wake-up, Touch-up) goes in one tap, as it does in the app */
   const ids = [top.id];
-  if (top.bun) for (let i = 1; i < L.q.length && L.q[i].bun === top.bun; i++) ids.push(L.q[i].id);
+  if (top.bun) for (let i = at + 1; i < L.q.length && L.q[i].bun === top.bun; i++) ids.push(L.q[i].id);
   const item = { id: 't' + now.toString(36) + Math.random().toString(36).slice(2, 6), ids: ids, t: now,
     b: top.b, l: String(top.l).slice(0, 80) };
   if (tk.day !== L.w.day) tk = { day: L.w.day, items: [] };
