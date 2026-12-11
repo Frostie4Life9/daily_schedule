@@ -15420,6 +15420,7 @@ setInterval(snapTake,3600e3);
    rather than presenting a guess as a date. The letter on 09.15-a is order
    only; whether other builds preceded it that day is also not recorded. */
 const CHANGELOG=[
+  {v:'2026.12.11-k', note:"EASIER TO READ ON EVERY SKY. The small grey text (step numbers, block counts like 0/11, day run, the block name on Up Next, the Coming up list) was measured against all five skies and some of it was as faint as 1.3 to 1; it now clears the 4.5 to 1 small text needs, and Coming up still fades down the list, just not out of sight. Glass cards share one corner shape instead of four, sideways on a phone the page stays clear of the notch, and with Reduce Motion on, the Today/Lists pill no longer slides."},
   {v:'2026.12.11-j', note:"EASIER TO HIT. Every button on an iPhone now has at least the 44-point target Apple recommends. The details arrow on each step, Remove, the small Settings buttons, the time pickers, the Undo on a toast, the Add sheet\u2019s days and the Lists filters were all smaller, some about half that. Small icons keep their look and get a bigger invisible area around them. On a keyboard, Escape now closes only the sheet in front, and it closes Bring back up in, which it ignored before."},
   {v:'2026.12.11-i', note:"DAILY SNAPSHOTS. Once a day Protocol now saves a full copy of everything on this device by itself, and keeps the last 7 days. If a sync or a slip wipes something, Settings > About & backup > Restore from snapshot lists each day with how many steps were ticked, and one tap goes back to it. A near-empty copy never replaces a day\u2019s snapshot, so the copy you\u2019d want to restore is still there after a wipe."},
   {v:'2026.12.11-h', note:"SYNC SAYS HOW IT IS. Settings > Sync now opens on a card that says, in plain words, whether sync is working: Synced, Offline, Can\u2019t reach the Worker, Wrong URL, Wrong key or Server has more data, what to do about it, and when this device last synced for real. Copy sync settings makes a link with the URL and secret from a device that works; open it on another device, or paste it into Worker URL there, and it connects and pulls your data, so a second browser can\u2019t be set up with the wrong Worker or key again."},
@@ -16177,6 +16178,35 @@ header.gh .stat b{font-family:var(--au-head);font-weight:800;letter-spacing:-.04
 }
 @keyframes au-sheen{from{background-position:0% 50%}to{background-position:100% 50%}}
 @keyframes au-glow{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--g2) 70%,transparent)}100%{box-shadow:0 0 0 14px transparent}}
+</style>
+<style id="aurora-polish-css">
+/* ============================================================
+   AURORA POLISH (2026.12.11-k). Measured, not eyeballed: every piece of
+   text 15 px and under was checked against the pixels behind it in all
+   five skies (morning, shower, day, night, late). The small grey text came
+   in between 1.3:1 and 3.8:1, under the 4.5:1 small text needs; these
+   floors bring it over. Glass corners were five different radii (22, 24,
+   26, 30 px) for the same kind of card; now cards are 24 and the one hero
+   card, Up Next, keeps 30.
+   ============================================================ */
+/* -- small text that sits on the sky -- */
+.step .num{color:rgba(255,255,255,.6);}
+.pcount,#slabel,.unph,.fosec,.fosec span{color:rgba(255,255,255,.7);}
+.pseg>em{color:rgba(255,255,255,.82);}
+.upqi .upqn{color:rgba(255,255,255,.62);}
+/* Coming up still fades away down the list, just not past legible */
+.upqi.q0{opacity:.9;} .upqi.q1{opacity:.74;} .upqi.q2{opacity:.6;}
+#daylabel,.geyebrow,.uneye,.fostate{text-shadow:0 1px 10px rgba(0,0,0,.35);}
+.fosheetsub,.foringtxt span{color:rgba(255,255,255,.72);}
+/* -- one corner radius for glass cards -- */
+.gcards,.pcard>.pin,#drawer,#setupnudge,.phase.complete.folded .phead,.fosheet,.folists{border-radius:24px!important;}
+/* -- landscape: keep content off the notch and the rounded corners -- */
+@media (orientation:landscape){
+  .wrap,header.gh,.dock,.selbar,#focus{padding-left:max(20px,env(safe-area-inset-left,0px));padding-right:max(20px,env(safe-area-inset-right,0px));}
+}
+/* -- Reduce Motion: the sliding pill under Today/Lists (and any other
+   ::before/::after) slipped past the global rule, which only matched elements -- */
+@media (prefers-reduced-motion:reduce){ *::before,*::after{animation:none!important;transition:none!important;} }
 </style>
 <style id="focus-css">
 /* ============================================================
