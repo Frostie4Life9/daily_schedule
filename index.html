@@ -7491,6 +7491,27 @@ function bulkChip(ph){
   return `<span class="bulkt${e.done?' was':(e.late?' late':'')}"${(e.done||e.proj)?'':` data-at="${e.at}"`} title="${esc(title)}">`+
     (e.done?'done ':'by ')+esc(fmtClock(e.at))+`</span>`;
 }
+/* THE SHOWER IS ONE STEP (2026.12.11-z). You cannot tick a phone in the shower, so Up Next, the
+   Coming up list, the iPhone widget, the Shortcut and the nudge all treat the shower as one step:
+   one done-by time (bulkEta: the shower steps added up), one Done that finishes the lot. The
+   steps stay on the board as a checklist, without a done-by chip each. */
+function bulkPhaseOf(r){
+  if(!r || !r.dataset) return null;
+  const id=r.dataset.n;
+  return PHASES.find(p=>p.bulk && renderedSteps(p).some(st=>st.id===id))||null;
+}
+/* Open shower steps the one Done would tick (what bulkPhase ticks, minus the done ones). */
+function bulkOpenIds(ph){ return bulkTargets(ph).map(st=>st.id).filter(id=>S.checked.indexOf(id)===-1); }
+/* Rows grouped so each bulk block (the shower) is one unit; every other row is its own. */
+function upUnits(rows){
+  const out=[]; let last=null;
+  rows.forEach(r=>{
+    const ph=bulkPhaseOf(r);
+    if(ph && last && last.ph===ph){ last.rows.push(r); return; }
+    last={r:r, ph:ph, rows:[r]}; out.push(last);
+  });
+  return out;
+}
 /* Ticks from the shower button are stamped with the time but not learned from (dtStamp would
    credit the first step in the block with the whole shower, since every step lands at the same
    instant). Stamping means the chips show when you finished, and the step after the shower
@@ -7626,7 +7647,9 @@ function paintTimes(){
   });
   const stamped=(S.tickAt && S.tickAt.d===today()) ? S.tickAt.m : {};
   const guessed=(S.tickEst && S.tickEst.d===today()) ? S.tickEst.m : {};
+  const bulkIds={}; PHASES.forEach(ph=>{ if(ph.bulk) renderedSteps(ph).forEach(st=>{ bulkIds[st.id]=1; }); });
   p.rows.forEach(o=>{
+    if(bulkIds[o.id]) return;   /* the shower has one timer, on its Finish button */
     const isDone=o.r.classList.contains('done'), due=o.due!=null?o.due:o.at, at=(isDone && stamped[o.id]) ? stamped[o.id] : due;
     const body=o.r.querySelector('.body'), lab=o.r.querySelector('.label'); if(!body || !lab) return;
     let meta=body.querySelector(':scope > .meta');
@@ -7699,6 +7722,8 @@ function paintUpNext(){
   unshut(box);
   r.classList.add('cur');
   const key=r.dataset.n;
+  const shPh=bulkPhaseOf(r);
+  if(shPh){ upShowerCard(box,r,shPh); return; }
   const lab=r.querySelector('.label').cloneNode(true);
   lab.querySelectorAll('button, .tag, .late').forEach(x=>x.remove());
   const pin=(r.querySelector('.pinnote')||{}).textContent||'';
@@ -7744,6 +7769,32 @@ function paintUpNext(){
   }
   UPKEY=key; syncUpTimer();
 }
+/* Up Next while the shower is on top: the whole shower as one step, one timer, one Done. */
+function upShowerCard(box,r,ph){
+  const key=r.dataset.n, ids=bulkOpenIds(ph);
+  let e=null; try{ e=bulkEta(ph); }catch(err){}
+  let when='', late=false;
+  if(e && !e.done){
+    if(e.proj) when=`<div class="unwhen">${esc(dtPace(e.at).s)}</div>`;
+    else { const pc=dtStepPace(e.at); late=pc.late; when=`<div class="unwhen${pc.late?' late':''}" data-at="${e.at}">${esc(pc.s)}</div>`; }
+  }
+  const name=bulkLabel(ph);
+  const html=`<div class="unhead"><span class="uneye">UP NEXT</span><span class="unph">${esc(phaseName(ph))}</span></div>`+
+    `<div class="unlabel">${esc(name)}</div>`+when+
+    `<div class="unpin">${ids.length} step${ids.length===1?'':'s'}${e?', about '+esc(dtSpan(e.mins))+' in all':''}. One timer for the whole ${esc(name.toLowerCase())}: tap Done when you are out.</div>`+
+    `<div class="unbtns"><button class="undone" type="button" data-upbulk="${esc(ph.name)}">Done</button>`+
+      (late?`<button class="unlt" type="button" data-upbulkat="${esc(ph.name)}" aria-label="Did it earlier: file it at its done-by time">Did it<br>earlier</button>`:'')+
+    `</div>`;
+  const changed=key!==UPKEY;
+  const oldQ=(changed && paint.ready)?upqRects():null;
+  if(changed || box.dataset.h!==html){ box.innerHTML=html; box.dataset.h=html; }
+  box.hidden=false;
+  const slid=paintUpQueue(r,changed,oldQ);
+  if(changed && paint.ready && !slid){
+    UPFLIP=!UPFLIP; box.classList.remove('in','inB'); void box.offsetWidth; box.classList.add(UPFLIP?'inB':'in');
+  }
+  UPKEY=key;
+}
 /* COMING UP. The next few steps after the one on the tile, smaller and fading
    out as they go. When the tile moves on to what was first in this list, that
    step scrolls up into the tile's spot instead of the tile just changing. */
@@ -7764,11 +7815,14 @@ function paintUpQueue(cur,changed,oldQ){
   const q=document.getElementById('upq'); if(!q) return false;
   const rows=dailyRows().filter(x=>!x.classList.contains('done') && !x.classList.contains('later') && !x.closest('.phase.folded'));
   const at=rows.indexOf(cur);
-  const next=at<0?[]:rows.slice(at+1,at+1+UPQ_N);
+  /* the shower counts as one line, and the rest of it is not "next" while it is on the tile */
+  const units=at<0?[]:upUnits(rows.slice(at));
+  const next=units.slice(1,1+UPQ_N);
   if(!next.length){ q.hidden=true; q.innerHTML=''; q.dataset.h=''; return false; }
-  const html=next.map((x,i)=>`<div class="upqi q${i}" data-id="${esc(x.dataset.n)}">`+
-    `<span class="upqn">${esc((x.querySelector('.num')||{}).textContent||'')}</span>`+
-    `<span class="upql">${esc(upLabel(x))}</span></div>`).join('');
+  const html=next.map((u,i)=>{ const x=u.r;
+    return `<div class="upqi q${i}" data-id="${esc(x.dataset.n)}">`+
+    `<span class="upqn">${u.ph?'':esc((x.querySelector('.num')||{}).textContent||'')}</span>`+
+    `<span class="upql">${esc(u.ph?bulkLabel(u.ph):upLabel(x))}</span></div>`; }).join('');
   if(!changed && q.dataset.h===html){ q.hidden=false; return false; }
   q.innerHTML=html; q.dataset.h=html; q.hidden=false;
   if(!oldQ) return false;
@@ -7860,6 +7914,14 @@ document.getElementById('upnext').addEventListener('click',e=>{
   const r=UPKEY&&document.querySelector('.step[data-n="'+cssEsc(UPKEY)+'"]'); if(!r) return;
   if(e.target.closest('[data-updone]')){ toggle(r); return; }
   if(e.target.closest('[data-uplater]')){ openLater(r.dataset.n); return; }
+  const ube=e.target.closest('[data-upbulkat]');
+  if(ube){ const ph=PHASES.find(x=>x.name===ube.dataset.upbulkat); if(!ph) return;
+    const ids=bulkOpenIds(ph); if(!ids.length) return;
+    let t=null; try{ t=dtAtDefault(ids); }catch(err){}
+    if(t==null){ openDoneAt(ids); return; }
+    dtDoneAt(ids,t,{est:true,quiet:true});
+    toast(bulkLabel(ph)+' filed at ~'+fmtClock(t)+', its done-by time',()=>openDoneAt(ids),'Pick time',6000);
+    return; }
   const ub=e.target.closest('[data-upbulk]');
   if(ub){ const ph=PHASES.find(x=>x.name===ub.dataset.upbulk); if(ph){ JUST={k:r.dataset.n,t:Date.now()}; bulkPhase(ph); } return; }
   if(e.target.closest('[data-upnt]')){
@@ -15630,6 +15692,7 @@ setInterval(snapTake,3600e3);
    rather than presenting a guess as a date. The letter on 09.15-a is order
    only; whether other builds preceded it that day is also not recorded. */
 const CHANGELOG=[
+  {v:'2026.12.11-z', note:"THE SHOWER IS ONE STEP. You can't tick a phone in the shower, so the shower now has one timer instead of one per step. When it comes up, Up Next shows Shower with a single done-by time (the shower steps added up) and one Done that finishes the lot; Did it earlier files it at that time if you forgot. Coming up, the iPhone widget, the Tick next step Shortcut and the overdue nudge all show it as one Shower line, and tapping it ticks every shower step. The steps are still listed on the board as a checklist, just without a time chip each. Worker update (deploys from main)."},
   {v:'2026.12.11-w', note:"WIDGET TAPS TICK ONE STEP. Tapping Contacts on the iPhone widget used to tick the whole Wake-up bundle (Contacts, Weigh in, Socks on, Water), with estimated times for all but the last. Now a widget tap ticks only the step you tapped, at the time you tapped it. The bundle still works in the app and from the Tick next step Shortcut. Also on the widget: once a step is past due it says late instead of running a timer that counts up, it asks iOS to redraw right when the step on top falls due, and a step you tapped stays hidden even if the widget redraws from an older copy. Worker update; Copy widget script again for the widget part."},
   {v:'2026.12.11-v', note:"THE SHORTCUTS ARE BACK. Under Settings \u203a Alerts & timers, the The Shortcuts row (the setup recipes and the Copy widget script button) was hidden by a drawer style, so there was no way to open it. It shows again at the bottom of Alerts & timers."},
   {v:'2026.12.11-u', note:"A FULLER IPHONE WIDGET. The medium Scriptable widget now shows the step you are on with its live countdown, the next four steps (each one ticks that exact step when tapped), how far through this block you are and your pace, plus your streak, extras, school and steps done, with glowing icons over a sky that has soft light in it. Tapping a step runs the widget's script in Scriptable, which ticks it on your sync Worker at the time you tapped, so the Tick next step Shortcut is no longer needed for the widget. Copy widget script again to get the new version. The Worker needs this update too (it deploys from main)."},
@@ -17172,6 +17235,9 @@ function nudgeCfg(){
 function nudgeNow(){
   const c=nudgeCfg(); if(!c.on) return null;
   const r=upNextRow(); if(!r) return null;
+  const sh=bulkPhaseOf(r);
+  if(sh){ const e=bulkEta(sh); if(!e || e.done || e.proj) return null;
+    return {id:r.dataset.n, l:bulkLabel(sh), due:Math.round(e.at), at:fmtClock(e.at), grace:c.grace, again:c.again}; }
   const p=dtPlan(); const o=p&&p.rows.find(x=>x.r===r);
   if(!o || o.proj || o.due==null) return null;
   return {id:r.dataset.n, l:rowLabel(r).replace(/\s+/g,' ').trim().slice(0,80), due:Math.round(o.due),
@@ -17328,14 +17394,14 @@ function widgetNow(){
   const num=((r.querySelector('.num')||{}).textContent||'').trim();
   let o=null; try{ const p=dtPlan(); o=p&&p.rows.find(x=>x.r===r); }catch(e){}
   const i=rows.indexOf(r);
-  const then=rows.slice(i+1).filter(x=>!x.classList.contains('done') && !x.classList.contains('later'))
-    .slice(0,2).map(x=>upLabel(x).slice(0,40));
-  return Object.assign(base,{id:r.dataset.n, l:upLabel(r).slice(0,80), num:num.slice(0,6),
+  const q=widgetQueue(rows,i), top=q[0]||{};
+  const then=q.slice(1,3).map(x=>String(x.l).slice(0,40));
+  return Object.assign(base,{id:r.dataset.n, l:String(top.l||upLabel(r)).slice(0,80), num:top.ids?'':num.slice(0,6),
     ph:ph?ph.textContent.replace(/\s+/g,' ').trim().slice(0,40):'',
-    due:(o && !o.proj && o.due!=null)?Math.round(o.due):null,
+    due:top.ids?(top.proj?null:top.due):(o && !o.proj && o.due!=null)?Math.round(o.due):null,
     proj:!!(o && o.proj), note:(o && o.proj)?dtPace(o.at).s:'', then:then,
     tz:(()=>{ try{ return Intl.DateTimeFormat().resolvedOptions().timeZone||''; }catch(e){ return ''; } })(),
-    q:widgetQueue(rows,i)});
+    q:q});
 }
 /* THE IPHONE WIDGET'S STAT LINE (2026.12.11-u): the block you are in with its done count, pace,
    streak, extras and school, so the medium widget can show the day around the step on top. The
@@ -17360,8 +17426,17 @@ function widgetMore(rows,r){
 function widgetQueue(rows,i){
   let p=null; try{ p=dtPlan(); }catch(e){}
   const plan=new Map(); if(p) p.rows.forEach(o=>plan.set(o.r,o));
-  return rows.slice(i).filter(x=>!x.classList.contains('done') && !x.classList.contains('later') && !x.closest('.phase.folded'))
-    .slice(0,12).map(x=>{
+  const open=rows.slice(i).filter(x=>!x.classList.contains('done') && !x.classList.contains('later') && !x.closest('.phase.folded'));
+  return upUnits(open).slice(0,12).map(u=>{
+      const x=u.r;
+      /* the shower is one entry: its label, its total minutes, its one done-by, and every step it ticks */
+      if(u.ph){
+        let e=null; try{ e=bulkEta(u.ph); }catch(err){}
+        const ids=bulkOpenIds(u.ph); if(ids.indexOf(x.dataset.n)===-1) ids.unshift(x.dataset.n);
+        const sec=x.closest('section'), h=sec&&sec.querySelector('.phead h2');
+        return {id:x.dataset.n, l:bulkLabel(u.ph), num:'', ph:h?h.textContent.replace(/\s+/g,' ').trim().slice(0,30):'',
+          m:e?Math.round(e.mins*10)/10:u.rows.length, b:0, due:(e && !e.done)?Math.round(e.at):null, proj:!!(!e || e.proj), ids:ids};
+      }
       const o=plan.get(x), sec=x.closest('section'), h=sec&&sec.querySelector('.phead h2');
       let b=0; try{ b=dtBlockOf(x); }catch(e){}
       let bun=null; try{ const g=typeof dtBundleOf==='function'&&dtBundleOf(x.dataset.n); bun=g?g.name:null; }catch(e){}
@@ -17370,7 +17445,7 @@ function widgetQueue(rows,i){
         due:(o && o.due!=null)?Math.round(o.due):null, proj:!!(!o || o.proj)};
       if(bun) it.bun=bun;
       return it;
-    });
+  });
 }
 const WIDGET_OK=('serviceWorker' in navigator) && /Windows/.test(navigator.userAgent);
 let widgetLast='';
