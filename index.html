@@ -15420,6 +15420,7 @@ setInterval(snapTake,3600e3);
    rather than presenting a guess as a date. The letter on 09.15-a is order
    only; whether other builds preceded it that day is also not recorded. */
 const CHANGELOG=[
+  {v:'2026.12.11-j', note:"EASIER TO HIT. Every button on an iPhone now has at least the 44-point target Apple recommends. The details arrow on each step, Remove, the small Settings buttons, the time pickers, the Undo on a toast, the Add sheet\u2019s days and the Lists filters were all smaller, some about half that. Small icons keep their look and get a bigger invisible area around them. On a keyboard, Escape now closes only the sheet in front, and it closes Bring back up in, which it ignored before."},
   {v:'2026.12.11-i', note:"DAILY SNAPSHOTS. Once a day Protocol now saves a full copy of everything on this device by itself, and keeps the last 7 days. If a sync or a slip wipes something, Settings > About & backup > Restore from snapshot lists each day with how many steps were ticked, and one tap goes back to it. A near-empty copy never replaces a day\u2019s snapshot, so the copy you\u2019d want to restore is still there after a wipe."},
   {v:'2026.12.11-h', note:"SYNC SAYS HOW IT IS. Settings > Sync now opens on a card that says, in plain words, whether sync is working: Synced, Offline, Can\u2019t reach the Worker, Wrong URL, Wrong key or Server has more data, what to do about it, and when this device last synced for real. Copy sync settings makes a link with the URL and secret from a device that works; open it on another device, or paste it into Worker URL there, and it connects and pulls your data, so a second browser can\u2019t be set up with the wrong Worker or key again."},
   {v:'2026.12.11-g', note:"SCROLLING NO LONGER GETS STUCK. Closing a sheet while Settings was open, or closing one and opening it again quickly, could leave the page locked with nothing on screen, so it would not scroll until you reloaded. The lock now follows the sheets themselves: it is on while one is up and comes off once none is showing."},
@@ -16843,6 +16844,23 @@ function dtAtClick(e){
   dtDoneAt(keys,Math.min(t,Date.now()),{est:est});
 }
 document.addEventListener('keydown',e=>{ if(e.key==='Escape') closeDoneAt(); });
+/* ESCAPE CLOSES THE TOP SHEET ONLY. Each sheet had its own Escape handler, so
+   one press closed every sheet that heard it (a step's details under "Bring
+   back up in" went, the sheet on top stayed), and "Bring back up in" only
+   listened while focus was inside it. This runs first and closes just the
+   sheet that is in front. */
+window.addEventListener('keydown',e=>{
+  if(e.key!=='Escape') return;
+  const CL={laterwrap:closeLater,sheetwrap:closeSheet,triwrap:closeTriage,planwrap:closePlan,schedwrap:closeSched,
+            addwrap:closeAdd,doneatwrap:closeDoneAt,grwrap:grSheetClose};
+  const all=[...document.querySelectorAll('.sheetwrap')];
+  const ws=all.filter(w=>!w.hidden && w.classList.contains('up') && CL[w.id]);
+  if(!ws.length) return;
+  const z=w=>+getComputedStyle(w).zIndex||0;
+  ws.sort((a,b)=>(z(b)-z(a)) || (all.indexOf(b)-all.indexOf(a)));
+  e.stopImmediatePropagation(); e.preventDefault();
+  try{ CL[ws[0].id](); }catch(x){}
+},true);
 /* entry points: the swipe tray, Up Next, select mode */
 document.addEventListener('click',e=>{
   const b=e.target.closest && e.target.closest('[data-doneat]'); if(!b) return;
@@ -16999,6 +17017,29 @@ nudgePaint();
 .anudge{margin-top:4px;}
 .anudge #nudgestate{margin-top:6px;}
 .anudge button[disabled]{opacity:.45;pointer-events:none;}
+</style>
+<style id="tap-css">
+/* TAP TARGETS. Apple's floor is 44 by 44 points. An audit of every page and
+   sheet on an iPhone 13 found 40-odd controls under it, the smallest a 21 pt
+   Remove link and the 24 pt details arrow on all 52 rows. Text buttons grow to
+   44 tall. Icon buttons that sit tight in a row keep their look and get an
+   invisible hit area around them instead, so nothing moves. Touch screens only:
+   a mouse is precise enough for the old sizes. */
+@media (pointer:coarse){
+  .reset,.hsbtn,.pchip,.vtab,.lvbtn,.lfchip,.aqchip,.aqdow,.trset,
+  #setpage summary,#nudgego,#apickgo,#handgo,#apicktime,#handname,#handmins,
+  .triage input,.trisheet input,#pq,.money button,.pmode button,.kitchen{min-height:44px;}
+  .reset{display:inline-flex;align-items:center;justify-content:center;}
+  .lrow .lmode,.lrow input.name,.ceil .cin,#money button,
+  #setpage input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]),#setpage select{min-height:44px;}
+  .ghead{min-height:44px;box-sizing:border-box;display:flex;align-items:center;}
+  .ntoggle,.unfocus,.adrop,.hrx,.tundo,.lgrip,.histbtn{position:relative;}
+  .unfocus{z-index:2;}
+  .ntoggle::before,.unfocus::before,.adrop::before,.hrx::before,.minfo::before,.tundo::before,.lgrip::before,.histbtn::before{
+    content:'';position:absolute;left:50%;top:50%;width:max(100%,44px);height:max(100%,44px);transform:translate(-50%,-50%);}
+  #handon{width:22px;height:22px;}
+  #apickgo{min-width:44px;}
+}
 </style>
 
 <script>
