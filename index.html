@@ -13007,6 +13007,29 @@ const RUNTIMERS=new Proxy((function(){
   set(t,k,v){ t[k]=v; try{ localStorage.setItem(TIMERKEY,JSON.stringify(t)); }catch(e){} return true; },
   deleteProperty(t,k){ delete t[k]; try{ localStorage.setItem(TIMERKEY,JSON.stringify(t)); }catch(e){} return true; }
 });
+/* KEEP THE SCREEN ON WHILE A TIMER RUNS. A 90-second shampoo dwell is
+   exactly long enough for an iPhone on a short auto-lock to go dark, and a
+   locked page stops counting on screen. While any dwell timer is running,
+   Protocol holds a screen wake lock (Safari 16.4+, Chrome, Edge); it lets go
+   the moment none is. The system drops the lock whenever the app is hidden,
+   so it is taken again on return if a timer is still going. */
+(function(){
+  if(!('wakeLock' in navigator)) return;
+  let lock=null, asking=false;
+  const need=()=>{ const now=Date.now(); try{ return Object.keys(RUNTIMERS).some(k=>+RUNTIMERS[k]>now) || !!document.querySelector('.step.running'); }catch(e){ return false; } };
+  function sync(){
+    const want=need() && document.visibilityState==='visible';
+    if(want && !lock && !asking){
+      asking=true;
+      navigator.wakeLock.request('screen').then(l=>{ lock=l; l.addEventListener('release',()=>{ if(lock===l) lock=null; }); })
+        .catch(()=>{}).then(()=>{ asking=false; });
+    }else if(!want && lock){ const l=lock; lock=null; l.release().catch(()=>{}); }
+  }
+  window.wakeSync=sync;
+  setInterval(sync,1000);
+  document.addEventListener('visibilitychange',sync);
+  document.addEventListener('click',()=>setTimeout(sync,50),true);
+})();
 
 
 /* =========================================================
@@ -15550,6 +15573,7 @@ setInterval(snapTake,3600e3);
    rather than presenting a guess as a date. The letter on 09.15-a is order
    only; whether other builds preceded it that day is also not recorded. */
 const CHANGELOG=[
+  {v:'2026.12.11-o', note:"SCREEN STAYS ON FOR TIMERS. While a dwell timer is running (shampoo, conditioner, deodorant set and the rest), your phone no longer dims and locks partway through, so the countdown stays in front of you. It lets the screen sleep again as soon as no timer is running."},
   {v:'2026.12.11-n', note:"HOW TODAY WENT. Once Up Next reaches End of day, a small card under it sums up the day at a glance: core steps done, how many of your real taps landed on time, your longest run of on-time steps, and the day run. In Focus mode it waits until everything is done, then takes the space the step card used."},
   {v:'2026.12.11-m', note:"REAL TAPS VS ESTIMATES. Streak & history now has Tap times: for each of the last 14 days, how many step times were real taps and how many Protocol estimated (the ~7:42 ones), with the share that were real. Days with a lot of estimates get a dot on the history grid, and the 14-day strip on each step shows an estimated day as an outline instead of a solid bar. It starts counting today; older days never kept the split."},
   {v:'2026.12.11-l', note:"WHAT DO I NEED ON THE FINAL. Each course in Settings > Grades now shows its final up top with the day and time, and the score you need on it to keep (or get) your target letter, with that course\u2019s real weights and dropped scores worked in, plus what still gets the letter below. No taps, no what-if to set up. It counts what is already graded and the final; other work still to come is left out."},
