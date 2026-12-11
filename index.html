@@ -15188,6 +15188,7 @@ document.getElementById('bkrestore').addEventListener('click',()=>{
    rather than presenting a guess as a date. The letter on 09.15-a is order
    only; whether other builds preceded it that day is also not recorded. */
 const CHANGELOG=[
+  {v:'2026.12.11-n', note:"HOW TODAY WENT. Once Up Next reaches End of day, a small card under it sums up the day at a glance: core steps done, how many of your real taps landed on time, your longest run of on-time steps, and the day run. In Focus mode it waits until everything is done, then takes the space the step card used."},
   {v:'2026.12.11-g', note:"SCROLLING NO LONGER GETS STUCK. Closing a sheet while Settings was open, or closing one and opening it again quickly, could leave the page locked with nothing on screen, so it would not scroll until you reloaded. The lock now follows the sheets themselves: it is on while one is up and comes off once none is showing."},
   {v:'2026.12.11-f', note:"TICK NEXT STEP AND AN IPHONE WIDGET. A new Shortcut, Tick next step, ticks whatever is on top of Up Next without opening Protocol, at the exact moment you tap, and shows a banner like \u201cFloss done. Next: Mouthwash by 7:54am\u201d. Put it on Back Tap, a Lock Screen button, Control Center, the Action Button, a Home Screen Shortcuts widget or Siri. The tick waits on your sync Worker and lands here the next time Protocol opens (or within a minute if it is open), as a real tick that counts toward your pace, not a guess. Ticking the first step of Wake-up or Touch-up ticks the whole bundle, as it does here. A second Shortcut on /tick/undo takes the last one back. Also new: an Up Next widget for the Home Screen and Lock Screen through the free Scriptable app, in the aurora colours, with the next steps, their done-by times and live countdowns, and a \u2713 that runs Tick next step. Setup for both is under Settings \u203a Alerts & timers \u203a The Shortcuts, where Copy widget script fills in your sync details. The Worker needs this update (it deploys from main)."},
   {v:'2026.12.11-e', note:"PULL WORKS ON A FRESH BROWSER. A new browser copy of Protocol is newer by the clock, so Pull tried to send it up, and the server (rightly) refused it, leaving Pull stuck on Server has more data. Now when that happens the browser takes your synced data instead. Undo last pull still brings back what it had."},
@@ -16856,6 +16857,82 @@ if(WIDGET_OK){
   }
   setTimeout(()=>widgetFeed(true),1200);
 }
+</script>
+
+<style id="eod-css">
+/* End of day recap: a glass card once the day reaches End of day */
+#eod{margin:14px 0 4px;padding:16px 18px;border-radius:24px;background:var(--glass,rgba(255,255,255,.06));border:1px solid var(--glass-line,rgba(255,255,255,.14));
+  box-shadow:var(--glass-shadow,none);}
+#eod[hidden]{display:none;}
+#eod .eodh{display:flex;justify-content:space-between;align-items:baseline;gap:10px;}
+#eod .eodh b{font-family:var(--au-head,inherit);font-size:19px;font-weight:700;letter-spacing:-.02em;color:var(--ink);}
+#eod .eodh span{font-family:var(--au-mono,monospace);font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--acc,var(--dim));}
+#eod .eodg{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px;}
+#eod .eodg div{border-radius:14px;padding:10px 10px 9px;background:rgba(255,255,255,.05);}
+#eod .eodg b{display:block;font-family:var(--au-head,inherit);font-size:24px;font-weight:800;letter-spacing:-.04em;color:var(--ink);line-height:1.05;}
+#eod .eodg b small{font-size:14px;font-weight:600;color:rgba(255,255,255,.6);letter-spacing:0;}
+#eod .eodg i{display:block;margin-top:4px;font-style:normal;font-size:11.5px;line-height:1.3;color:rgba(255,255,255,.72);}
+#eod p{margin:10px 0 0;font-size:13.5px;line-height:1.45;color:rgba(255,255,255,.78);}
+#focus #eod{margin:10px 10px 0;padding:12px 14px;}
+#focus #eod .eodg b{font-size:20px;}
+#focus #eod p{display:none;}
+</style>
+<script>
+/* =========================================================
+   END OF DAY RECAP. Once Up Next reaches the End of day block (or the day
+   is done), a short card says how the day went: core steps done, how many
+   real taps landed on time, the longest run of on-time steps, and the day
+   run. Read-only: it reads dtPlan, S.tickAt and S.tickEst and writes nothing.
+   On time = ticked no later than its own done-by plus the usual 2-minute
+   grace. A block's first tick and estimated (~) times are left out, since
+   neither says anything about pace.
+   ========================================================= */
+function eodStats(){
+  const p=dtPlan(); if(!p || !p.rows.length) return null;
+  const nx=p.rows.find(o=>!o.r.classList.contains('done'));
+  if(nx && dtBlockOf(nx.r)!==3) return null;
+  const st=(S.tickAt && S.tickAt.d===today()) ? S.tickAt.m||{} : {};
+  const es=(S.tickEst && S.tickEst.d===today()) ? S.tickEst.m||{} : {};
+  let on=0, timed=0, run=0, best=0;
+  p.rows.forEach(o=>{
+    if(!o.r.classList.contains('done')) return;
+    const v=st[o.id]; if(!v || es[o.id] || o.due==null || o.due===v) return;
+    timed++;
+    if(v<=o.due+DT_LATE*6e4){ on++; run++; best=Math.max(best,run); } else run=0;
+  });
+  const c=coreIds(), done=c.filter(x=>S.checked.indexOf(x)>-1).length;
+  return {done:done, total:c.length, on:on, timed:timed, best:best, streak:S.streak||0, record:S.best||0, all:!nx};
+}
+function eodPaint(){
+  let el=document.getElementById('eod');
+  const q=document.getElementById('upq'); if(!q) return;
+  const v=eodStats();
+  /* Focus mode has no room under the card while steps remain; there it
+     waits for the day to be done. "Your day" shows it in the list meanwhile. */
+  const inFocus=!!q.closest('#focus');
+  if(!v || (inFocus && !v.all)){ if(el) el.hidden=true; return; }
+  if(!el){ el=document.createElement('section'); el.id='eod'; el.setAttribute('aria-label','How today went'); }
+  if(el.previousElementSibling!==q) q.after(el);
+  el.hidden=false;
+  const left=v.total-v.done;
+  const pct=v.timed?Math.round(v.on/v.timed*100):null;
+  const line = v.all
+    ? (v.done===v.total ? 'Every core step done. That keeps the run going.' : 'Day closed with '+left+' core step'+(left===1?'':'s')+' left.')
+    : (left ? left+' core step'+(left===1?'':'s')+' to go, then the day is done.' : 'Core steps all done.');
+  el.innerHTML=`<div class="eodh"><b>${v.all?'Today, done':'How today went'}</b><span>End of day</span></div>`+
+    `<div class="eodg">`+
+      `<div><b>${v.done}<small>/${v.total}</small></b><i>steps done</i></div>`+
+      `<div><b>${v.timed?v.on+'<small>/'+v.timed+'</small>':'—'}</b><i>${v.timed?'on time'+(pct!=null?' · '+pct+'%':''):'no timed taps'}</i></div>`+
+      `<div><b>${v.best}</b><i>longest on-time run</i></div>`+
+    `</div>`+
+    `<p>${esc(line)} Day run ${v.streak}${v.record>v.streak?' (best '+v.record+')':v.streak&&v.streak===v.record?' (your best)':''}.</p>`;
+}
+(function(){
+  const base=paintUpNext;
+  paintUpNext=function(){ const out=base.apply(this,arguments); try{ eodPaint(); }catch(e){} return out; };
+  try{ eodPaint(); }catch(e){}
+  setInterval(()=>{ try{ eodPaint(); }catch(e){} },60000);
+})();
 </script>
 
 </body>
