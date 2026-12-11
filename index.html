@@ -7430,6 +7430,7 @@ function dtStamp(n,on){
   if(n.indexOf('c:')===0 || n.indexOf('l:')===0 || n.indexOf('r:')===0) return;
   const d=today();
   if(!S.tickAt || S.tickAt.d!==d) S.tickAt={d:d,m:{}};
+  if(S.tickEst && S.tickEst.m) delete S.tickEst.m[n];   /* a fresh tap is a real time, not a guess */
   if(on){
     S.tickAt.m[n]=Date.now();
     try{ dtLearn(n); }catch(err){}
@@ -7470,9 +7471,12 @@ function dtDur(m){
 function dtLearn(n){
   const rows=dailyRows(), me=rows.find(r=>r.dataset.n===n); if(!me) return;
   const blk=dtBlockOf(me), at=S.tickAt.m[n];
-  let pm=0;
-  rows.forEach(r=>{ if(r===me || dtBlockOf(r)!==blk) return; const v=S.tickAt.m[r.dataset.n]; if(v && v<=at && v>pm) pm=v; });
+  let pm=0, pk=null;
+  rows.forEach(r=>{ if(r===me || dtBlockOf(r)!==blk) return; const v=S.tickAt.m[r.dataset.n]; if(v && v<=at && v>pm){ pm=v; pk=r.dataset.n; } });
   if(!pm) return;
+  /* a guessed time on either end says nothing about your pace */
+  const est=(S.tickEst && S.tickEst.d===today()) ? S.tickEst.m : {};
+  if(est[n] || est[pk]) return;
   const gap=(at-pm)/6e4;
   if(gap<10/60 || gap>60) return;
   S.pace=S.pace||{};
@@ -7546,19 +7550,21 @@ function paintTimes(){
     const h=bulkChip(ph); if(h) b.insertAdjacentHTML('beforeend',h);
   });
   const stamped=(S.tickAt && S.tickAt.d===today()) ? S.tickAt.m : {};
+  const guessed=(S.tickEst && S.tickEst.d===today()) ? S.tickEst.m : {};
   p.rows.forEach(o=>{
     const isDone=o.r.classList.contains('done'), due=o.due!=null?o.due:o.at, at=(isDone && stamped[o.id]) ? stamped[o.id] : due;
     const body=o.r.querySelector('.body'), lab=o.r.querySelector('.label'); if(!body || !lab) return;
     let meta=body.querySelector(':scope > .meta');
     if(!meta){ meta=document.createElement('div'); meta.className='meta'; lab.after(meta); }
     const b=document.createElement('button'); b.type='button';
-    b.className='eta'+(isDone && stamped[o.id] ? ' was' : (!isDone && o.now && Date.now()>at+DT_LATE*6e4 ? ' late' : ''));
+    const gs=isDone && stamped[o.id] && guessed[o.id];
+    b.className='eta'+(isDone && stamped[o.id] ? ' was'+(gs?' est':'') : (!isDone && o.now && Date.now()>at+DT_LATE*6e4 ? ' late' : ''));
     b.dataset.eta=o.id; if(!isDone && o.now) b.dataset.at=at;
     const vs=(isDone && stamped[o.id]) ? Math.round((stamped[o.id]-due)/6e4) : 0;
-    b.title=(isDone && stamped[o.id] ? 'Ticked at '+fmtClock(at)+' · its own timer said '+fmtClock(due)+(vs>0?' ('+vs+' min over)':vs<0?' ('+(-vs)+' min early)':'')
+    b.title=(isDone && stamped[o.id] ? (gs?'Estimated: about ':'Ticked at ')+fmtClock(at)+' · its own timer said '+fmtClock(due)+(vs>0?' ('+vs+' min over)':vs<0?' ('+(-vs)+' min early)':'')
       : (o.proj ? 'Done by about '+fmtClock(at)+' if you start this part of the day now' : 'Should be done by '+fmtClock(at)))+
       ' · about '+dtSpan(dtMin(o.r))+' — tap to change the estimate';
-    b.textContent=fmtClock(at);
+    b.textContent=(gs?'~':'')+fmtClock(at);
     meta.insertBefore(b,meta.firstChild);
   });
 }
@@ -7640,7 +7646,7 @@ function paintUpNext(){
         `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2 2M9 2h6"/></svg>`+
         `<span>${esc(tm.textContent.trim())}</span></button>`:'')+
       /* Done earlier: once the step reads late, you may simply have finished it and not ticked it. */
-      ((upLate && !/^[clr]:/.test(key))?`<button class="unlt unat" type="button" data-upat="1" aria-label="Done at an earlier time">Done<br>earlier\u2026</button>`:'')+
+      ((upLate && !/^[clr]:/.test(key))?`<button class="unlt unat" type="button" data-upat="1" aria-label="Did it earlier: file it at its done-by time">Did it<br>earlier</button>`:'')+
       /* Not today, right here: the step at the top is the one you are most
          likely to be deciding about. One-offs move to tomorrow, as elsewhere. */
       (r.querySelector(':scope > .skiprow [data-later]')?
@@ -15029,6 +15035,7 @@ document.getElementById('bkrestore').addEventListener('click',()=>{
    rather than presenting a guess as a date. The letter on 09.15-a is order
    only; whether other builds preceded it that day is also not recorded. */
 const CHANGELOG=[
+  {v:'2026.12.11-b', note:"NO MEMORY NEEDED. Catch-up ticks no longer ask when you finished, since you rarely remember. Tick a few steps in a row and Protocol places them itself: on from your last real tick by each step's own minutes, squeezed to fit if that would run past now. A toast shows where they went, with Undo. On Up Next, once a step reads late, Did it earlier is one tap that files it at its done-by time. Placed times show as ~7:42 (dim and slanted) and never count toward your pace report, so the report only learns from real taps. Done at\u2026 is still behind every step for when you do remember, and its Best guess button does the same as Did it earlier. No Worker update."},
   {v:'2026.12.10-f', note:"APPS BAR TUCKED AWAY. The bar with your other apps no longer sits across the top. A small tab hangs from the top edge instead; tap it and the bar slides down over the page, then tap the tab, anywhere else or Esc to put it back. Same on all your apps."},
   {v:'2026.12.10-e', note:"TASKBAR ICON. When Protocol is installed as an app on a computer, its taskbar icon is now a round aurora orb with one glowing arc, the sun and a big check, so it sits round like the other taskbar icons and still reads at the smallest sizes. Your phone's Home Screen icon and the tab icon don't change. To see it, uninstall Protocol from the browser's apps and install it again. No Worker update."},
   {v:'2026.12.10-d', note:"WINDOWS WIDGET. On a Windows 11 PC, Protocol installed from Edge can now put an Up Next card on the Widgets board (Win+W): the step you are on, its done-by time with minutes left or over, the next two steps, how many are done, and the aurora colour for where you are in the day (coral when you are late). Done ticks the step (it opens Protocol and ticks it there, with Undo), Open Protocol opens the app, and Refresh pulls the latest from your sync. It stays current while the app is open, and refreshes from your sync each time you open the Widgets board. Add it from the Widgets board's + button, under Protocol."},
@@ -16199,6 +16206,13 @@ function foPaint(){
    Spread times are a guess, so they are never learned from as pace.
    BUNDLES are runs of tiny steps that are done together anyway: ticking the
    first open one ticks the rest, spaced back the same way, in one tap.
+   NO MEMORY NEEDED (2026.12.11). Nobody remembers when they brushed their
+   teeth, so the app never asks. Tick a run of steps together and it places
+   them itself: on from your last real tick by each step's own minutes (you
+   kept going, you just did not tap), squeezed to fit if that would pass now.
+   Late on Up Next, Did it earlier is one tap that files the step at its
+   done-by time. Every placed time is marked as a guess (S.tickEst), shows as
+   ~7:42, and never feeds the pace report, on either side of the gap.
    ========================================================= */
 var DTQUIET=false;
 var DT_BUNDLES=[
@@ -16228,19 +16242,58 @@ function dtRebegin(){
   let back=0; for(let j=1;j<=best.i;j++) back+=dtMin(rows[j]);
   S.begun={d:d,t:best.v-back*6e4,auto:1};
 }
-/* Write stamps for keys (board order) so the last lands at end and each earlier one
-   lands that step's minutes before the one after it. */
-function dtSpread(keys,end){
+function dtEstMark(k,on){
+  const d=today(); if(!S.tickEst || S.tickEst.d!==d) S.tickEst={d:d,m:{}};
+  if(on) S.tickEst.m[k]=1; else delete S.tickEst.m[k];
+}
+/* Write the given times (ms, same order as keys). est: which of them are guesses. */
+function dtPlace(keys,times,est){
   const d=today(); if(!S.tickAt || S.tickAt.d!==d) S.tickAt={d:d,m:{}};
-  let t=end;
-  for(let i=keys.length-1;i>=0;i--){
-    const k=keys[i]; S.tickAt.m[k]=t;
+  keys.forEach((k,i)=>{
+    const t=Math.round(times[i]); S.tickAt.m[k]=t;
+    dtEstMark(k,!!est[i]);
     if(S.pace && S.pace[k]) delete S.pace[k][d];
     try{ if(schedSteps().some(x=>x.id===k)) logDone(k,new Date(t).toISOString()); }catch(e){}
-    const r=dtRowOf(k); if(r) t-=dtMin(r)*6e4;
-  }
+  });
   dtRebegin();
   [1,2,3].forEach(b=>{ try{ dtNoteBlock(b); }catch(e){} });
+}
+/* Write stamps for keys (board order) so the last lands at end and each earlier one
+   lands that step's minutes before the one after it. The spaced-back ones are guesses;
+   the last one is too when lastEst. */
+function dtSpread(keys,end,lastEst){
+  const times=[], est=[]; let t=end;
+  for(let i=keys.length-1;i>=0;i--){
+    times[i]=t; est[i]=i<keys.length-1 || !!lastEst;
+    const r=dtRowOf(keys[i]); if(r) t-=dtMin(r)*6e4;
+  }
+  dtPlace(keys,times,est);
+}
+/* The last tick in the same block as k before the moment t, that is not one of skip. */
+function dtAnchor(k,t,skip){
+  const rows=dailyRows(), me=rows.find(r=>r.dataset.n===k); if(!me) return null;
+  const blk=dtBlockOf(me), st=dtStamps(); let best=null;
+  rows.forEach(r=>{ const n=r.dataset.n, v=st[n];
+    if(!v || v>=t || dtBlockOf(r)!==blk || skip.indexOf(n)>-1 || S.checked.indexOf(n)===-1) return;
+    if(best==null || v>best) best=v; });
+  return best;
+}
+/* Place a run of steps ticked together. With a tick before them in the same block, they
+   follow on from it by their own minutes (squeezed in proportion if that would pass now);
+   with none, they are spaced back from now. All of them are guesses. */
+function dtEstimateRun(keys,anchor,now){
+  const mins=keys.map(k=>{ const r=dtRowOf(k); return r?dtMin(r):1; });
+  let times;
+  if(anchor!=null && anchor<now){
+    let c=anchor; times=mins.map(m=>c+=m*6e4);
+    const last=times[times.length-1];
+    if(last>now) times=times.map(t=>anchor+(t-anchor)*(now-anchor)/(last-anchor));
+  } else {
+    times=[]; let t=now;
+    for(let i=keys.length-1;i>=0;i--){ times[i]=t; t-=mins[i]*6e4; }
+  }
+  dtPlace(keys,times,keys.map(()=>1));
+  return times;
 }
 /* Called from toggle() right after a step is ticked on. Returns the keys ticked with it, or null. */
 function dtBundleTick(n){
@@ -16249,7 +16302,7 @@ function dtBundleTick(n){
   const keys=rows.map(r=>r.dataset.n);
   keys.forEach(k=>{ if(S.checked.indexOf(k)===-1) S.checked.push(k); if(S.later) delete S.later[k]; });
   dtSpread(keys,Date.now());
-  DT_LASTBUNDLE={keys:keys,t:Date.now()};
+  DT_LASTBUNDLE={keys:keys,t:Date.now()}; DT_RUN=null;
   return keys;
 }
 function dtBundleNote(key){
@@ -16260,7 +16313,7 @@ function dtBundleNote(key){
 }
 function dtSnap(){
   return JSON.stringify({checked:S.checked, tickAt:S.tickAt||null, begun:S.begun||null, pace:S.pace||null,
-    blockAt:S.blockAt||null, rlog:S.rlog||null, rprev:S.rprev||null, rgap:S.rgap||null, later:S.later||null});
+    blockAt:S.blockAt||null, tickEst:S.tickEst||null, rlog:S.rlog||null, rprev:S.rprev||null, rgap:S.rgap||null, later:S.later||null});
 }
 function dtRestore(snap){
   const o=JSON.parse(snap);
@@ -16275,15 +16328,40 @@ function dtAfterTick(n,bundled){
       ()=>{ JSON.parse(snap).forEach(k=>{ const r=dtRowOf(k); if(r && r.classList.contains('done')){ DTQUIET=true; try{ toggle(r); }finally{ DTQUIET=false; } } }); }),40);
     return;
   }
-  if(!dtIsStep(n)) return;
-  const st=dtStamps(), now=Date.now();
-  const lb=(DT_LASTBUNDLE && now-DT_LASTBUNDLE.t<=DT_BURST_MS) ? DT_LASTBUNDLE.keys : [];
-  const keys=dtStepRows().map(r=>r.dataset.n).filter(k=>st[k] && now-st[k]<=DT_BURST_MS && S.checked.indexOf(k)>-1 && lb.indexOf(k)===-1);
+  if(!dtIsStep(n) || !dailyRows().some(r=>r.dataset.n===n)) return;
+  const now=Date.now(), d=today();
+  /* a run is ticks less than DT_BURST_MS apart, each counted from the one before it */
+  if(DT_RUN && DT_RUN.d===d && now-DT_RUN.last<=DT_BURST_MS && DT_RUN.keys.indexOf(n)===-1){
+    DT_RUN.keys.push(n); DT_RUN.taps[n]=now; DT_RUN.last=now;
+  } else {
+    DT_RUN={d:d, keys:[n], taps:{[n]:now}, last:now, anchor:dtAnchor(n,now,[n])};
+    return;
+  }
+  const order=dtStepRows().map(r=>r.dataset.n);
+  const keys=DT_RUN.keys.filter(k=>S.checked.indexOf(k)>-1 && order.indexOf(k)>-1).sort((a,b)=>order.indexOf(a)-order.indexOf(b));
   if(keys.length<2) return;
-  setTimeout(()=>toast(keys.length+' ticked in a row. Finished earlier?',()=>openDoneAt(keys),'Set time',8000),40);
+  const run=DT_RUN, times=dtEstimateRun(keys,run.anchor,now);
+  commit({rebuild:true,schedule:true});
+  const span=fmtClock(times[0])+(keys.length>1?'\u2013'+fmtClock(times[times.length-1]):'');
+  setTimeout(()=>toast(keys.length+' ticked together, placed ~'+span+' by step length',()=>{
+    /* back to the moments you tapped */
+    dtPlace(keys,keys.map(k=>run.taps[k]||now),keys.map(()=>0));
+    if(DT_RUN===run) DT_RUN=null;
+    commit({rebuild:true,schedule:true});
+  },'Undo',6000),40);
+}
+var DT_RUN=null;
+/* Up Next, once it reads late: one tap files the step at its done-by time, as a guess. */
+function dtDidEarlier(key){
+  const t=dtAtDefault([key]);
+  if(t==null){ openDoneAt([key]); return; }
+  dtDoneAt([key],t,{est:true,quiet:true});
+  const r=dtRowOf(key);
+  toast((r?upLabel(r).slice(0,26):'Step')+' filed at ~'+fmtClock(t)+', its done-by time',()=>openDoneAt([key]),'Pick time',6000);
 }
 /* Mark keys done (if they are not) and stamp them so the last finished at end. */
-function dtDoneAt(keys,end){
+function dtDoneAt(keys,end,opt){
+  opt=opt||{};
   const snap=dtSnap();
   const order=dtStepRows().map(r=>r.dataset.n);
   const steps=keys.filter(k=>dtIsStep(k) && order.indexOf(k)>-1).sort((a,b)=>order.indexOf(a)-order.indexOf(b));
@@ -16291,12 +16369,14 @@ function dtDoneAt(keys,end){
   try{ keys.forEach(k=>{ const r=dtRowOf(k); if(r && !r.classList.contains('done') && S.checked.indexOf(k)===-1) toggle(r); }); }
   finally{ DTQUIET=false; }
   if(steps.length){
-    dtSpread(steps,end);
-    if(steps.length===1){ try{ dtLearn(steps[0]); }catch(e){} }
+    dtSpread(steps,end,opt.est);
+    if(steps.length===1 && !opt.est){ try{ dtLearn(steps[0]); }catch(e){} }
   }
+  DT_RUN=null;
   commit({rebuild:true,schedule:true});
+  if(opt.quiet) return;
   const r0=steps.length===1&&dtRowOf(steps[0]);
-  toast((r0?upLabel(r0).slice(0,30):keys.length+' steps')+' done at '+fmtClock(end),()=>dtRestore(snap));
+  toast((r0?upLabel(r0).slice(0,30):keys.length+' steps')+' done at '+(opt.est?'~':'')+fmtClock(end),()=>dtRestore(snap));
 }
 /* ---- the Done at sheet ---- */
 let DTAT=null;
@@ -16326,13 +16406,15 @@ function openDoneAt(keys){
   const tgt=dtAtDefault(keys);
   const opts=[];
   if(!one) opts.push([now,'Just now']);
-  if(tgt && now-tgt>60e3) opts.push([tgt,'On target']);
+  if(tgt && now-tgt>60e3) opts.push([tgt,'Best guess',1]);
   [5,15,30,60].forEach(m=>opts.push([now-m*6e4, m<60?m+' min ago':'1 hour ago']));
   const hm=t=>{ const d=new Date(t); return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0'); };
   sh.innerHTML=`<div class="shgrab"></div>`+
-    `<div class="sheye">${one?'WHEN DID YOU FINISH?':'WHEN DID YOU FINISH THE LAST ONE?'}</div><h2 class="lttitle">${esc(name)}</h2>`+
+    `<div class="sheye">${one?'WHEN DID YOU FINISH?':'WHEN DID YOU FINISH THE LAST ONE?'}</div>`+
+    `<p class="lthint">Not sure? Best guess files it at its done-by time and marks it as a guess.</p>`+
+    `<h2 class="lttitle">${esc(name)}</h2>`+
     `<div class="ltgrid" role="group" aria-label="When">`+
-    opts.slice(0,6).map(o=>`<button type="button" class="ltopt" data-atms="${o[0]}">${esc(o[1])}<small>${esc(fmtClock(o[0]))}</small></button>`).join('')+
+    opts.slice(0,6).map(o=>`<button type="button" class="ltopt" data-atms="${o[0]}"${o[2]?' data-atest="1"':''}>${esc(o[1])}<small>${esc(fmtClock(o[0]))}</small></button>`).join('')+
     `</div>`+
     `<div class="ltcustom"><input type="time" id="atclock" value="${hm(tgt||now)}" aria-label="Finished at">`+
     `<button type="button" class="ltset" id="atset">Set</button></div>`+
@@ -16358,15 +16440,15 @@ function dtAtClick(e){
   if(e.target.closest('[data-atclose]')){ closeDoneAt(); return; }
   if(!DTAT) return;
   const o=e.target.closest('[data-atms]');
-  let t=null;
-  if(o) t=+o.dataset.atms;
+  let t=null, est=false;
+  if(o){ t=+o.dataset.atms; est=!!o.dataset.atest; }
   else if(e.target.closest('#atset')){
     t=dtAtParse(document.getElementById('atclock').value);
     if(t==null){ toast('That time is still to come'); return; }
   } else return;
   if(t<dtMidnight()){ toast('That is before today started'); return; }
   const keys=DTAT; DTAT=null; closeDoneAt();
-  dtDoneAt(keys,Math.min(t,Date.now()));
+  dtDoneAt(keys,Math.min(t,Date.now()),{est:est});
 }
 document.addEventListener('keydown',e=>{ if(e.key==='Escape') closeDoneAt(); });
 /* entry points: the swipe tray, Up Next, select mode */
@@ -16376,7 +16458,7 @@ document.addEventListener('click',e=>{
 });
 document.getElementById('upnext').addEventListener('click',e=>{
   if(!e.target.closest('[data-upat]') || !UPKEY) return;
-  openDoneAt([UPKEY]);
+  dtDidEarlier(UPKEY);
 });
 document.getElementById('selat').addEventListener('click',()=>{
   const keys=selPicked().map(r=>r.dataset.n); if(!keys.length) return;
@@ -16387,7 +16469,7 @@ document.getElementById('selat').addEventListener('click',()=>{
   paintSelBar=function(){ const out=base.apply(this,arguments);
     const b=document.getElementById('selat'); if(b) b.disabled=!selPicked().length; return out; };
 })();
-/* Up Next only offers Done earlier once the step reads late, so look again now and then. */
+/* Up Next only offers Did it earlier once the step reads late, so look again now and then. */
 setInterval(()=>{ if(!document.hidden){ try{ paintUpNext(); }catch(e){} } },20000);
 </script>
 <style id="catchup-css">
@@ -16395,6 +16477,7 @@ setInterval(()=>{ if(!document.hidden){ try{ paintUpNext(); }catch(e){} } },2000
 /* five actions behind a row still have to fit a phone's width */
 .step>.skiprow:has(.skip.at) .skip{min-width:62px;padding:0 6px;}
 .unbund{opacity:.85;}
+.step .eta.was.est{opacity:.7;font-style:italic;}
 </style>
 
 <script>
