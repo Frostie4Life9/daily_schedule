@@ -119,8 +119,12 @@ const MAX_ICS = 5 * 1024 * 1024;
 const CORS = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'GET, PUT, POST, OPTIONS',
-  'Access-Control-Allow-Headers': 'content-type, x-sync-key, x-read-key, x-feed',
-  'Access-Control-Max-Age': '86400'
+  'Access-Control-Allow-Headers': 'content-type, x-sync-key, x-read-key, x-feed, x-sync-force',
+  'Access-Control-Max-Age': '86400',
+  /* Says "this is the Protocol Worker", so the app can tell when its sync URL
+     points at one of your other Workers (Dec 2026: Playback's, HTTP 400). */
+  'Access-Control-Expose-Headers': 'x-protocol-sync',
+  'x-protocol-sync': '1'
 };
 
 function reply(body, status) {
@@ -808,6 +812,21 @@ export default {
         return reply({ error: 'not a protocol state object' }, 400);
       }
 
+      /* BLANK GUARD (Dec 2026): a freshly installed copy is newer than the real
+         one by the clock, so it used to win and wipe months of history. Refuse
+         a copy that is a small fraction of what is stored, unless the app says
+         you chose it (x-sync-force, sent only after a confirm). */
+      if (request.headers.get('x-sync-force') !== '1') {
+        const prev = await env.STATE.get(KEYNAME);
+        if (prev && prev.length > 50 * 1024 && body.length < prev.length / 5) {
+          return reply({ error: 'server has much more data', guard: true, have: prev.length, sent: body.length }, 409);
+        }
+      }
+      /* keep the copy being replaced, so one bad push is always undoable */
+      try {
+        const prev = await env.STATE.get(KEYNAME);
+        if (prev) await env.STATE.put('state_prev', prev);
+      } catch (e) {}
       await env.STATE.put(KEYNAME, body);
       /* hand the step you are on to the nudge cron; never let it fail the sync */
       try { await nudgeStore(env, parsed); } catch (e) {}
