@@ -1,4 +1,4 @@
-// Protocol Up Next widget for Scriptable (iPhone). Build 2026.12.11-f.
+// Protocol Up Next widget for Scriptable (iPhone). Build 2026.12.11-u.
 // Shows the step you are on and the next ones, each with its done-by time and a live
 // countdown, in the Aurora colours for where you are in the day. Reads GET /widget from
 // your protocol-sync Worker, which already counts ticks from the Tick next step Shortcut.
@@ -7,6 +7,10 @@
 // Open Scriptable, tap +, paste, name it "Protocol". Run it once in the app to see it.
 // Then long-press the Home Screen > Edit > Add Widget > Scriptable, pick the size,
 // tap it while jiggling > Script: Protocol. Lock Screen: Customize > add a Scriptable widget.
+//
+// Medium size: tap any step to tick that exact step. That runs this script in Scriptable, which
+// sends the tick to your sync Worker at the time you tapped (Scriptable opens for a moment).
+// The glow backgrounds and icons load once from Protocol's site and are kept offline after that.
 //
 // Widget Parameter (optional, in the widget's settings):
 //   tick   tapping a small widget runs Tick next step instead of opening Protocol
@@ -41,12 +45,13 @@ async function askCfg() {
 
 // ---- Aurora palette (matches the app's #aurora layers) ----
 const SKY = {
-  morning: { c: ["#FFC27A", "#FF8F8F", "#5A2A4A", "#1A0F1E"], ink: "#2A1215", dim: "#5b3036", chip: "#ffffff55" },
-  shower:  { c: ["#4FD8FF", "#4A7BFF", "#1D2E6B", "#06101F"], ink: "#F2F7FF", dim: "#bcd2f2", chip: "#ffffff33" },
-  day:     { c: ["#8EF0C4", "#38C6F4", "#1E5B55", "#07150F"], ink: "#062018", dim: "#21483d", chip: "#ffffff55" },
-  night:   { c: ["#8C6BFF", "#E05BD0", "#3E4BD8", "#07071A"], ink: "#F6F1FF", dim: "#d6c8f5", chip: "#ffffff33" },
-  late:    { c: ["#FF8A5E", "#FF5082", "#7A1F2E", "#18090B"], ink: "#2A0805", dim: "#5a1d17", chip: "#ffffff55" },
+  morning: { c: ["#FFC27A", "#FF8F8F", "#5A2A4A", "#1A0F1E"], ink: "#2A1215", dim: "#5b3036", chip: "#ffffff55", lo: "#FFFFFF", now: "#ffffff4d" },
+  shower:  { c: ["#4FD8FF", "#4A7BFF", "#1D2E6B", "#06101F"], ink: "#F2F7FF", dim: "#bcd2f2", chip: "#ffffff33", lo: "#F2F7FF", now: "#0a062847" },
+  day:     { c: ["#8EF0C4", "#38C6F4", "#1E5B55", "#07150F"], ink: "#062018", dim: "#21483d", chip: "#ffffff55", lo: "#EAFFF6", now: "#ffffff4d" },
+  night:   { c: ["#8C6BFF", "#E05BD0", "#3E4BD8", "#07071A"], ink: "#F6F1FF", dim: "#d6c8f5", chip: "#ffffff33", lo: "#F6F1FF", now: "#0a062847" },
+  late:    { c: ["#FF8A5E", "#FF5082", "#7A1F2E", "#18090B"], ink: "#2A0805", dim: "#5a1d17", chip: "#ffffff55", lo: "#FFFFFF", now: "#ffffff4d" },
 };
+Object.keys(SKY).forEach(k => { SKY[k].key = k; });
 function skyFor(w, now) {
   if (w && w.due && !w.proj && now > w.due + 2 * 60e3) return SKY.late;
   const au = (w && w.au) || "";
@@ -157,30 +162,112 @@ function small(widget, w, q, sky, now) {
   widget.addSpacer();
   footer(widget, w, sky, 126);
 }
-function medium(widget, w, q, sky, now) {
-  const row = widget.addStack(); row.layoutHorizontally();
-  const L = row.addStack(); L.layoutVertically(); L.size = new Size(168, 0);
-  eye(L, "UP NEXT" + (q[0].num ? " · " + q[0].num : ""), sky);
-  L.addSpacer(4);
-  text(L, q[0].l, 28, sky.ink, { weight: "heavy", lines: 2, min: 0.5 });
+// ---- glow backgrounds and icons (2026.12.11-u): PNG/JPG files on Protocol's site, kept in
+// Scriptable's cache after the first download, so the widget draws them offline too ----
+const ASSET_V = "1";
+async function asset(name) {
+  const fm = FileManager.local(), dir = fm.joinPath(fm.cacheDirectory(), "protocol-widget-" + ASSET_V);
+  try {
+    if (!fm.fileExists(dir)) fm.createDirectory(dir, true);
+    const p = fm.joinPath(dir, name);
+    if (fm.fileExists(p)) return fm.readImage(p);
+    const r = new Request(CONFIG.app.replace(/\/?$/, "/") + "widgets/ios/" + name); r.timeoutInterval = 8;
+    const img = await r.loadImage();
+    if (r.response && r.response.statusCode && r.response.statusCode !== 200) return null;
+    fm.writeImage(p, img);
+    return img;
+  } catch (e) { return null; }
+}
+const SYM = { flame: "flame.fill", star: "star.fill", bulb: "lightbulb.fill", check: "checkmark.circle.fill" };
+async function icons() {
+  const o = {};
+  for (const k of Object.keys(SYM)) o[k] = await asset("ic-" + k + ".png");
+  return o;
+}
+// tapping a step: run this script with ?tick=<id> (see the bottom of the file)
+function stepURL(id) {
+  return "scriptable:///run/" + encodeURIComponent(Script.name()) + "?tick=" + encodeURIComponent(id);
+}
+function medW() {
+  const w = Device.screenSize().width;
+  return w >= 428 ? 364 : w >= 414 ? 360 : w >= 390 ? 338 : w >= 375 ? 329 : 321;
+}
+function ringImg(color) {
+  const dc = new DrawContext(); dc.size = new Size(15, 15); dc.opaque = false; dc.respectScreenScale = true;
+  dc.setStrokeColor(col(color)); dc.setLineWidth(1.6); dc.strokeEllipse(new Rect(0.8, 0.8, 13.4, 13.4));
+  return dc.getImage();
+}
+// the block bar: one segment per step, done ones solid, the one you are on outlined
+function segBar(stack, done, total, color, width) {
+  total = Math.max(1, Math.min(40, total || 1)); done = Math.max(0, Math.min(total, done || 0));
+  const gap = 3, h = 6, sw = (width - gap * (total - 1)) / total;
+  const dc = new DrawContext(); dc.size = new Size(width, h); dc.opaque = false; dc.respectScreenScale = true;
+  for (let i = 0; i < total; i++) {
+    const x = i * (sw + gap), pth = new Path(); pth.addRoundedRect(new Rect(x, 0, sw, h), 3, 3); dc.addPath(pth);
+    if (i < done) { dc.setFillColor(col(color + "e6")); dc.fillPath(); }
+    else if (i === done) { dc.setStrokeColor(col(color + "e6")); dc.setLineWidth(1.4);
+      const o = new Path(); o.addRoundedRect(new Rect(x + 0.7, 0.7, sw - 1.4, h - 1.4), 2.5, 2.5); dc.addPath(o); dc.strokePath(); }
+    else { dc.setFillColor(col(color + "38")); dc.fillPath(); }
+  }
+  stack.addImage(dc.getImage()).imageSize = new Size(width, h);
+}
+function stat(stack, img, key, value, sky) {
+  const s = stack.addStack(); s.layoutHorizontally(); s.centerAlignContent();
+  const i = s.addImage(img || SFSymbol.named(SYM[key]).image);
+  if (img) i.imageSize = new Size(20, 20); else { i.imageSize = new Size(12, 12); i.tintColor = col(sky.lo); }
+  s.addSpacer(img ? 1 : 4);
+  const t = s.addText(String(value)); t.font = Font.boldRoundedSystemFont(12); t.textColor = col(sky.lo); t.lineLimit = 1;
+  stack.addSpacer(7);
+}
+async function medium(widget, w, q, sky, now) {
+  const W = medW() - 28, x = w.x || {};
+  const bgImg = await asset("bg-" + sky.key + ".jpg");
+  if (bgImg) widget.backgroundImage = bgImg;
+  const row = widget.addStack(); row.layoutHorizontally(); row.topAlignContent();
+  // left: the step on top, big, with its done-by time and live countdown
+  const L = row.addStack(); L.layoutVertically(); L.size = new Size(136, 0);
+  const top = q[0];
+  if (top.id) L.url = stepURL(top.id);
+  const lateEye = sky.key === "late" && x.pace;
+  eye(L, lateEye ? (top.num ? top.num + " · " : "") + String(x.pace).toUpperCase() : "UP NEXT" + (top.num ? " · " + top.num : ""), sky);
+  L.addSpacer(3);
+  text(L, top.l, 27, sky.ink, { weight: "heavy", lines: 2, min: 0.5 });
   L.addSpacer(6);
-  pill(L, q[0], sky, now, 11);
+  pill(L, top, sky, now, 11);
   row.addSpacer(10);
+  // right: the step on top and the three after it, each one ticks itself when tapped
   const R = row.addStack(); R.layoutVertically();
-  const head = R.addStack(); head.layoutHorizontally(); head.addSpacer(); tickBtn(head, sky);
-  q.slice(1, 3).forEach(x => {
-    R.addSpacer(3);
-    const n = R.addStack(); n.layoutHorizontally(); n.bottomAlignContent();
-    if (x.num) { text(n, x.num + " ", 11, sky.dim, { mono: true }); }
-    text(n, x.l, 14, sky.ink, { weight: "bold" });
-    R.addSpacer(2);
-    const t = R.addStack(); t.layoutHorizontally();
-    if (x.proj || x.due == null) text(t, "later", 10, sky.dim, { mono: true });
-    else { text(t, "by " + clock(x.due) + " · ", 10, sky.dim, { mono: true });
-      const d = t.addDate(new Date(x.due)); d.applyTimerStyle(); d.font = Font.mediumMonospacedSystemFont(10); d.textColor = col(sky.dim); }
+  const ring = ringImg(sky.ink);
+  q.slice(0, 4).forEach((s, i) => {
+    const r = R.addStack(); r.layoutHorizontally(); r.centerAlignContent();
+    r.setPadding(3, 5, 3, 5); r.cornerRadius = 8;
+    if (i === 0) r.backgroundColor = col(sky.now);
+    if (s.id) r.url = stepURL(s.id);
+    const ci = r.addImage(ring); ci.imageSize = new Size(15, 15);
+    r.addSpacer(7);
+    const t = r.addText(s.l); t.font = i === 0 ? Font.heavyRoundedSystemFont(13) : Font.boldRoundedSystemFont(12.5);
+    t.textColor = col(sky.ink); t.lineLimit = 1; t.minimumScaleFactor = 0.75;
+    r.addSpacer();
+    const when = i === 0 ? (s.due != null && !s.proj && now > s.due ? "late" : "now") : (s.proj || s.due == null ? "later" : clock(s.due));
+    const tt = r.addText(when); tt.font = Font.mediumMonospacedSystemFont(10.5); tt.textColor = col(i === 0 ? sky.ink : sky.dim); tt.lineLimit = 1;
+    R.addSpacer(1);
   });
   widget.addSpacer();
-  footer(widget, w, sky, 290);
+  // bottom: block and pace, then streak, extras, school, steps done, then the block bar
+  const ic = await icons();
+  const f = widget.addStack(); f.layoutHorizontally(); f.centerAlignContent();
+  const b = x.blk;
+  const label = (b ? b.n + " " + b.d + "/" + b.t : ({ morning: "Morning", shower: "Shower", day: "Day", night: "Night", late: "Running late" }[w.au] || "Today"))
+    + (x.pace ? " · " + x.pace : "");
+  const lt = f.addText(label); lt.font = Font.boldRoundedSystemFont(11); lt.textColor = col(sky.lo); lt.lineLimit = 1; lt.minimumScaleFactor = 0.7;
+  f.addSpacer();
+  if (x.streak != null) stat(f, ic.flame, "flame", x.streak, sky);
+  if (x.ex && x.ex[1]) stat(f, ic.star, "star", x.ex[0] + "/" + x.ex[1], sky);
+  if (x.sc && x.sc[1]) stat(f, ic.bulb, "bulb", x.sc[0] + "/" + x.sc[1], sky);
+  stat(f, ic.check, "check", (+w.done || 0) + "/" + (+w.total || 0), sky);
+  widget.addSpacer(5);
+  if (b && b.t) segBar(widget, b.d, b.t, sky.lo, W);
+  else segBar(widget, +w.done || 0, +w.total || 1, sky.lo, W);
 }
 function large(widget, w, q, sky, now) {
   const head = widget.addStack(); head.layoutHorizontally();
@@ -255,7 +342,7 @@ async function build(fam) {
   if (fam === "accessoryRectangular") rect(widget, w, q, now);
   else if (fam === "accessoryInline") inline(widget, w, q);
   else if (fam === "accessoryCircular") circle(widget, w, q);
-  else if (fam === "medium") medium(widget, w, q, sky, now);
+  else if (fam === "medium") await medium(widget, w, q, sky, now);
   else if (fam === "large" || fam === "extraLarge") large(widget, w, q, sky, now);
   else small(widget, w, q, sky, now);
   if (j.offline && !lock) { widget.addSpacer(2); text(widget, "offline · last synced " + clock(j.t || now), 9, sky.dim); }
@@ -265,8 +352,37 @@ async function build(fam) {
   return widget;
 }
 
+// A tap on a step in the medium widget runs this script with ?tick=<id>: send that tick to the
+// Worker now, at the time you tapped, and say what happened. Undo takes it back until Protocol
+// has picked it up.
+async function tickStep(id) {
+  const c = cfg(), a = new Alert(); a.title = "Protocol";
+  let say = "";
+  try {
+    const r = new Request(c.url + "/tick"); r.method = "POST"; r.timeoutInterval = 12;
+    r.headers = { "x-sync-key": c.key, "content-type": "application/json" };
+    r.body = JSON.stringify({ id: id, any: true });
+    const j = await r.loadJSON();
+    say = (j && j.say) || (j && j.ok ? "Ticked." : "Nothing was ticked.");
+    a.message = say;
+    if (j && j.ok) { a.addAction("Done"); a.addDestructiveAction("Undo"); }
+    else a.addAction("OK");
+  } catch (e) { a.message = "Could not reach your sync Worker, so nothing was ticked."; a.addAction("OK"); }
+  const i = await a.presentAlert();
+  if (i === 1) {
+    try {
+      const u = new Request(c.url + "/tick/undo"); u.method = "POST"; u.headers = { "x-sync-key": c.key }; u.timeoutInterval = 12;
+      const j = await u.loadJSON(); const b = new Alert(); b.title = "Protocol"; b.message = (j && j.say) || "Undone."; b.addAction("OK"); await b.presentAlert();
+    } catch (e) {}
+  }
+}
+
+const TAP = (args.queryParameters || {}).tick;
 if (config.runsInWidget) {
   Script.setWidget(await build(config.widgetFamily));
+} else if (TAP) {
+  if (!cfg().url || !cfg().key) await askCfg();
+  await tickStep(TAP);
 } else {
   if (!cfg().url || !cfg().key) await askCfg();
   const a = new Alert(); a.title = "Protocol widget";
