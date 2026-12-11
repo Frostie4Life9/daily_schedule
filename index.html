@@ -794,6 +794,15 @@ input.atime-in{background:var(--ground);border:1px solid var(--line);color:var(-
 .alert p+p{margin-top:7px;color:var(--dim);}
 #backup{margin-top:14px;padding-top:14px;border-top:1px solid var(--line);}
 #backup p{font-size:12px;color:var(--dim);line-height:1.5;margin:0 0 9px;}
+#snaps{margin-top:14px;padding-top:14px;border-top:1px solid var(--line);}
+#snaps p{font-size:13px;color:var(--dim);line-height:1.5;margin:0 0 10px;}
+.snaprow{display:flex;align-items:center;gap:12px;min-height:56px;padding:8px 0;border-bottom:1px solid var(--hair,var(--line));}
+.snaprow:last-child{border-bottom:0;}
+.snaprow .snapl{flex:1;min-width:0;}
+.snaprow b{display:block;font-size:15px;color:var(--ink);font-weight:600;}
+.snaprow span{display:block;font-size:12.5px;color:var(--dim);margin-top:2px;}
+.snaprow button{min-height:44px;min-width:84px;border-radius:12px;border:1px solid var(--line);background:rgba(255,255,255,.06);color:var(--ink);font:inherit;font-size:14px;font-weight:600;cursor:pointer;}
+.snapnone{font-size:13px;color:var(--dimmer);padding:6px 0;}
 #bkarea{width:100%;font-family:'Geist Mono',ui-monospace,monospace;font-size:11px;line-height:1.4;
   background:var(--ground);border:1px solid var(--line);color:var(--ink);
   -webkit-text-fill-color:var(--ink);color-scheme:dark;padding:9px;border-radius:6px;
@@ -2941,6 +2950,11 @@ html.g-open .dockin{animation:g-open-dock .5s cubic-bezier(.2,.8,.2,1) .3s both}
     <div class="footbtns">
       <button class="reset" id="reset">Reset today</button>
       <button class="reset" id="backupbtn">Backup / restore</button>
+      <button class="reset" id="snapbtn" aria-expanded="false">Restore from snapshot</button>
+    </div>
+    <div id="snaps" hidden>
+      <p>Protocol keeps a copy of everything on this device once a day, by itself, for the last 7 days. If a sync or a mistake wipes something, pick the day to go back to. Your current copy is kept for Undo last pull.</p>
+      <div id="snaplist"></div>
     </div>
     <div id="backup" style="display:none">
       <p>Everything this file knows about you — checks, streak, schedules, products, prices, links — as one block of text. Copy it somewhere safe before you move to a new copy of the file, then paste it back in here and hit Restore.</p>
@@ -15153,6 +15167,10 @@ document.getElementById('bkrestore').addEventListener('click',()=>{
   if(!v){ toast('Paste a backup first'); return; }
   let o; try{ o=JSON.parse(v); }catch(e){ toast('That is not valid backup text'); return; }
   if(!o||typeof o!=='object'||!('checked' in o)){ toast('That does not look like a backup'); return; }
+  applyBackup(o);
+  toast('Restored');
+});
+function applyBackup(o){
   S=o;
   S.checked=S.checked||[]; S.rlog=S.rlog||{}; S.sched=S.sched||{};
   S.off=S.off||[]; S.links=S.links||{}; S.products=S.products||{};
@@ -15170,8 +15188,87 @@ document.getElementById('bkrestore').addEventListener('click',()=>{
     if(inp) inp.value=p.brand||'';
     if(nt) nt.value=p.mynote||'';
   });
-  toast('Restored');
+}
+
+/* =========================================================
+   DAILY SNAPSHOTS. Once a day, by itself, a full copy of S goes into
+   IndexedDB on this device (localStorage has no room: the state is
+   ~650 KB and Safari caps the origin near 5 MB). Seven days are kept.
+   A day's copy is refreshed at most every 2 hours, and never by a copy
+   less than half its size, so a blank device that overwrote everything
+   can't also overwrite the snapshot you'd restore from.
+   ========================================================= */
+const SNAPDAYS=7, SNAPEVERY=2*3600e3;
+function snapDB(){
+  return new Promise((ok,no)=>{
+    if(!window.indexedDB) return no(new Error('no IndexedDB'));
+    const rq=indexedDB.open('protocol_snapshots',1);
+    rq.onupgradeneeded=()=>{ rq.result.createObjectStore('snaps',{keyPath:'d'}); };
+    rq.onsuccess=()=>ok(rq.result); rq.onerror=()=>no(rq.error);
+  });
+}
+function snapTx(mode,fn){
+  return snapDB().then(db=>new Promise((ok,no)=>{
+    const tx=db.transaction('snaps',mode), st=tx.objectStore('snaps');
+    let out; const r=fn(st); if(r) r.onsuccess=()=>{ out=r.result; };
+    tx.oncomplete=()=>{ db.close(); ok(out); }; tx.onerror=()=>{ db.close(); no(tx.error); };
+  }));
+}
+function snapAll(){ return snapTx('readonly',st=>st.getAll()).then(a=>(a||[]).sort((x,y)=>y.d<x.d?-1:1)); }
+function snapTake(){
+  if(!S || !Array.isArray(S.checked)) return Promise.resolve(null);
+  const d=today(), json=JSON.stringify(S), now=Date.now();
+  return snapTx('readonly',st=>st.get(d)).then(old=>{
+    if(old && now-old.t<SNAPEVERY) return null;
+    if(old && json.length*2<old.n) return null;          /* far smaller: likely a wipe, keep the good one */
+    const rec={d:d,t:now,n:json.length,done:S.checked.length,json:json};
+    return snapTx('readwrite',st=>{
+      st.put(rec);
+      const cut=addDaysISO(d,-(SNAPDAYS-1));
+      st.delete(IDBKeyRange.upperBound(cut,true));
+      return null;
+    }).then(()=>rec);
+  }).catch(()=>null);
+}
+function snapWhen(r){
+  const t=new Date(r.t).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'});
+  const lbl=r.d===today()?'Today':r.d===addDaysISO(today(),-1)?'Yesterday':dayOf(r.d).toLocaleDateString('en-US',{weekday:'long',month:'short',day:'numeric'});
+  return {lbl:lbl,t:t};
+}
+function paintSnaps(){
+  const m=document.getElementById('snaplist'); if(!m) return;
+  snapAll().then(a=>{
+    if(!a.length){ m.innerHTML='<div class="snapnone">No snapshots yet. The first one is saved the next time Protocol opens.</div>'; return; }
+    m.innerHTML=a.map(r=>{ const w=snapWhen(r);
+      return `<div class="snaprow"><div class="snapl"><b>${esc(w.lbl)}</b><span>Saved ${esc(w.t)} \u00b7 ${r.done} ticked that day \u00b7 ${Math.max(1,Math.round(r.n/1024))} KB</span></div>`+
+        `<button type="button" data-snap="${esc(r.d)}">Restore</button></div>`; }).join('');
+  }).catch(()=>{ m.innerHTML='<div class="snapnone">This browser won\u2019t keep snapshots (private tab?).</div>'; });
+}
+document.getElementById('snapbtn').addEventListener('click',()=>{
+  const box=document.getElementById('snaps'), b=document.getElementById('snapbtn');
+  box.hidden=!box.hidden; b.setAttribute('aria-expanded',String(!box.hidden));
+  if(!box.hidden){ paintSnaps(); setReveal(box); }
 });
+document.getElementById('snaplist').addEventListener('click',e=>{
+  const b=e.target.closest('[data-snap]'); if(!b) return;
+  snapTx('readonly',st=>st.get(b.dataset.snap)).then(r=>{
+    if(!r) return toast('That snapshot is gone');
+    let o; try{ o=JSON.parse(r.json); }catch(x){ return toast('That snapshot can\u2019t be read'); }
+    const w=snapWhen(r);
+    if(!confirm('Go back to the copy saved '+w.lbl.toLowerCase()+' at '+w.t+'?\n\nEverything since then on this device is replaced. Your current copy is kept: Settings > Sync > Undo last pull brings it back.')) return;
+    try{ localStorage.setItem(KEY+'_prev', JSON.stringify(S)); }catch(x){}
+    applyBackup(o);
+    if(rollover()) rebuild();                 /* an older day's copy: today starts fresh on top of it */
+    S.mtime=Date.now(); save(S);              /* a deliberate edit: it should win on your other devices */
+    try{ paintLists(); }catch(x){}
+    toast('Back to '+w.lbl.toLowerCase()+' '+w.t+'. It syncs to your other devices.',null,null,6000);
+  });
+});
+/* After load has settled (the first sync pull lands within a few seconds),
+   then whenever the app is put away, and hourly while it stays open. */
+setTimeout(snapTake,8000);
+document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='hidden') snapTake(); });
+setInterval(snapTake,3600e3);
 
 /* Newest first. BUILD is read from the top entry rather than written out
    separately, so the version and the note describing it cannot drift apart —
@@ -15188,6 +15285,7 @@ document.getElementById('bkrestore').addEventListener('click',()=>{
    rather than presenting a guess as a date. The letter on 09.15-a is order
    only; whether other builds preceded it that day is also not recorded. */
 const CHANGELOG=[
+  {v:'2026.12.11-i', note:"DAILY SNAPSHOTS. Once a day Protocol now saves a full copy of everything on this device by itself, and keeps the last 7 days. If a sync or a slip wipes something, Settings > About & backup > Restore from snapshot lists each day with how many steps were ticked, and one tap goes back to it. A near-empty copy never replaces a day\u2019s snapshot, so the copy you\u2019d want to restore is still there after a wipe."},
   {v:'2026.12.11-g', note:"SCROLLING NO LONGER GETS STUCK. Closing a sheet while Settings was open, or closing one and opening it again quickly, could leave the page locked with nothing on screen, so it would not scroll until you reloaded. The lock now follows the sheets themselves: it is on while one is up and comes off once none is showing."},
   {v:'2026.12.11-f', note:"TICK NEXT STEP AND AN IPHONE WIDGET. A new Shortcut, Tick next step, ticks whatever is on top of Up Next without opening Protocol, at the exact moment you tap, and shows a banner like \u201cFloss done. Next: Mouthwash by 7:54am\u201d. Put it on Back Tap, a Lock Screen button, Control Center, the Action Button, a Home Screen Shortcuts widget or Siri. The tick waits on your sync Worker and lands here the next time Protocol opens (or within a minute if it is open), as a real tick that counts toward your pace, not a guess. Ticking the first step of Wake-up or Touch-up ticks the whole bundle, as it does here. A second Shortcut on /tick/undo takes the last one back. Also new: an Up Next widget for the Home Screen and Lock Screen through the free Scriptable app, in the aurora colours, with the next steps, their done-by times and live countdowns, and a \u2713 that runs Tick next step. Setup for both is under Settings \u203a Alerts & timers \u203a The Shortcuts, where Copy widget script fills in your sync details. The Worker needs this update (it deploys from main)."},
   {v:'2026.12.11-e', note:"PULL WORKS ON A FRESH BROWSER. A new browser copy of Protocol is newer by the clock, so Pull tried to send it up, and the server (rightly) refused it, leaving Pull stuck on Server has more data. Now when that happens the browser takes your synced data instead. Undo last pull still brings back what it had."},
