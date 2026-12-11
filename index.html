@@ -7289,8 +7289,13 @@ function dtNoteBlock(k){
   if(first) h[d]=Math.round((first-dtMidnight())/6e4); else delete h[d];
   const ks=Object.keys(h).sort(); while(ks.length>14) delete h[ks.shift()];
 }
+/* One formatter, made once: toLocaleTimeString builds a new one on every call,
+   and the board writes dozens of clock times on each tick (about a quarter of
+   a tick's script time). Same output, same locale and time zone. */
+let FMTCLK=null;
 function fmtClock(ms){
-  return new Date(ms).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'}).replace(/\s*([AP])M$/i,(m,x)=>x.toLowerCase()+'m');
+  if(!FMTCLK){ try{ FMTCLK=new Intl.DateTimeFormat([], {hour:'numeric',minute:'2-digit'}); }catch(e){ FMTCLK={format:x=>new Date(x).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'})}; } }
+  return FMTCLK.format(new Date(ms)).replace(/\s*([AP])M$/i,(m,x)=>x.toLowerCase()+'m');
 }
 function dtSpan(min){ min=Math.round(min); return min>=60 ? Math.floor(min/60)+'h'+(min%60?' '+(min%60)+'m':'') : min+' min'; }
 function dtMin(r){
@@ -15188,6 +15193,7 @@ document.getElementById('bkrestore').addEventListener('click',()=>{
    rather than presenting a guess as a date. The letter on 09.15-a is order
    only; whether other builds preceded it that day is also not recorded. */
 const CHANGELOG=[
+  {v:'2026.12.11-s', note:'Ticking is a little quicker: the clock times on the board (done-by times, the pace strip, Focus) are written with one shared formatter instead of a new one each time. They read exactly the same.'},
   {v:'2026.12.11-g', note:"SCROLLING NO LONGER GETS STUCK. Closing a sheet while Settings was open, or closing one and opening it again quickly, could leave the page locked with nothing on screen, so it would not scroll until you reloaded. The lock now follows the sheets themselves: it is on while one is up and comes off once none is showing."},
   {v:'2026.12.11-f', note:"TICK NEXT STEP AND AN IPHONE WIDGET. A new Shortcut, Tick next step, ticks whatever is on top of Up Next without opening Protocol, at the exact moment you tap, and shows a banner like \u201cFloss done. Next: Mouthwash by 7:54am\u201d. Put it on Back Tap, a Lock Screen button, Control Center, the Action Button, a Home Screen Shortcuts widget or Siri. The tick waits on your sync Worker and lands here the next time Protocol opens (or within a minute if it is open), as a real tick that counts toward your pace, not a guess. Ticking the first step of Wake-up or Touch-up ticks the whole bundle, as it does here. A second Shortcut on /tick/undo takes the last one back. Also new: an Up Next widget for the Home Screen and Lock Screen through the free Scriptable app, in the aurora colours, with the next steps, their done-by times and live countdowns, and a \u2713 that runs Tick next step. Setup for both is under Settings \u203a Alerts & timers \u203a The Shortcuts, where Copy widget script fills in your sync details. The Worker needs this update (it deploys from main)."},
   {v:'2026.12.11-e', note:"PULL WORKS ON A FRESH BROWSER. A new browser copy of Protocol is newer by the clock, so Pull tried to send it up, and the server (rightly) refused it, leaving Pull stuck on Server has more data. Now when that happens the browser takes your synced data instead. Undo last pull still brings back what it had."},
