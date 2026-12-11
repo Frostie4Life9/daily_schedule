@@ -103,7 +103,11 @@ const CORS = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'GET, PUT, POST, OPTIONS',
   'Access-Control-Allow-Headers': 'content-type, x-sync-key, x-read-key, x-feed',
-  'Access-Control-Max-Age': '86400'
+  'Access-Control-Max-Age': '86400',
+  /* Says "this is the Protocol Worker", so the app can tell when its sync URL
+     points at one of your other Workers (Dec 2026: Playback's, HTTP 400). */
+  'Access-Control-Expose-Headers': 'x-protocol-sync',
+  'x-protocol-sync': '1'
 };
 
 function reply(body, status) {
