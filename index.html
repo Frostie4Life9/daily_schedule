@@ -15573,6 +15573,7 @@ setInterval(snapTake,3600e3);
    rather than presenting a guess as a date. The letter on 09.15-a is order
    only; whether other builds preceded it that day is also not recorded. */
 const CHANGELOG=[
+  {v:'2026.12.11-p', note:'Protocol now opens with no signal: it keeps the last copy it loaded and uses it only when there is no connection. Online it still loads fresh every time.'},
   {v:'2026.12.11-o', note:"SCREEN STAYS ON FOR TIMERS. While a dwell timer is running (shampoo, conditioner, deodorant set and the rest), your phone no longer dims and locks partway through, so the countdown stays in front of you. It lets the screen sleep again as soon as no timer is running."},
   {v:'2026.12.11-n', note:"HOW TODAY WENT. Once Up Next reaches End of day, a small card under it sums up the day at a glance: core steps done, how many of your real taps landed on time, your longest run of on-time steps, and the day run. In Focus mode it waits until everything is done, then takes the space the step card used."},
   {v:'2026.12.11-m', note:"REAL TAPS VS ESTIMATES. Streak & history now has Tap times: for each of the last 14 days, how many step times were real taps and how many Protocol estimated (the ~7:42 ones), with the share that were real. Days with a lot of estimates get a dot on the history grid, and the 14-day strip on each step shows an estimated day as an outline instead of a solid bar. It starts counting today; older days never kept the split."},
@@ -17307,6 +17308,9 @@ function widgetDone(id){
   toast('Done from your widget: '+name.slice(0,36),()=>{
     const x=document.querySelector('#list .step[data-n="'+cssEsc(id)+'"]'); if(x && x.classList.contains('done')) toggle(x); });
 }
+/* Offline copy (sw.js OFFLINE): register the worker on every device that can run one,
+   not only where push or the Windows widget needs it, so Protocol opens with no signal. */
+if(('serviceWorker' in navigator) && window.isSecureContext && /^https?:$/.test(location.protocol) && !nudgeCan && !WIDGET_OK) navigator.serviceWorker.register('sw.js').catch(()=>{});
 if(WIDGET_OK){
   /* the nudge code registers sw.js already; this is for a browser where push is missing */
   navigator.serviceWorker.register('sw.js').catch(()=>{});
