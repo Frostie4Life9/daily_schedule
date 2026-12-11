@@ -14745,7 +14745,7 @@ function syncHold(){
   syncHoldT=setTimeout(()=>{ if(syncDirty()) syncPush(); },60000);
 }
 
-function syncPush(keepalive){
+function syncPush(keepalive,force){
   const c=syncCfg(); if(!c.url) return Promise.resolve('off');
   if(syncInFlight){ syncSchedule(); return Promise.resolve('busy'); }
   syncInFlight=true; syncStatus('sync');
@@ -14766,7 +14766,8 @@ function syncPush(keepalive){
      the local one by that field forever. Strip it, or every single pull reports
      a phantom change from another device. */
   const body=JSON.stringify(stripLocal(S));
-  const opt={method:'PUT',headers:syncHeaders(c),body:body};
+  const hd=syncHeaders(c); if(force) hd['x-sync-force']='1';
+  const opt={method:'PUT',headers:hd,body:body};
   if(keepalive) opt.keepalive=true;   /* survive the tab being backgrounded */
   return fetch(c.url,opt)
     .then(r=>{
@@ -14778,6 +14779,10 @@ function syncPush(keepalive){
           .sort((a,b)=>b[1]-a[1]).slice(0,3).map(x=>x[0]+' '+kb(x[1])).join(', ');
         throw new Error('too big ('+kb(body.length)+'; '+big+')');
       }
+      if(r.status===409) return r.json().catch(()=>({})).then(j=>{
+        /* the server holds far more than this device: never overwrite it silently */
+        const e=new Error('Server has more data'); e.hold=true; e.guard=j; throw e;
+      });
       if(!r.ok) return r.text().catch(()=>'').then(t=>{ throw syncFail(r,t); });
       /* Confirmed. Clean only for the revision that actually landed — if you
          checked something else while this was in flight, mtime has moved past
@@ -14792,6 +14797,7 @@ function syncPush(keepalive){
     .catch(e=>{
       syncStatus('err','Sync: '+e.message);
       syncWarnWrong(e);
+      if(e.guard) try{ toast('This device has far less than the server, so it was not sent. Tap Pull in Settings > Sync to get your data here.',null,null,10000); }catch(x){}
       if(e.hold) syncHold();   /* same answer next time: wait, don't loop */
       else syncSchedule();     /* stays dirty, so try again rather than forget */
       return 'error';
@@ -14927,7 +14933,13 @@ function syncPull(){
   });
   document.getElementById('syncpush').addEventListener('click',()=>{
     if(!syncCfg().url){ toast('Add the Worker URL first'); return; }
-    syncPush().then(r=>toast(r==='pushed'?'Pushed to server':'Push failed'));
+    syncPush().then(r=>{
+      if(r!=='error'){ toast(r==='pushed'?'Pushed to server':'Push failed'); return; }
+      const t=(document.getElementById('syncchip')||{}).textContent||'';
+      if(!/more data/.test(t)){ toast('Push failed'); return; }
+      if(!confirm('The server holds much more than this device.\n\nReplace it with this device anyway? The server keeps one copy back, but your other devices will take this one.')) return;
+      syncPush(false,true).then(r2=>toast(r2==='pushed'?'Pushed to server':'Push failed'));
+    });
   });
   document.getElementById('syncundo').addEventListener('click',()=>{
     let prev=null;
@@ -15081,6 +15093,7 @@ document.getElementById('bkrestore').addEventListener('click',()=>{
    rather than presenting a guess as a date. The letter on 09.15-a is order
    only; whether other builds preceded it that day is also not recorded. */
 const CHANGELOG=[
+  {v:'2026.12.11-d', note:"BLANK COPIES CAN'T WIPE YOUR DATA. A fresh copy of Protocol (a new Home Screen app, a Safari tab) used to win sync just for being newer, and replaced everything on the server. The Worker now refuses a copy far smaller than what it holds, Settings says Server has more data, and Push asks before overriding. The Worker also keeps the copy it last replaced. Worker update."},
   {v:'2026.12.11-c', note:"SYNC SAYS WHAT'S WRONG. If the sync URL points at one of your other apps' Workers (like Playback's), Settings now shows Wrong URL instead of a bare HTTP 400, a toast says how to fix it, and Protocol never writes its data into that Worker. Any other refusal shows the Worker's own reason, and it retries once a minute instead of every second and a half. Worker update: it now labels itself as Protocol's."},
   {v:'2026.12.11-b', note:"NO MEMORY NEEDED. Catch-up ticks no longer ask when you finished, since you rarely remember. Tick a few steps in a row and Protocol places them itself: on from your last real tick by each step's own minutes, squeezed to fit if that would run past now. A toast shows where they went, with Undo. On Up Next, once a step reads late, Did it earlier is one tap that files it at its done-by time. Placed times show as ~7:42 (dim and slanted) and never count toward your pace report, so the report only learns from real taps. Done at\u2026 is still behind every step for when you do remember, and its Best guess button does the same as Did it earlier. No Worker update."},
   {v:'2026.12.10-f', note:"APPS BAR TUCKED AWAY. The bar with your other apps no longer sits across the top. A small tab hangs from the top edge instead; tap it and the bar slides down over the page, then tap the tab, anywhere else or Esc to put it back. Same on all your apps."},
