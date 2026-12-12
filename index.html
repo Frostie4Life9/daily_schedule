@@ -3489,7 +3489,7 @@ const SLOTS = [
    {id:'apUnscented', name:'Antiperspirant (aluminum), unscented', note:"Bone-dry skin, thin layer. Works best applied at night — the salts need still, dry glands to plug."}
  ]},
  {id:'styling', label:'Hair styling product', classes:[
-   {id:'cream', name:'Cream / fiber', note:"Emulsify between your palms first so it doesn't land in one clump. Into damp hair, fingers through."},
+   {id:'cream', name:'Cream / fiber', note:"Emulsify between your palms first so it doesn't land in one clump. Dry hair gives more grip and a matte, textured finish; damp hair a softer hold. Fingers through."},
    {id:'pomade', name:'Pomade / wax', note:"Warm it between your palms until it goes clear. Damp hair, back to front. Less than you think."},
    {id:'clay', name:'Clay / paste', note:"Emulsify hard — clay clumps if you don't. Nearly-dry hair, not wet. It grabs on contact, so place it right the first time."},
    {id:'spray', name:'Spray / powder', note:"Roots, from a distance, then work it in with fingers."},
@@ -3529,8 +3529,8 @@ const SLOTS = [
 const PHASES = [
  {name:"Morning — before the shower", steps:[
   {id:'contacts', l:"Contacts", note:"Acuvue Oasys 1-Day for Astigmatism. Wash and dry hands first \u2014 wet fingers make the lens stick to you instead of your eye. Check it isn't inverted: the edge should curve up like a bowl, not flare out. Both eyes are the same prescription, so there's no left/right sorting. After it's in, blink several times and give it 10\u201330 seconds \u2014 a toric lens has to rotate into its axis before vision sharpens, so early blur usually means it hasn't settled, not that it's the wrong lens. Daily disposables: new pair every day, never sleep in them, never rinse and reuse, never tap water."},
-  {id:'weigh', l:"Weigh in", note:"Right after contacts, so you can actually read it \u2014 and before you drink anything. Same time and same conditions daily is the only way the number means anything \u2014 and the full glass in step {am_water} is a pound on the scale by itself, which is why this sits above it and not below."},
-  {id:'socks', l:"Socks on", pin:"Barefoot for the scale only. A fresh pair after the shower.", note:"Apartment floors collect whatever came in on everyone's shoes, and bare feet pick it up and carry it into bed, into the shower and onto the bath mat. Socks are the cheap fix. They go on after the scale and not before because a pair is a few ounces, and the scale only means anything when the conditions match every morning. They come off for the shower, and a CLEAN pair goes on after it with the rest of your clothes \u2014 the morning pair has done its job on the floor."},
+  {id:'weigh', l:"Weigh in", note:"After the bathroom, right after contacts so you can actually read it, and before you drink anything. Same time and same conditions daily is the only way the number means anything \u2014 and the full glass in step {am_water} is a pound on the scale by itself, which is why this sits above it and not below."},
+  {id:'socks', l:"Sandals on", pin:"Barefoot for the scale only.", note:"Apartment floors collect whatever came in on everyone's shoes, and bare feet pick it up and carry it into bed, into the shower and onto the bath mat. A sole between you and the kitchen floor is the fix, and sandals do it better than socks: a sock picks the grime up, a sole keeps it off, and they kick off in a second for the shower with no worn pair going back on clean feet. They go on after the scale and not before, because the scale only means anything when the conditions match every morning. Birkenstocks: keep cork footbeds out of the shower (soaking ruins them) and wipe the footbed now and then, since you wear them barefoot."},
   {id:'am_water', l:"Water", note:"Full glass. Eight hours of breathing dried you out."},
   {id:'meds', l:"Medication", note:"Wellbutrin XL 450mg (one 300mg + one 150mg) and Adderall XR 20mg (two 10mg). Swallow whole \u2014 don't split, crush, or chew any of them; an extended-release tablet dumps its entire dose at once if it's broken, and that matters most with bupropion. Same time every morning, and early \u2014 both are activating and a late dose costs you sleep. Keep acidic drinks away from the Adderall: orange juice and vitamin C measurably reduce amphetamine absorption."},
   {id:'am_floss', l:"Floss", slot:'floss', note:"Before brushing, not after."},
@@ -3545,7 +3545,10 @@ const PHASES = [
   {id:'creatine', sub:1, l:"Creatine", note:"5g. Timing doesn't matter, consistency does \u2014 every day including rest days. With food is marginally better for absorption, which is why it sits here."},
   {id:'shave_face', l:"Trim face \u2014 electric", opt:1, group:'Morning \u2014 before the shower', sched:{everyDays:3}, note:"Scheduled, not daily \u2014 set the interval or the days in the schedule panel. Facial hair grows about a third of a millimetre a day, so at any guard length above the shortest one a daily pass removes almost nothing and just costs you skin. Every two to four days is the range that actually holds a length; three is a reasonable middle to start from.\n\nThe exception is the LINES. Cheek line and neckline show stray growth faster than the bulk does, because there the contrast is against bare skin rather than against more hair. If you want those cleaner between trims, run the trimmer over just the edges without touching the guard \u2014 that's ten seconds and it doesn't shorten anything.\n\nHERE, BEFORE THE SHOWER, on purpose: a trimmer needs hair dry and stiff enough to stand up and get caught, and waterlogged hair lies flat and slips past the blades \u2014 which is the opposite of wet-shaving advice, where softened hair genuinely does cut better. Doing it now also means the clippings rinse off you in the shower instead of landing in the sink and inside your collar. Face should be clean and dry; grease and product gum the cutter and give you an uneven cut.\n\nTHE PASS: guard on and set before you turn it on, skin pulled taut with your free hand, head held flat against your face rather than pressed in, moving slowly against the grain \u2014 with a guard that gives an even length rather than a closer cut. Overlap each stroke slightly, and go over a patchy area from two directions.\n\nTHE LINES LAST: cheek line, then the neckline, in the best light you have. These are the only parts anyone actually notices and the only parts that are hard to undo. Check both sides straight-on rather than at an angle before you put it down.\n\nBrush the cutter out every time \u2014 blades hold moisture and clippings, and that is what dulls them.", warns:[
     {when:'retinoid', text:"Electric is gentler than a razor, but it's still dragging metal across skin \u2014 don't trim on a night adapalene is going on. Pick one."}
-  ]}
+  ]},
+  {id:'noseear', l:"Nose and ear hair", group:'Morning \u2014 before the shower', sched:{dow:[0]}, note:"TOOL: a rotary trimmer head (the rounded one on a multigroom) or blunt-tipped scissors. Never tweezers, never wax, never regular pointed scissors. Plucking a nose hair pulls the follicle open inside a warm damp space that drains toward your face, and nasal vestibulitis is a genuinely nasty infection for a hair you could have cut.\n\nNOSE: bright light and a mirror, head tilted back so you can see the nostril openings. You are only removing what is VISIBLE past the rim of the nostril \u2014 the rest of it filters everything you breathe and you want it there. Rest the trimmer head just inside the opening, no more than about a quarter inch, and rotate it slowly around the rim of each nostril for a few seconds. Do not push it up and do not chase a hair you can only see by opening your nostril with a finger; nobody else is doing that. Blow your nose afterward to clear the clippings.\n\nEARS \u2014 SAME ROTARY TRIMMER, not a shaver. A foil or rotary SHAVING head is built to sit flat against a broad surface like a cheek; an ear is nothing but curves and folds, so a shaver head can't make contact where the hair actually is, and pressing it there to try is how you nick the rim. The nose-and-ear attachment is a small guarded rotating cutter designed for exactly this and it's the same head you just used on your nose \u2014 wipe it between the two. Never a razor on an ear. Outer ear only \u2014 the rim, the folds, and the tuft that grows at the mouth of the canal. Nothing goes inside the canal, same rule as the drying step. Look at your ear from the side in the mirror, or take a photo of each side with your phone, because the hairs that show to other people are exactly the ones you can't see head-on. Run the trimmer over the visible tuft and along the outer rim where it catches light.\n\nCADENCE: ten seconds of checking daily in good light, an actual trim about weekly. It grows faster and coarser with age and it's the single most commonly missed thing on a face, because you stop seeing your own."},
+  {id:'brows', l:"Eyebrows", group:'Morning \u2014 before the shower', sched:{dow:[0]}, note:"There are exactly two safe zones and everything else is how brows get ruined.\n\nZONE 1 \u2014 BETWEEN. Find the line: hold something straight (a phone edge works) vertically along the outer edge of your nostril, running up to the inner corner of your eye. Your brow should begin at about that line. Anything growing INSIDE it \u2014 toward and across the bridge of your nose \u2014 is fair game. Anything outside it is brow and stays.\n\nZONE 2 \u2014 BELOW. Only hairs that are clearly separated from the brow: sitting on the eyelid or well beneath the bottom edge with visible bare skin between them and the brow itself. The test is the gap. If a hair is touching the underside of the brow or blends continuously into it, leave it \u2014 that edge is part of the shape, and thinning it is what makes brows read as done.\n\nNEVER THE TOP. The upper edge and the tail are what give a brow its thickness and its arch, they're the first thing anyone notices, and they take six to twelve weeks to come back. There is no version of this where you touch the top.\n\nHOW: tweezers, one hair at a time, pull in the direction it grows rather than straight out \u2014 against the grain snaps it at the skin and it's back in two days. Tweezing is easiest when the follicles are soft, so since this now sits before the shower, hold a warm wet washcloth on the area for a minute first. Or use the trimmer's narrow detail head across the bridge if you'd rather not tweeze; you'll trade a cleaner result for stubble in a few days.\n\nTHE RULE THAT MATTERS: step back from the mirror before removing more. Up close every hair looks like a stray. At normal conversational distance almost none of them do, and over-plucking is the only failure mode here that you can't fix the same week."},
+  {id:'neck', l:"Neck strays", group:'Morning \u2014 before the shower', sched:{dow:[0]}, note:"Two different necklines, two different rules.\n\nTHE BACK (the barber's line). Fuzz grows in below it within a week or two. You can clean that up, and the single rule is DO NOT RAISE THE LINE \u2014 only remove hair below where the barber left it. Every time you tidy it slightly higher than last time, the line creeps up your neck, and after a month of that the haircut sits wrong and nobody can tell you why. Trimmer with no guard, held flat rather than dug in, working upward from the bottom and stopping short of the existing edge. Use your phone's camera or a second mirror; doing this blind is exactly how the line climbs. If you're on a four-week cut cycle, leaving it entirely and letting the barber reset it is a completely defensible choice and it's the one that never goes wrong.\n\nTHE FRONT (under the jaw). The neckline should sit roughly one to one and a half finger-widths above your Adam's apple, then curve upward in a shallow U to meet the back of your jaw just below each ear. Everything below that curve gets cleared. The two errors are setting it at the jawbone itself, which reads as a strip of beard floating on your chin, and letting it drift down the throat until it's neck hair with no line at all. Find the curve with your head level and looking straight ahead \u2014 tilting your chin up stretches the skin and you'll cut the line too high.\n\nSIDES: where the sideburn meets the jaw, keep it in line with the front edge of your ear. Check the two sides against each other straight-on before you finish, because they drift apart faster than you'd think."},
  ]},
  {name:"The shower", big:1, bulk:1,
   toggle:{key:'washmode', def:'shower', options:[
@@ -3566,12 +3569,12 @@ const PHASES = [
   {id:'shave_body', sub:1, l:"Shave or trim \u2014 touch-up", opt:1, group:'The shower', sched:{everyDays:3}, note:"Scheduled, not daily \u2014 set the interval or the days in the schedule panel and this row only appears when it's due. 'Areas you keep bare' means anywhere you actually take down to skin and want to stay that way \u2014 for most people that's a short list or an empty one. If you trim to a guard length instead of going bare, this step isn't yours at all and the every-14-days full trim is your real cadence. Even on genuinely bare areas the right interval is every few days, not every shower: a razor over the same skin daily is how you get razor burn and ingrowns, and the hair isn't back yet anyway. Check it, and if nothing's grown, skip it \u2014 skipping is the correct answer most days. When you do run it: use the conditioner dwell time, with the grain on the first pass.", warns:[
     {when:'retinoid', text:"Not the face, and not on a night adapalene is going on. Retinoid plus a razor on the same skin is how the flare starts."}
   ]},
-  {id:'cond_rinse', sub:1, l:"Rinse conditioner completely", showIf:'condDwell', note:"Head tilted back so it doesn't sheet down your back."},
   {id:'bodywash', l:"Wash body", slot:'bodywash', note:"Soap where it matters — pits, groin, feet and between the toes, butt, behind the ears. Arms, legs, chest and back only need it when they're actually dirty: a shift, a workout, sunscreen. Daily soaping there is a real contributor to dry shins and forearms.", warns:[
     {when:'exfoliant', text:"One exfoliant per shower and this is it — leave the scrubber out. Double exfoliation strips you, the skin reads as dry, you scrub harder, it gets worse."}
   ]},
   {id:'scrubber', sub:1, l:"Scrubber", slot:'scrubber', hideIf:'exfoliant', hideIf2:'noScrub'},
-  {id:'body_rinse', sub:1, l:"Rinse body", note:"Conditioner residue running down your back and sitting there is a common cause of back acne — which is why the body wash comes after the rinse, not before."},
+  {id:'cond_rinse', sub:1, l:"Rinse hair, head back", showIf:'condDwell', note:"Head tilted back so the conditioner runs off behind you instead of sheeting down your back, and rinse until your hair stops feeling slippery. Your body comes next, so the last water over your back is clean."},
+  {id:'body_rinse', sub:1, l:"Rinse body last", note:"Last, after your hair, so the final water down your back is clean rather than carrying conditioner. Conditioner residue left sitting on your back is a common cause of back acne."},
   {id:'sh_face', l:"Cleanse face \u2014 last", slot:'facecleanser', always:"WHY LAST, and all three reasons are about what's above your face. (1) Shampoo, conditioner and body wash rinse DOWNWARD across your forehead and cheeks on the way to the drain \u2014 cleanse first and you spend the rest of the shower recoating your face in the exact residue you just removed, which is a real contributor to hairline and jaw breakouts. (2) By now several minutes of steam have softened the oil and grime, so the cleanser has less work to do. (3) Going last is what lets you drop the temperature for it \u2014 hot water strips facial skin far faster than body skin, and this is the only step where that's worth changing the dial for. Turn the heat down, step out of the direct stream, fingertips only."},
   {id:'sh_face_rinse', sub:1, l:"Rinse face, cool water"},
   {id:'cold_finish', l:"Cold finish", opt:1, timer:30, note:"Won't do anything for your skin. Closes out the shower and wakes you up."}
@@ -3619,7 +3622,9 @@ const PHASES = [
     "Where: two sprays, chest and base of the neck, about six inches out. Don't rub it in.",
     "Pick a cologne that pairs with your deodorant \u2014 the two sit inches apart under your shirt, so their scents should work together, not fight."
   ]},
-  {id:'footpowder', l:"Foot powder / antifungal", opt:1, note:"DO YOU NEED IT? Two different products and two different answers, and both are now symptom-triggered rather than assumed. PLAIN POWDER (talc, cornstarch, baking-soda types) is prevention, and the trigger is environmental: socks damp when you take them off, shoes that smell before the week is out, or feet that stay clammy. Long days in closed non-breathable shoes made that near-automatic; ordinary shoes and a normal day do not, so check the signals instead of running it by default. Training in the same pair daily is the case most likely to bring it back. ANTIFUNGAL POWDER (miconazole, tolnaftate, clotrimazole on the label) is treatment, and you only need it if you have symptoms: itching or burning between the toes, skin that's white and soggy or peeling in the webbing, flaking along the sides and sole, or nails going thick and yellow. Don't run an antifungal continuously as a preventative \u2014 use it while there's something to treat, keep going two weeks past when it looks better because that's when it comes back, and if a nail is involved see someone, because topical powder does not reach a nail bed. Either one goes on dry feet, between every toe, and a little into the shoe as well as onto the foot. If you're getting symptoms repeatedly, rotating two pairs of shoes so each dries a full day does more than the powder does."}
+  {id:'footpowder', l:"Foot powder / antifungal", opt:1, note:"DO YOU NEED IT? Two different products and two different answers, and both are now symptom-triggered rather than assumed. PLAIN POWDER (talc, cornstarch, baking-soda types) is prevention, and the trigger is environmental: socks damp when you take them off, shoes that smell before the week is out, or feet that stay clammy. Long days in closed non-breathable shoes made that near-automatic; ordinary shoes and a normal day do not, so check the signals instead of running it by default. Training in the same pair daily is the case most likely to bring it back. ANTIFUNGAL POWDER (miconazole, tolnaftate, clotrimazole on the label) is treatment, and you only need it if you have symptoms: itching or burning between the toes, skin that's white and soggy or peeling in the webbing, flaking along the sides and sole, or nails going thick and yellow. Don't run an antifungal continuously as a preventative \u2014 use it while there's something to treat, keep going two weeks past when it looks better because that's when it comes back, and if a nail is involved see someone, because topical powder does not reach a nail bed. Either one goes on dry feet, between every toe, and a little into the shoe as well as onto the foot. If you're getting symptoms repeatedly, rotating two pairs of shoes so each dries a full day does more than the powder does."},
+  {id:'underwear', l:"Underwear on", note:"Once the deodorant has had a minute to dry. The rest of your clothes come later, under Get dressed, with the shirt last."},
+  {id:'towel_hang', l:"Hang the towel spread out", note:"Open and flat over the bar or a door, not bunched on a hook. A bunched towel stays damp in the folds, smells within a few days and grows mildew; spread out, it dries in a few hours even in a steamy bathroom. This is also what makes the towel last until its scheduled wash."}
  ]},
  {name:"Hair styling",
   toggle:{key:'hairmode', def:'off', options:[
@@ -3627,14 +3632,10 @@ const PHASES = [
     {v:'off', l:'Not today', collapse:1}
   ]},
   steps:[
-  {id:'towel_hair', l:"Towel-dry hair to damp", opt:1, hideIf:'noStyling', note:"Not wet, not dry."},
-  {id:'leavein', l:"Leave-in / sea salt spray", opt:1, note:"For grip, if you're using one."},
-  {id:'styling', l:"Styling product", slot:'styling', hideIf:'noStyling', pin:"Shape it while it dries \u2014 hands off once it's dry."},
+  {id:'blowdry', l:"Blow-dry until bone dry", note:"Medium heat, not high, with the nozzle pointed down the hair shaft from root to tip so the cuticle lies flat instead of frizzing. Point it the way you want the hair to sit: push the front up and back while it dries and that shape is most of the style. Finish with a few seconds on the cool setting to set it. Dense hair takes a while; rough-dry the bulk first, then shape the last part."},
+  {id:'styling', l:"Style hair", slot:'styling', hideIf:'noStyling', pin:"Bone-dry hair, straight after the blow dryer. Pea-to-dime-sized amount, warmed between your palms until it's thin, worked in back to front."},
  ]},
  {name:"Grooming & dressing", steps:[
-  {id:'noseear', l:"Nose and ear hair", note:"TOOL: a rotary trimmer head (the rounded one on a multigroom) or blunt-tipped scissors. Never tweezers, never wax, never regular pointed scissors. Plucking a nose hair pulls the follicle open inside a warm damp space that drains toward your face, and nasal vestibulitis is a genuinely nasty infection for a hair you could have cut.\n\nNOSE: bright light and a mirror, head tilted back so you can see the nostril openings. You are only removing what is VISIBLE past the rim of the nostril \u2014 the rest of it filters everything you breathe and you want it there. Rest the trimmer head just inside the opening, no more than about a quarter inch, and rotate it slowly around the rim of each nostril for a few seconds. Do not push it up and do not chase a hair you can only see by opening your nostril with a finger; nobody else is doing that. Blow your nose afterward to clear the clippings.\n\nEARS \u2014 SAME ROTARY TRIMMER, not a shaver. A foil or rotary SHAVING head is built to sit flat against a broad surface like a cheek; an ear is nothing but curves and folds, so a shaver head can't make contact where the hair actually is, and pressing it there to try is how you nick the rim. The nose-and-ear attachment is a small guarded rotating cutter designed for exactly this and it's the same head you just used on your nose \u2014 wipe it between the two. Never a razor on an ear. Outer ear only \u2014 the rim, the folds, and the tuft that grows at the mouth of the canal. Nothing goes inside the canal, same rule as the drying step. Look at your ear from the side in the mirror, or take a photo of each side with your phone, because the hairs that show to other people are exactly the ones you can't see head-on. Run the trimmer over the visible tuft and along the outer rim where it catches light.\n\nCADENCE: ten seconds of checking daily in good light, an actual trim about weekly. It grows faster and coarser with age and it's the single most commonly missed thing on a face, because you stop seeing your own."},
-  {id:'brows', l:"Eyebrows", note:"There are exactly two safe zones and everything else is how brows get ruined.\n\nZONE 1 \u2014 BETWEEN. Find the line: hold something straight (a phone edge works) vertically along the outer edge of your nostril, running up to the inner corner of your eye. Your brow should begin at about that line. Anything growing INSIDE it \u2014 toward and across the bridge of your nose \u2014 is fair game. Anything outside it is brow and stays.\n\nZONE 2 \u2014 BELOW. Only hairs that are clearly separated from the brow: sitting on the eyelid or well beneath the bottom edge with visible bare skin between them and the brow itself. The test is the gap. If a hair is touching the underside of the brow or blends continuously into it, leave it \u2014 that edge is part of the shape, and thinning it is what makes brows read as done.\n\nNEVER THE TOP. The upper edge and the tail are what give a brow its thickness and its arch, they're the first thing anyone notices, and they take six to twelve weeks to come back. There is no version of this where you touch the top.\n\nHOW: tweezers, one hair at a time, pull in the direction it grows rather than straight out \u2014 against the grain snaps it at the skin and it's back in two days. Easiest right after a shower when the follicles are soft. Or use the trimmer's narrow detail head across the bridge if you'd rather not tweeze; you'll trade a cleaner result for stubble in a few days.\n\nTHE RULE THAT MATTERS: step back from the mirror before removing more. Up close every hair looks like a stray. At normal conversational distance almost none of them do, and over-plucking is the only failure mode here that you can't fix the same week."},
-  {id:'neck', l:"Neck strays", note:"Two different necklines, two different rules.\n\nTHE BACK (the barber's line). Fuzz grows in below it within a week or two. You can clean that up, and the single rule is DO NOT RAISE THE LINE \u2014 only remove hair below where the barber left it. Every time you tidy it slightly higher than last time, the line creeps up your neck, and after a month of that the haircut sits wrong and nobody can tell you why. Trimmer with no guard, held flat rather than dug in, working upward from the bottom and stopping short of the existing edge. Use your phone's camera or a second mirror; doing this blind is exactly how the line climbs. If you're on a four-week cut cycle, leaving it entirely and letting the barber reset it is a completely defensible choice and it's the one that never goes wrong.\n\nTHE FRONT (under the jaw). The neckline should sit roughly one to one and a half finger-widths above your Adam's apple, then curve upward in a shallow U to meet the back of your jaw just below each ear. Everything below that curve gets cleared. The two errors are setting it at the jawbone itself, which reads as a strip of beard floating on your chin, and letting it drift down the throat until it's neck hair with no line at all. Find the curve with your head level and looking straight ahead \u2014 tilting your chin up stretches the skin and you'll cut the line too high.\n\nSIDES: where the sideburn meets the jaw, keep it in line with the front edge of your ear. Check the two sides against each other straight-on before you finish, because they drift apart faster than you'd think."},
   {id:'eyedrops', l:"Eye drops", opt:1, note:"If the dry air is getting you."},
   {id:'dressed', l:"Get dressed", pin:"Shirt goes on last \u2014 once the deodorant has set and the cologne has dried down.", pinElse:{when:'noCologne', text:"Shirt goes on last, once the deodorant has set."}, note:"Everything except your shirt."},
   {id:'am_lips', l:"Lip balm", slot:'lipbalm', pin:"After the shirt is on, so pulling it over your head doesn't wipe the balm onto the collar."},
@@ -3657,7 +3658,7 @@ const PHASES = [
   {id:'pm_moist', l:"Moisturizer", slot:'moisturizer', warns:[
     {when:'retinoid', text:"If the adapalene is irritating you, moisturize BEFORE it as well as after. Buffering doesn't kill the effect — quitting does."}
   ]},
-  {id:'pm_lotion', l:"Body lotion", opt:1, hideIf:'noBodyLotion', note:"Shins and forearms first if you're only doing part of it \u2014 fewest oil glands, first to crack.", warns:[
+  {id:'pm_lotion', l:"Body lotion", opt:1, hideIf:'noBodyLotion', note:"Your main body lotion now (AmLactin): its lactic acid makes skin more sun-sensitive, so at night it works while you're out of the sun. Dry skin is fine; it may sting a little on chapped spots. Shins and forearms first if you're only doing part of it \u2014 fewest oil glands, first to crack.", warns:[
     {when:'exfoliant', text:"Your body wash is an exfoliating acid, so this stops being optional at night. An acid with no moisturizer behind it makes the dryness you were treating worse, not better."}
   ]},
   {id:'pm_floss', l:"Floss", slot:'floss', note:"If one thing survives a bad day, it's this."},
@@ -3904,6 +3905,15 @@ function migrateIds(s){
     if(!s.alert['r:hh_trash'])   s.alert['r:hh_trash']='18:00';
     if(!s.alert['r:hh_trashin']) s.alert['r:hh_trashin']='21:00';
     s.trashalert=1; changed=true;
+  }
+  /* 2026.12.12-c: Skyler moved body lotion to the night (AmLactin is an AHA, so night keeps the
+     sun sensitivity out of the day). Once per copy: the morning Body lotion is skipped for good,
+     the night one switched on and kept so it counts. Either row's skip button flips it back. */
+  if(!s.migLotionPM){
+    s.migLotionPM=1; s.off=Array.isArray(s.off)?s.off:[]; s.keep=s.keep||{};
+    const io=s.off.indexOf('pm_lotion'); if(io>-1) s.off.splice(io,1);
+    if(s.off.indexOf('am_lotion')===-1) s.off.push('am_lotion');
+    s.keep.pm_lotion=true; changed=true;
   }
   return changed;
 }
@@ -4406,7 +4416,7 @@ const EFFECTS={
   retinoid:'adds step {drydown} (10min dry-down) · makes {spf} mandatory · warns {shave_body}, {shave_face}, {pm_moist}',
   scented:'warns step {cologne} if cologne is on',
   fluorideRinse:'warns steps {am_rinse} and {pm_rinse}',
-  noStyling:'removes steps {towel_hair}, {styling}',
+  noStyling:'removes step {styling}',
   noCologne:'removes step {cologne}',
   noTreatment:'removes steps {drydown}, {treatment}',
   noBodyLotion:'removes steps {am_lotion}, {pm_lotion}',
@@ -6483,7 +6493,11 @@ function buildRows(){
       const meta=collapsed
         ? 'skipped today'
         : `${numOf(vis[0].id)}\u2013${numOf(vis[vis.length-1].id)} \u00b7 ${req} core`;
-      sec.innerHTML=`<div class="phead"><h2>${esc(phaseName(p))}</h2>${modeBtns(p)}<em>${meta}</em></div>`;
+      /* the shower's steps stay folded behind its Finish button until you ask to see them */
+      const shut=!!(p.bulk && !collapsed && !BULKOPEN[p.name]);
+      if(shut) sec.classList.add('bulkshut');
+      const bf=(p.bulk && !collapsed)?`<button class="bulkfold" type="button" data-bulkfold="${esc(p.name)}" aria-expanded="${!shut}" aria-label="${shut?'Show the shower steps':'Hide the shower steps'}">Steps</button>`:'';
+      sec.innerHTML=`<div class="phead"><h2>${esc(phaseName(p))}</h2>${modeBtns(p)}${bf}<em>${meta}</em></div>`;
       active.forEach(st=>{
         const d=stepData(st);
         const ss=st.sched?routineState(st):null;
@@ -7434,7 +7448,7 @@ list.addEventListener('keydown',e=>{
    ========================================================= */
 var DTS={edit:false};
 function dtBase(){ return {contacts:3, weigh:1, am_water:1, breakfast:15, shave_face:5, shave_body:4, bodywash:2,
-  bath_fill:5, bath_pre:1, am_patdry:3, towel_hair:2, styling:2, dressed:3, lunch:20, dinner:30, cleanse1:2, journal:5,
+  bath_fill:5, bath_pre:1, am_patdry:3, blowdry:5, styling:2, dressed:3, lunch:20, dinner:30, cleanse1:2, journal:5,
   noseear:2, brows:2, creatine:5, sh_temp:6, shampoo_rinse:0.5, cond_rinse:0.5, scrubber:0.5,
   body_rinse:0.5, sh_face_rinse:0.5, plug_mouse:0.5, cleanse2:0.5}; }
 /* Late means two minutes past a target, everywhere: the chips, the shower button, Up Next. */
@@ -7615,6 +7629,37 @@ function bulkChip(ph){
   return `<span class="bulkt${e.done?' was':(e.late?' late':'')}"${(e.done||e.proj)?'':` data-at="${e.at}"`} title="${esc(title)}">`+
     (e.done?'done ':'by ')+esc(fmtClock(e.at))+`</span>`;
 }
+/* THE SHOWER IS ONE STEP (2026.12.11-z). You cannot tick a phone in the shower, so Up Next, the
+   Coming up list, the iPhone widget, the Shortcut and the nudge all treat the shower as one step:
+   one done-by time (bulkEta: the shower steps added up), one Done that finishes the lot. The
+   steps stay on the board as a checklist, without a done-by chip each. */
+/* Shower sections you unfolded this session (they start folded again on the next open). */
+const BULKOPEN={};
+document.addEventListener('click',e=>{
+  const b=e.target.closest && e.target.closest('[data-bulkfold]'); if(!b) return;
+  e.stopPropagation(); e.preventDefault();
+  const name=b.dataset.bulkfold, open=!BULKOPEN[name];
+  if(open) BULKOPEN[name]=1; else delete BULKOPEN[name];
+  const sec=b.closest('section.phase'); if(sec) sec.classList.toggle('bulkshut',!open);
+  b.setAttribute('aria-expanded',String(open)); b.setAttribute('aria-label',open?'Hide the shower steps':'Show the shower steps');
+},true);
+function bulkPhaseOf(r){
+  if(!r || !r.dataset) return null;
+  const id=r.dataset.n;
+  return PHASES.find(p=>p.bulk && renderedSteps(p).some(st=>st.id===id))||null;
+}
+/* Open shower steps the one Done would tick (what bulkPhase ticks, minus the done ones). */
+function bulkOpenIds(ph){ return bulkTargets(ph).map(st=>st.id).filter(id=>S.checked.indexOf(id)===-1); }
+/* Rows grouped so each bulk block (the shower) is one unit; every other row is its own. */
+function upUnits(rows){
+  const out=[]; let last=null;
+  rows.forEach(r=>{
+    const ph=bulkPhaseOf(r);
+    if(ph && last && last.ph===ph){ last.rows.push(r); return; }
+    last={r:r, ph:ph, rows:[r]}; out.push(last);
+  });
+  return out;
+}
 /* Ticks from the shower button are stamped with the time but not learned from (dtStamp would
    credit the first step in the block with the whole shower, since every step lands at the same
    instant). Stamping means the chips show when you finished, and the step after the shower
@@ -7750,7 +7795,9 @@ function paintTimes(){
   });
   const stamped=(S.tickAt && S.tickAt.d===today()) ? S.tickAt.m : {};
   const guessed=(S.tickEst && S.tickEst.d===today()) ? S.tickEst.m : {};
+  const bulkIds={}; PHASES.forEach(ph=>{ if(ph.bulk) renderedSteps(ph).forEach(st=>{ bulkIds[st.id]=1; }); });
   p.rows.forEach(o=>{
+    if(bulkIds[o.id]) return;   /* the shower has one timer, on its Finish button */
     const isDone=o.r.classList.contains('done'), due=o.due!=null?o.due:o.at, at=(isDone && stamped[o.id]) ? stamped[o.id] : due;
     const body=o.r.querySelector('.body'), lab=o.r.querySelector('.label'); if(!body || !lab) return;
     let meta=body.querySelector(':scope > .meta');
@@ -7823,6 +7870,8 @@ function paintUpNext(){
   unshut(box);
   r.classList.add('cur');
   const key=r.dataset.n;
+  const shPh=bulkPhaseOf(r);
+  if(shPh){ upShowerCard(box,r,shPh); return; }
   const lab=r.querySelector('.label').cloneNode(true);
   lab.querySelectorAll('button, .tag, .late').forEach(x=>x.remove());
   const pin=(r.querySelector('.pinnote')||{}).textContent||'';
@@ -7868,6 +7917,32 @@ function paintUpNext(){
   }
   UPKEY=key; syncUpTimer();
 }
+/* Up Next while the shower is on top: the whole shower as one step, one timer, one Done. */
+function upShowerCard(box,r,ph){
+  const key=r.dataset.n, ids=bulkOpenIds(ph);
+  let e=null; try{ e=bulkEta(ph); }catch(err){}
+  let when='', late=false;
+  if(e && !e.done){
+    if(e.proj) when=`<div class="unwhen">${esc(dtPace(e.at).s)}</div>`;
+    else { const pc=dtStepPace(e.at); late=pc.late; when=`<div class="unwhen${pc.late?' late':''}" data-at="${e.at}">${esc(pc.s)}</div>`; }
+  }
+  const name=bulkLabel(ph);
+  const html=`<div class="unhead"><span class="uneye">UP NEXT</span><span class="unph">${esc(phaseName(ph))}</span></div>`+
+    `<div class="unlabel">${esc(name)}</div>`+when+
+    `<div class="unpin">${ids.length} step${ids.length===1?'':'s'}${e?', about '+esc(dtSpan(e.mins))+' in all':''}. One timer for the whole ${esc(name.toLowerCase())}: tap Done when you are out.</div>`+
+    `<div class="unbtns"><button class="undone" type="button" data-upbulk="${esc(ph.name)}">Done</button>`+
+      (late?`<button class="unlt" type="button" data-upbulkat="${esc(ph.name)}" aria-label="Did it earlier: file it at its done-by time">Did it<br>earlier</button>`:'')+
+    `</div>`;
+  const changed=key!==UPKEY;
+  const oldQ=(changed && paint.ready)?upqRects():null;
+  if(changed || box.dataset.h!==html){ box.innerHTML=html; box.dataset.h=html; }
+  box.hidden=false;
+  const slid=paintUpQueue(r,changed,oldQ);
+  if(changed && paint.ready && !slid){
+    UPFLIP=!UPFLIP; box.classList.remove('in','inB'); void box.offsetWidth; box.classList.add(UPFLIP?'inB':'in');
+  }
+  UPKEY=key;
+}
 /* COMING UP. The next few steps after the one on the tile, smaller and fading
    out as they go. When the tile moves on to what was first in this list, that
    step scrolls up into the tile's spot instead of the tile just changing. */
@@ -7888,11 +7963,14 @@ function paintUpQueue(cur,changed,oldQ){
   const q=document.getElementById('upq'); if(!q) return false;
   const rows=dailyRows().filter(x=>!x.classList.contains('done') && !x.classList.contains('later') && !x.closest('.phase.folded'));
   const at=rows.indexOf(cur);
-  const next=at<0?[]:rows.slice(at+1,at+1+UPQ_N);
+  /* the shower counts as one line, and the rest of it is not "next" while it is on the tile */
+  const units=at<0?[]:upUnits(rows.slice(at));
+  const next=units.slice(1,1+UPQ_N);
   if(!next.length){ q.hidden=true; q.innerHTML=''; q.dataset.h=''; return false; }
-  const html=next.map((x,i)=>`<div class="upqi q${i}" data-id="${esc(x.dataset.n)}">`+
-    `<span class="upqn">${esc((x.querySelector('.num')||{}).textContent||'')}</span>`+
-    `<span class="upql">${esc(upLabel(x))}</span></div>`).join('');
+  const html=next.map((u,i)=>{ const x=u.r;
+    return `<div class="upqi q${i}" data-id="${esc(x.dataset.n)}">`+
+    `<span class="upqn">${u.ph?'':esc((x.querySelector('.num')||{}).textContent||'')}</span>`+
+    `<span class="upql">${esc(u.ph?bulkLabel(u.ph):upLabel(x))}</span></div>`; }).join('');
   if(!changed && q.dataset.h===html){ q.hidden=false; return false; }
   q.innerHTML=html; q.dataset.h=html; q.hidden=false;
   if(!oldQ) return false;
@@ -7984,6 +8062,14 @@ document.getElementById('upnext').addEventListener('click',e=>{
   const r=UPKEY&&document.querySelector('.step[data-n="'+cssEsc(UPKEY)+'"]'); if(!r) return;
   if(e.target.closest('[data-updone]')){ toggle(r); return; }
   if(e.target.closest('[data-uplater]')){ openLater(r.dataset.n); return; }
+  const ube=e.target.closest('[data-upbulkat]');
+  if(ube){ const ph=PHASES.find(x=>x.name===ube.dataset.upbulkat); if(!ph) return;
+    const ids=bulkOpenIds(ph); if(!ids.length) return;
+    let t=null; try{ t=dtAtDefault(ids); }catch(err){}
+    if(t==null){ openDoneAt(ids); return; }
+    dtDoneAt(ids,t,{est:true,quiet:true});
+    toast(bulkLabel(ph)+' filed at ~'+fmtClock(t)+', its done-by time',()=>openDoneAt(ids),'Pick time',6000);
+    return; }
   const ub=e.target.closest('[data-upbulk]');
   if(ub){ const ph=PHASES.find(x=>x.name===ub.dataset.upbulk); if(ph){ JUST={k:r.dataset.n,t:Date.now()}; bulkPhase(ph); } return; }
   if(e.target.closest('[data-upnt]')){
@@ -11006,7 +11092,7 @@ function inboxSync(){
 }
 /* TICK NEXT STEP. Ticks from the iPhone Shortcut wait on the sync Worker under /ticks, each with
    the moment you tapped. They are filed here at exactly that time, as real ticks: they count
-   toward your pace and are never marked as guesses. A bundle tick (Wake-up, Touch-up) is spread
+   toward your pace and are never marked as guesses. A bundle tick (Touch-up) is spread
    back from it the same way a tap here would. Anything from another day, or already ticked here,
    is dropped. While Protocol is open it looks every minute, so a Back Tap shows up here too. */
 let tkBusy=false;
@@ -15923,8 +16009,22 @@ setInterval(snapTake,3600e3);
    Sep 6 and Sep 15, on days the evidence does not show. xx says that plainly
    rather than presenting a guess as a date. The letter on 09.15-a is order
    only; whether other builds preceded it that day is also not recorded. */
+const CHANGELOG_SHOWERCSS=(()=>{ try{ const st=document.createElement('style'); st.id='bulkfold-css';
+  st.textContent='.phase.bulkshut .pin>.step,.phase.bulkshut .pin>.pinnote{display:none!important}'+
+    '.bulkfold{white-space:nowrap;flex:none;margin-left:auto;margin-right:6px;padding:3px 10px;min-height:30px;border-radius:999px;border:1px solid rgba(255,255,255,.16);'+
+    'background:rgba(255,255,255,.06);color:inherit;font:inherit;font-size:12.5px;opacity:.85;cursor:pointer}'+
+    '.bulkfold::after{content:"";display:inline-block;width:6px;height:6px;margin-left:7px;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:translateY(-2px) rotate(45deg);transition:transform .2s}'+
+    '.bulkfold[aria-expanded="true"]::after{transform:translateY(1px) rotate(-135deg)}'+
+    '.bulkfold:active{transform:scale(.97)}.phase.complete .bulkfold{display:none}'+
+    '@media (pointer:coarse){.bulkfold{min-height:36px}}';
+  document.head.appendChild(st); }catch(e){} return 1; })();
 const CHANGELOG=[
-  {v:'2026.12.12-d', note:"LIP BALM AFTER THE SHIRT. In Grooming & dressing, Lip balm now comes after Get dressed, right before Mirror check, so pulling your shirt over your head no longer wipes it onto the collar. Mirror check also reminds you to look at your hair on days you style it."},
+  {v:'2026.12.12-f', note:"LIP BALM AFTER THE SHIRT. In Grooming & dressing, Lip balm now comes after Get dressed, right before Mirror check, so pulling your shirt over your head no longer wipes it onto the collar. Mirror check also reminds you to look at your hair on days you style it."},
+  {v:'2026.12.12-e', note:"BODY LOTION AT NIGHT. AmLactin moved from the morning to End of day: the morning Body lotion is now skipped and the night one is on and counts toward your day. Lactic acid makes skin more sun-sensitive, so night is the better time for it. Either row's skip button flips it back. Also new after the shower: Underwear on (once the deodorant is dry) and Hang the towel spread out, so it dries instead of mildewing. Hair styling is now two steps for the days you switch it to Styling: Blow-dry until bone dry, then Style hair on dry hair (the old towel-dry-to-damp and leave-in steps are gone)."},
+  {v:'2026.12.12-d', note:"THE SHOWER IN YOUR REAL ORDER. Wash body (and the scrubber) now sits in the conditioner wait, where you actually do it, alongside the touch-up shave on its days. Then Rinse hair, head back, and Rinse body last, so the final water down your back is clean instead of carrying conditioner. Face is still last."},
+  {v:'2026.12.12-c', note:"MORNING TIDY-UP. Socks on is now Sandals on: a sole keeps the kitchen floor off your feet better than a sock, and sandals come off in a second for the shower. Nose and ear hair, Eyebrows and Neck strays moved up to just after Trim face, before the shower, so the clippings rinse off, and they now come up on Sundays only instead of every day. Weigh in's note says to weigh after the bathroom, so the morning numbers compare."},
+  {v:'2026.12.12-b', note:"THE SHOWER IS ONE STEP. You can't tick a phone in the shower, so the shower now has one timer instead of one per step. When it comes up, Up Next shows Shower with a single done-by time (the shower steps added up) and one Done that finishes the lot; Did it earlier files it at that time if you forgot. Coming up, the iPhone widget, the Tick next step Shortcut and the overdue nudge all show it as one Shower line, and tapping it ticks every shower step. On the board the shower section now stays folded down to its Finish button; the Steps button opens the checklist (without a time chip on each step) until you close the app. Worker update (deploys from main)."},
+  {v:'2026.12.12-a', note:"WAKE-UP STEPS TICK ONE AT A TIME. Contacts, Weigh in, Socks on and Water are no longer a bundle. Ticking Contacts used to tick all four with guessed times; now each one is its own step, ticked when you finish it, in the app, from the Tick next step Shortcut and on the widget. Touch-up (nose and ears, brows, neck) is still a bundle."},
   {v:'2026.12.11-z', note:"TIDIER SETTINGS, IN THE AURORA LOOK. Settings now wears the same glass and sky colours as Today, and is three short groups: Every day (Review, Grades, Pre-med hours, Streak & history), Your routine (Show optional steps, Full schedule, Reminders, Products) and Setup, which folds away (Sync, School feeds, Overdue nudges, Shortcuts & widget, Phone timers, Day ends at). If sync breaks, a red card says so at the top of Settings. Page by page: Review splits what went late this fortnight from the long tail and has a Done on every row (with Undo). Grades opens on a strip with every course’s letter. Pre-med hours puts Log time first and each category on one line with a + for quick amounts. Full schedule shows the week as a readable day list on a phone and opens on what is due. Products are one line each until tapped; Product guide and Monthly cost are tabs inside Products, the guide opens one product at a time and Cost leads with your monthly total. Sync folds the URL, secret and repair buttons away once it works. Canvas and Learning Suite share one School feeds page. The Shortcut recipes are one card each with the widget first, with Copy widget script on the widget card; the timer recipe sits with Phone timers. About & backup puts the backup buttons first, and Reset today (now with Undo) and Reset schedules move into Start over. Nothing was removed, and sync works the same."},
   {v:'2026.12.11-y', note:"NOTHING DUE HIDES OFF THE DATE LIST. Every repeating extra now sits on Lists \u203a By date on its day by default. Before, only the ones you had tapped plan on showed there, and the rest (sheets, towel, pillowcase, desk wipe, AirPods, flashcards, week review\u2026) lived only in the board's Extras, so they went unseen. For the first week each one that came over this way wears a small new here tag. Swipe left \u203a Hide (or tap planned on the board row) to take one off for good. Scheduled steps still opt in with plan, and Someday ideas still never get a day until you give them one. EACH DAY READS OPEN WORK FIRST: done rows fold into one \u2713 N done line at the bottom of their day instead of sitting on top struck through (a row you just ticked stays put until the list next redraws), and on days after today the repeating chores fold into one Chores line so coursework and one-offs read first. Today and Late never fold chores. Tap a fold to open it; it remembers. Course filters count inside the folds."},
   {v:'2026.12.11-w', note:"WIDGET TAPS TICK ONE STEP. Tapping Contacts on the iPhone widget used to tick the whole Wake-up bundle (Contacts, Weigh in, Socks on, Water), with estimated times for all but the last. Now a widget tap ticks only the step you tapped, at the time you tapped it. The bundle still works in the app and from the Tick next step Shortcut. Also on the widget: once a step is past due it says late instead of running a timer that counts up, it asks iOS to redraw right when the step on top falls due, and a step you tapped stays hidden even if the widget redraws from an older copy. Worker update; Copy widget script again for the widget part."},
@@ -17169,8 +17269,9 @@ function foPaint(){
    ~7:42, and never feeds the pace report, on either side of the gap.
    ========================================================= */
 var DTQUIET=false;
+/* Wake-up (Contacts, Weigh in, Socks on, Water) was a bundle until 2026.12.11-z; Skyler wants
+   those four ticked one at a time like any other step. */
 var DT_BUNDLES=[
-  {name:'Wake-up', ids:['contacts','weigh','socks','am_water']},
   {name:'Touch-up', ids:['noseear','brows','neck']}
 ];
 var DT_BURST_MS=15000;
@@ -17469,6 +17570,9 @@ function nudgeCfg(){
 function nudgeNow(){
   const c=nudgeCfg(); if(!c.on) return null;
   const r=upNextRow(); if(!r) return null;
+  const sh=bulkPhaseOf(r);
+  if(sh){ const e=bulkEta(sh); if(!e || e.done || e.proj) return null;
+    return {id:r.dataset.n, l:bulkLabel(sh), due:Math.round(e.at), at:fmtClock(e.at), grace:c.grace, again:c.again}; }
   const p=dtPlan(); const o=p&&p.rows.find(x=>x.r===r);
   if(!o || o.proj || o.due==null) return null;
   return {id:r.dataset.n, l:rowLabel(r).replace(/\s+/g,' ').trim().slice(0,80), due:Math.round(o.due),
@@ -17625,14 +17729,14 @@ function widgetNow(){
   const num=((r.querySelector('.num')||{}).textContent||'').trim();
   let o=null; try{ const p=dtPlan(); o=p&&p.rows.find(x=>x.r===r); }catch(e){}
   const i=rows.indexOf(r);
-  const then=rows.slice(i+1).filter(x=>!x.classList.contains('done') && !x.classList.contains('later'))
-    .slice(0,2).map(x=>upLabel(x).slice(0,40));
-  return Object.assign(base,{id:r.dataset.n, l:upLabel(r).slice(0,80), num:num.slice(0,6),
+  const q=widgetQueue(rows,i), top=q[0]||{};
+  const then=q.slice(1,3).map(x=>String(x.l).slice(0,40));
+  return Object.assign(base,{id:r.dataset.n, l:String(top.l||upLabel(r)).slice(0,80), num:top.ids?'':num.slice(0,6),
     ph:ph?ph.textContent.replace(/\s+/g,' ').trim().slice(0,40):'',
-    due:(o && !o.proj && o.due!=null)?Math.round(o.due):null,
+    due:top.ids?(top.proj?null:top.due):(o && !o.proj && o.due!=null)?Math.round(o.due):null,
     proj:!!(o && o.proj), note:(o && o.proj)?dtPace(o.at).s:'', then:then,
     tz:(()=>{ try{ return Intl.DateTimeFormat().resolvedOptions().timeZone||''; }catch(e){ return ''; } })(),
-    q:widgetQueue(rows,i)});
+    q:q});
 }
 /* THE IPHONE WIDGET'S STAT LINE (2026.12.11-u): the block you are in with its done count, pace,
    streak, extras and school, so the medium widget can show the day around the step on top. The
@@ -17657,8 +17761,17 @@ function widgetMore(rows,r){
 function widgetQueue(rows,i){
   let p=null; try{ p=dtPlan(); }catch(e){}
   const plan=new Map(); if(p) p.rows.forEach(o=>plan.set(o.r,o));
-  return rows.slice(i).filter(x=>!x.classList.contains('done') && !x.classList.contains('later') && !x.closest('.phase.folded'))
-    .slice(0,12).map(x=>{
+  const open=rows.slice(i).filter(x=>!x.classList.contains('done') && !x.classList.contains('later') && !x.closest('.phase.folded'));
+  return upUnits(open).slice(0,12).map(u=>{
+      const x=u.r;
+      /* the shower is one entry: its label, its total minutes, its one done-by, and every step it ticks */
+      if(u.ph){
+        let e=null; try{ e=bulkEta(u.ph); }catch(err){}
+        const ids=bulkOpenIds(u.ph); if(ids.indexOf(x.dataset.n)===-1) ids.unshift(x.dataset.n);
+        const sec=x.closest('section'), h=sec&&sec.querySelector('.phead h2');
+        return {id:x.dataset.n, l:bulkLabel(u.ph), num:'', ph:h?h.textContent.replace(/\s+/g,' ').trim().slice(0,30):'',
+          m:e?Math.round(e.mins*10)/10:u.rows.length, b:0, due:(e && !e.done)?Math.round(e.at):null, proj:!!(!e || e.proj), ids:ids};
+      }
       const o=plan.get(x), sec=x.closest('section'), h=sec&&sec.querySelector('.phead h2');
       let b=0; try{ b=dtBlockOf(x); }catch(e){}
       let bun=null; try{ const g=typeof dtBundleOf==='function'&&dtBundleOf(x.dataset.n); bun=g?g.name:null; }catch(e){}
@@ -17667,7 +17780,7 @@ function widgetQueue(rows,i){
         due:(o && o.due!=null)?Math.round(o.due):null, proj:!!(!o || o.proj)};
       if(bun) it.bun=bun;
       return it;
-    });
+  });
 }
 const WIDGET_OK=('serviceWorker' in navigator) && /Windows/.test(navigator.userAgent);
 let widgetLast='';
