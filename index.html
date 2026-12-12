@@ -16019,6 +16019,7 @@ const CHANGELOG_SHOWERCSS=(()=>{ try{ const st=document.createElement('style'); 
     '@media (pointer:coarse){.bulkfold{min-height:36px}}';
   document.head.appendChild(st); }catch(e){} return 1; })();
 const CHANGELOG=[
+  {v:'2026.12.12-r', note:"LISTS IN THE AURORA LOOK. Lists was the last screen still on the old solid dark rows. Each day's rows now sit together on one glass card over the sky, and By list's cards, the By date / By list switch, the filter chips and Add a task are glass too. Swiping a row still shows Pin and Hide the same way: the row turns solid while it slides, like on Today."},
   {v:'2026.12.12-f', note:"LIP BALM AFTER THE SHIRT. In Grooming & dressing, Lip balm now comes after Get dressed, right before Mirror check, so pulling your shirt over your head no longer wipes it onto the collar. Mirror check also reminds you to look at your hair on days you style it."},
   {v:'2026.12.12-e', note:"BODY LOTION AT NIGHT. AmLactin moved from the morning to End of day: the morning Body lotion is now skipped and the night one is on and counts toward your day. Lactic acid makes skin more sun-sensitive, so night is the better time for it. Either row's skip button flips it back. Also new after the shower: Underwear on (once the deodorant is dry) and Hang the towel spread out, so it dries instead of mildewing. Hair styling is now two steps for the days you switch it to Styling: Blow-dry until bone dry, then Style hair on dry hair (the old towel-dry-to-damp and leave-in steps are gone)."},
   {v:'2026.12.12-d', note:"THE SHOWER IN YOUR REAL ORDER. Wash body (and the scrubber) now sits in the conditioner wait, where you actually do it, alongside the touch-up shave on its days. Then Rinse hair, head back, and Rinse body last, so the final water down your back is clean instead of carrying conditioner. Face is still last."},
@@ -18130,6 +18131,31 @@ function eodPaint(){
 #setwrap .abreset{margin-top:18px;}
 #setwrap .abreset .footbtns{padding:0 14px 14px;}
 @media (prefers-reduced-motion:reduce){ #setwrap .setfold .setfoldrow .setchev{transition:none;} }
+</style>
+<style id="lists-aurora-css">
+/* ============================================================
+   LISTS IN THE AURORA LOOK (2026.12.12-r). Today, Settings and the sheets
+   wear the glass and sky colours; the Lists view was still the old solid
+   dark rows and controls. Each day's rows now sit together on one glass card
+   over the sky, and the view switch, filter chips and Add a task are glass.
+   Rows are see-through, so while one is being swiped (or peeks, or is
+   dragged) it goes solid, exactly like Today's rows, or the swipe buttons
+   behind it would show through. Delete this block and Lists goes back.
+   ============================================================ */
+#view-lists .lseg,#view-lists .lfchip:not(.on),#view-lists .ladd.dtaskadd:not(.inday){
+  background:var(--glass);border:1px solid var(--glass-line);box-shadow:inset 0 1px 0 rgba(255,255,255,.14);}
+#view-lists .lvbtn[aria-pressed="true"]{background:rgba(255,255,255,.16);color:#fff;}
+#view-lists .dsec .drows{background:var(--glass);border:1px solid var(--glass-line);border-radius:20px;
+  box-shadow:var(--glass-shadow);padding:0;overflow:hidden;}
+#view-lists .dsec .drows .dfg{padding-left:12px;padding-right:12px;}
+#view-lists .dsec .drows:empty{display:none;}
+#view-lists .dfg{background:transparent;}
+#view-lists .llist{background:var(--glass);border:1px solid var(--glass-line);border-radius:20px;box-shadow:var(--glass-shadow);}
+#view-lists .llist .drow .dfg{background:transparent;}
+#view-lists .llist .drow.swiping .dfg,#view-lists .llist .drow.swopen .dfg,#view-lists .llist .drow.peek .dfg,#view-lists .llist .drow.dragging .dfg{background:var(--solid);}
+#view-lists .newlist input,#view-lists .llist input{background:rgba(0,0,0,.24);border:1px solid rgba(255,255,255,.14);}
+#view-lists .drow.swiping .dfg,#view-lists .drow.swopen .dfg,#view-lists .drow.peek .dfg,#view-lists .drow.dragging .dfg{background:var(--solid);}
+#view-lists .drow+.drow .dfg{border-top-color:rgba(255,255,255,.08);}
 </style>
 </body>
 </html>
