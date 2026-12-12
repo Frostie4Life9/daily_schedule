@@ -2,7 +2,21 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta id="vp" name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<script>
+/* NO ZOOM-IN WHEN TYPING ON IPHONE. iOS zooms the whole page in whenever a
+   field with text smaller than 16px gets focus (Add a task, Reminders, the
+   Cost inputs...) and leaves it zoomed after the keyboard goes away. A
+   maximum-scale stops that jump. Since iOS 10, Safari and Home Screen apps
+   ignore it for your own pinch, so pinch-to-zoom still works. Only on iPhone
+   and iPad: elsewhere maximum-scale would block pinch zoom, and nothing there
+   auto-zooms anyway. */
+(function(){
+  var ua=navigator.userAgent||'', ios=/iP(hone|od|ad)/.test(ua)||(/Macintosh/.test(ua)&&navigator.maxTouchPoints>1);
+  var m=document.getElementById('vp');
+  if(ios&&m) m.setAttribute('content','width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover');
+})();
+</script>
 <meta name="theme-color" content="#0E0F12">
 <meta name="color-scheme" content="dark">
 <title>Daily Protocol</title>
@@ -16019,6 +16033,7 @@ const CHANGELOG_SHOWERCSS=(()=>{ try{ const st=document.createElement('style'); 
     '@media (pointer:coarse){.bulkfold{min-height:36px}}';
   document.head.appendChild(st); }catch(e){} return 1; })();
 const CHANGELOG=[
+  {v:'2026.12.12-o', note:"NO MORE ZOOM-IN WHEN YOU TYPE. On iPhone, tapping into Add a task, a Reminders time, the Cost boxes or most other fields made Safari zoom the whole page in, and it stayed zoomed after the keyboard closed. Protocol now tells iPhone not to do that jump. Pinching to zoom still works whenever you want it."},
   {v:'2026.12.12-f', note:"LIP BALM AFTER THE SHIRT. In Grooming & dressing, Lip balm now comes after Get dressed, right before Mirror check, so pulling your shirt over your head no longer wipes it onto the collar. Mirror check also reminds you to look at your hair on days you style it."},
   {v:'2026.12.12-e', note:"BODY LOTION AT NIGHT. AmLactin moved from the morning to End of day: the morning Body lotion is now skipped and the night one is on and counts toward your day. Lactic acid makes skin more sun-sensitive, so night is the better time for it. Either row's skip button flips it back. Also new after the shower: Underwear on (once the deodorant is dry) and Hang the towel spread out, so it dries instead of mildewing. Hair styling is now two steps for the days you switch it to Styling: Blow-dry until bone dry, then Style hair on dry hair (the old towel-dry-to-damp and leave-in steps are gone)."},
   {v:'2026.12.12-d', note:"THE SHOWER IN YOUR REAL ORDER. Wash body (and the scrubber) now sits in the conditioner wait, where you actually do it, alongside the touch-up shave on its days. Then Rinse hair, head back, and Rinse body last, so the final water down your back is clean instead of carrying conditioner. Face is still last."},
