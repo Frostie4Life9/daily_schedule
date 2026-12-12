@@ -3489,7 +3489,7 @@ const SLOTS = [
    {id:'apUnscented', name:'Antiperspirant (aluminum), unscented', note:"Bone-dry skin, thin layer. Works best applied at night — the salts need still, dry glands to plug."}
  ]},
  {id:'styling', label:'Hair styling product', classes:[
-   {id:'cream', name:'Cream / fiber', note:"Emulsify between your palms first so it doesn't land in one clump. Into damp hair, fingers through."},
+   {id:'cream', name:'Cream / fiber', note:"Emulsify between your palms first so it doesn't land in one clump. Dry hair gives more grip and a matte, textured finish; damp hair a softer hold. Fingers through."},
    {id:'pomade', name:'Pomade / wax', note:"Warm it between your palms until it goes clear. Damp hair, back to front. Less than you think."},
    {id:'clay', name:'Clay / paste', note:"Emulsify hard — clay clumps if you don't. Nearly-dry hair, not wet. It grabs on contact, so place it right the first time."},
    {id:'spray', name:'Spray / powder', note:"Roots, from a distance, then work it in with fingers."},
@@ -3622,7 +3622,9 @@ const PHASES = [
     "Where: two sprays, chest and base of the neck, about six inches out. Don't rub it in.",
     "Pick a cologne that pairs with your deodorant \u2014 the two sit inches apart under your shirt, so their scents should work together, not fight."
   ]},
-  {id:'footpowder', l:"Foot powder / antifungal", opt:1, note:"DO YOU NEED IT? Two different products and two different answers, and both are now symptom-triggered rather than assumed. PLAIN POWDER (talc, cornstarch, baking-soda types) is prevention, and the trigger is environmental: socks damp when you take them off, shoes that smell before the week is out, or feet that stay clammy. Long days in closed non-breathable shoes made that near-automatic; ordinary shoes and a normal day do not, so check the signals instead of running it by default. Training in the same pair daily is the case most likely to bring it back. ANTIFUNGAL POWDER (miconazole, tolnaftate, clotrimazole on the label) is treatment, and you only need it if you have symptoms: itching or burning between the toes, skin that's white and soggy or peeling in the webbing, flaking along the sides and sole, or nails going thick and yellow. Don't run an antifungal continuously as a preventative \u2014 use it while there's something to treat, keep going two weeks past when it looks better because that's when it comes back, and if a nail is involved see someone, because topical powder does not reach a nail bed. Either one goes on dry feet, between every toe, and a little into the shoe as well as onto the foot. If you're getting symptoms repeatedly, rotating two pairs of shoes so each dries a full day does more than the powder does."}
+  {id:'footpowder', l:"Foot powder / antifungal", opt:1, note:"DO YOU NEED IT? Two different products and two different answers, and both are now symptom-triggered rather than assumed. PLAIN POWDER (talc, cornstarch, baking-soda types) is prevention, and the trigger is environmental: socks damp when you take them off, shoes that smell before the week is out, or feet that stay clammy. Long days in closed non-breathable shoes made that near-automatic; ordinary shoes and a normal day do not, so check the signals instead of running it by default. Training in the same pair daily is the case most likely to bring it back. ANTIFUNGAL POWDER (miconazole, tolnaftate, clotrimazole on the label) is treatment, and you only need it if you have symptoms: itching or burning between the toes, skin that's white and soggy or peeling in the webbing, flaking along the sides and sole, or nails going thick and yellow. Don't run an antifungal continuously as a preventative \u2014 use it while there's something to treat, keep going two weeks past when it looks better because that's when it comes back, and if a nail is involved see someone, because topical powder does not reach a nail bed. Either one goes on dry feet, between every toe, and a little into the shoe as well as onto the foot. If you're getting symptoms repeatedly, rotating two pairs of shoes so each dries a full day does more than the powder does."},
+  {id:'underwear', l:"Underwear on", note:"Once the deodorant has had a minute to dry. The rest of your clothes come later, under Get dressed, with the shirt last."},
+  {id:'towel_hang', l:"Hang the towel spread out", note:"Open and flat over the bar or a door, not bunched on a hook. A bunched towel stays damp in the folds, smells within a few days and grows mildew; spread out, it dries in a few hours even in a steamy bathroom. This is also what makes the towel last until its scheduled wash."}
  ]},
  {name:"Hair styling",
   toggle:{key:'hairmode', def:'off', options:[
@@ -3630,14 +3632,13 @@ const PHASES = [
     {v:'off', l:'Not today', collapse:1}
   ]},
   steps:[
-  {id:'towel_hair', l:"Towel-dry hair to damp", opt:1, hideIf:'noStyling', note:"Not wet, not dry."},
-  {id:'leavein', l:"Leave-in / sea salt spray", opt:1, note:"For grip, if you're using one."},
-  {id:'styling', l:"Styling product", slot:'styling', hideIf:'noStyling', pin:"Shape it while it dries \u2014 hands off once it's dry."},
+  {id:'blowdry', l:"Blow-dry until bone dry", note:"Medium heat, not high, with the nozzle pointed down the hair shaft from root to tip so the cuticle lies flat instead of frizzing. Point it the way you want the hair to sit: push the front up and back while it dries and that shape is most of the style. Finish with a few seconds on the cool setting to set it. Dense hair takes a while; rough-dry the bulk first, then shape the last part."},
+  {id:'styling', l:"Style hair", slot:'styling', hideIf:'noStyling', pin:"Bone-dry hair, straight after the blow dryer. Pea-to-dime-sized amount, warmed between your palms until it's thin, worked in back to front."},
  ]},
  {name:"Grooming & dressing", steps:[
   {id:'am_lips', l:"Lip balm", slot:'lipbalm'},
   {id:'eyedrops', l:"Eye drops", opt:1, note:"If the dry air is getting you."},
-  {id:'dressed', l:"Get dressed", pin:"Shirt goes on last \u2014 once the deodorant has set and the cologne has dried down.", pinElse:{when:'noCologne', text:"Shirt goes on last, once the deodorant has set."}, note:"Everything except your shirt."},
+  {id:'dressed', l:"Get dressed", pin:"Shirt goes on last \u2014 once the deodorant has set and the cologne has dried down.", pinElse:{when:'noCologne', text:"Shirt goes on last, once the deodorant has set."}, note:"Everything except your shirt (underwear is already on, after the shower)."},
   {id:'mirror', l:"Mirror check", note:"Collar, teeth, fly."}
  ]},
  {name:"Through the day", steps:[
@@ -3657,7 +3658,7 @@ const PHASES = [
   {id:'pm_moist', l:"Moisturizer", slot:'moisturizer', warns:[
     {when:'retinoid', text:"If the adapalene is irritating you, moisturize BEFORE it as well as after. Buffering doesn't kill the effect — quitting does."}
   ]},
-  {id:'pm_lotion', l:"Body lotion", opt:1, hideIf:'noBodyLotion', note:"Shins and forearms first if you're only doing part of it \u2014 fewest oil glands, first to crack.", warns:[
+  {id:'pm_lotion', l:"Body lotion", opt:1, hideIf:'noBodyLotion', note:"Your main body lotion now (AmLactin): its lactic acid makes skin more sun-sensitive, so at night it works while you're out of the sun. Dry skin is fine; it may sting a little on chapped spots. Shins and forearms first if you're only doing part of it \u2014 fewest oil glands, first to crack.", warns:[
     {when:'exfoliant', text:"Your body wash is an exfoliating acid, so this stops being optional at night. An acid with no moisturizer behind it makes the dryness you were treating worse, not better."}
   ]},
   {id:'pm_floss', l:"Floss", slot:'floss', note:"If one thing survives a bad day, it's this."},
@@ -3904,6 +3905,15 @@ function migrateIds(s){
     if(!s.alert['r:hh_trash'])   s.alert['r:hh_trash']='18:00';
     if(!s.alert['r:hh_trashin']) s.alert['r:hh_trashin']='21:00';
     s.trashalert=1; changed=true;
+  }
+  /* 2026.12.12-c: Skyler moved body lotion to the night (AmLactin is an AHA, so night keeps the
+     sun sensitivity out of the day). Once per copy: the morning Body lotion is skipped for good,
+     the night one switched on and kept so it counts. Either row's skip button flips it back. */
+  if(!s.migLotionPM){
+    s.migLotionPM=1; s.off=Array.isArray(s.off)?s.off:[]; s.keep=s.keep||{};
+    const io=s.off.indexOf('pm_lotion'); if(io>-1) s.off.splice(io,1);
+    if(s.off.indexOf('am_lotion')===-1) s.off.push('am_lotion');
+    s.keep.pm_lotion=true; changed=true;
   }
   return changed;
 }
@@ -4406,7 +4416,7 @@ const EFFECTS={
   retinoid:'adds step {drydown} (10min dry-down) · makes {spf} mandatory · warns {shave_body}, {shave_face}, {pm_moist}',
   scented:'warns step {cologne} if cologne is on',
   fluorideRinse:'warns steps {am_rinse} and {pm_rinse}',
-  noStyling:'removes steps {towel_hair}, {styling}',
+  noStyling:'removes step {styling}',
   noCologne:'removes step {cologne}',
   noTreatment:'removes steps {drydown}, {treatment}',
   noBodyLotion:'removes steps {am_lotion}, {pm_lotion}',
@@ -7438,7 +7448,7 @@ list.addEventListener('keydown',e=>{
    ========================================================= */
 var DTS={edit:false};
 function dtBase(){ return {contacts:3, weigh:1, am_water:1, breakfast:15, shave_face:5, shave_body:4, bodywash:2,
-  bath_fill:5, bath_pre:1, am_patdry:3, towel_hair:2, styling:2, dressed:3, lunch:20, dinner:30, cleanse1:2, journal:5,
+  bath_fill:5, bath_pre:1, am_patdry:3, blowdry:5, styling:2, dressed:3, lunch:20, dinner:30, cleanse1:2, journal:5,
   noseear:2, brows:2, creatine:5, sh_temp:6, shampoo_rinse:0.5, cond_rinse:0.5, scrubber:0.5,
   body_rinse:0.5, sh_face_rinse:0.5, plug_mouse:0.5, cleanse2:0.5}; }
 /* Late means two minutes past a target, everywhere: the chips, the shower button, Up Next. */
@@ -16009,6 +16019,7 @@ const CHANGELOG_SHOWERCSS=(()=>{ try{ const st=document.createElement('style'); 
     '@media (pointer:coarse){.bulkfold{min-height:36px}}';
   document.head.appendChild(st); }catch(e){} return 1; })();
 const CHANGELOG=[
+  {v:'2026.12.12-e', note:"BODY LOTION AT NIGHT. AmLactin moved from the morning to End of day: the morning Body lotion is now skipped and the night one is on and counts toward your day. Lactic acid makes skin more sun-sensitive, so night is the better time for it. Either row's skip button flips it back. Also new after the shower: Underwear on (once the deodorant is dry) and Hang the towel spread out, so it dries instead of mildewing. Hair styling is now two steps for the days you switch it to Styling: Blow-dry until bone dry, then Style hair on dry hair (the old towel-dry-to-damp and leave-in steps are gone)."},
   {v:'2026.12.12-d', note:"THE SHOWER IN YOUR REAL ORDER. Wash body (and the scrubber) now sits in the conditioner wait, where you actually do it, alongside the touch-up shave on its days. Then Rinse hair, head back, and Rinse body last, so the final water down your back is clean instead of carrying conditioner. Face is still last."},
   {v:'2026.12.12-c', note:"MORNING TIDY-UP. Socks on is now Sandals on: a sole keeps the kitchen floor off your feet better than a sock, and sandals come off in a second for the shower. Nose and ear hair, Eyebrows and Neck strays moved up to just after Trim face, before the shower, so the clippings rinse off, and they now come up on Sundays only instead of every day. Weigh in's note says to weigh after the bathroom, so the morning numbers compare."},
   {v:'2026.12.12-b', note:"THE SHOWER IS ONE STEP. You can't tick a phone in the shower, so the shower now has one timer instead of one per step. When it comes up, Up Next shows Shower with a single done-by time (the shower steps added up) and one Done that finishes the lot; Did it earlier files it at that time if you forgot. Coming up, the iPhone widget, the Tick next step Shortcut and the overdue nudge all show it as one Shower line, and tapping it ticks every shower step. On the board the shower section now stays folded down to its Finish button; the Steps button opens the checklist (without a time chip on each step) until you close the app. Worker update (deploys from main)."},
