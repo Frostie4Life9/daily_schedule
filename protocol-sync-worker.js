@@ -567,7 +567,7 @@ function liveWidget(L) {
   const out = Object.assign({}, w, { done: Math.min(+w.total || 0, (+w.done || 0) + n), q: L.q, pending: n });
   /* the widget's block count moves with queued ticks too */
   if (n && w.x && w.x.blk) {
-    const inB = {}; (w.q || []).forEach(x => { if (x && x.b === w.x.blk.b) inB[x.id] = 1; });
+    const inB = {}; (w.q || []).forEach(x => { if (x && x.b === w.x.blk.b) (Array.isArray(x.ids) ? x.ids : [x.id]).forEach(id => { inB[id] = 1; }); });
     const k = L.pending.reduce((a, x) => a + x.ids.filter(id => inB[id]).length, 0);
     out.x = Object.assign({}, w.x, { blk: Object.assign({}, w.x.blk, { d: Math.min(+w.x.blk.t || 0, (+w.x.blk.d || 0) + k) }) });
   }
@@ -651,9 +651,10 @@ async function tickRoute(request, env, url, now) {
     if (at > 0 && !d.any) return reply({ ok: false, error: 'moved', say: 'Up Next is now ' + L.q[0].l + '. Nothing was ticked.' }, 409);
   }
   const top = L.q[at];
-  /* a bundle (Wake-up, Touch-up) goes in one tap, as it does in the app, from the Shortcut; a tap on
+  /* a bundle (Touch-up) goes in one tap, as it does in the app, from the Shortcut; a tap on
      one row of the iPhone widget ({any:true}) ticks only that row, since each step is listed there */
-  const ids = [top.id];
+  /* the shower is one entry that carries every step it ticks (ids) */
+  const ids = Array.isArray(top.ids) && top.ids.length ? top.ids.map(String).slice(0, 40) : [top.id];
   if (top.bun && !d.any) for (let i = at + 1; i < L.q.length && L.q[i].bun === top.bun; i++) ids.push(L.q[i].id);
   const item = { id: 't' + now.toString(36) + Math.random().toString(36).slice(2, 6), ids: ids, t: now,
     b: top.b, l: String(top.l).slice(0, 80) };
@@ -663,7 +664,7 @@ async function tickRoute(request, env, url, now) {
   await env.STATE.put(TICKS, JSON.stringify(tk));
   L = liveFrom(st, tk, now);
   try { await nudgePut(env, liveNudge(L)); } catch (e) {}
-  const names = ids.map(id => { const x = (L.w.q || []).find(y => y.id === id); return x ? x.l : id; });
+  const names = Array.isArray(top.ids) && top.ids.length ? [String(top.l)] : ids.map(id => { const x = (L.w.q || []).find(y => y.id === id); return x ? x.l : id; });
   const nx = L.q[0] || null;
   return reply({ ok: true, ticked: ids, at: now, say: tickSay(L, names, now),
     next: nx ? { id: nx.id, l: nx.l, due: nx.proj ? null : nx.due } : null });
