@@ -15836,8 +15836,7 @@ function syncPullFresh(){
   window.addEventListener('pagehide',syncFlush);
 
   /* Coming back to the app is the moment another device's changes matter. */
-  document.addEventListener('visibilitychange',()=>{
-    if(document.visibilityState!=='visible') return;
+  function onWake(){
     if(!syncCfg().url){ if(rollover()) rebuild(); return; }
     /* Pull FIRST. A tab left open overnight wakes up believing the day is over,
        but another device may have been using that day for hours. Rolling over
@@ -15853,7 +15852,23 @@ function syncPullFresh(){
       if(r!=='error') inboxSync();         /* same reason */
       if(r!=='error') tickSync();          /* ticks from the iPhone Shortcut */
     });
+  }
+  document.addEventListener('visibilitychange',()=>{
+    if(document.visibilityState==='visible') onWake();
   });
+  /* A NEW DAY WHILE THE APP STAYS OPEN. The day only turned over when the app
+     came back from the background, so a screen that stayed on past the day's
+     end (Protocol open on the PC overnight, or the phone kept awake) kept
+     showing yesterday's ticks until it was switched away from and back. Once
+     a minute, if the day has ended while the page is showing, run the same
+     wake-up: pull first, then roll over, exactly as coming back does. It does
+     nothing at all on any other minute, and tries at most every 5 minutes so a
+     slow or failing pull is never stacked up. */
+  let dayWakeAt=0;
+  setInterval(()=>{
+    if(document.visibilityState!=='visible' || S.date===today() || Date.now()-dayWakeAt<5*60e3) return;
+    dayWakeAt=Date.now(); onWake();
+  },60e3);
 
   syncReady=true;
   if(SYNC_FROM_LINK) setTimeout(()=>toast('Sync set up from your link. Pulling your data\u2026'),400);
@@ -16041,6 +16056,7 @@ const CHANGELOG_SHOWERCSS=(()=>{ try{ const st=document.createElement('style'); 
     '@media (pointer:coarse){.bulkfold{min-height:36px}}';
   document.head.appendChild(st); }catch(e){} return 1; })();
 const CHANGELOG=[
+  {v:'2026.12.12-p', note:"A NEW DAY EVEN IF THE SCREEN STAYS ON. If Protocol stayed open and showing past the end of the day (on the PC overnight, or the phone kept awake), yesterday's ticks stayed on the board until you switched away and back. Now it notices within a minute and starts the new day by itself, checking your other devices first just like when you come back to the app."},
   {v:'2026.12.12-o', note:"NO MORE ZOOM-IN WHEN YOU TYPE. On iPhone, tapping into Add a task, a Reminders time, the Cost boxes or most other fields made Safari zoom the whole page in, and it stayed zoomed after the keyboard closed. Protocol now tells iPhone not to do that jump. Pinching to zoom still works whenever you want it."},
   {v:'2026.12.12-n', note:"LATE STEPS KEEP THEIR SHAPE. When a step ran over, its Done by line on Up Next turned into a pill nudged in from the left, and the time chips in the list changed font. That came from the late badge style used on Lists leaking onto them. Now running late only turns them the warning colour, and they stay where they were."},
   {v:'2026.12.12-f', note:"LIP BALM AFTER THE SHIRT. In Grooming & dressing, Lip balm now comes after Get dressed, right before Mirror check, so pulling your shirt over your head no longer wipes it onto the collar. Mirror check also reminds you to look at your hair on days you style it."},
