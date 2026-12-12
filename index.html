@@ -3657,7 +3657,7 @@ const PHASES = [
   {id:'pm_moist', l:"Moisturizer", slot:'moisturizer', warns:[
     {when:'retinoid', text:"If the adapalene is irritating you, moisturize BEFORE it as well as after. Buffering doesn't kill the effect — quitting does."}
   ]},
-  {id:'pm_lotion', l:"Body lotion", opt:1, hideIf:'noBodyLotion', note:"Shins and forearms first if you're only doing part of it \u2014 fewest oil glands, first to crack.", warns:[
+  {id:'pm_lotion', l:"Body lotion", opt:1, hideIf:'noBodyLotion', note:"Your main body lotion now (AmLactin): its lactic acid makes skin more sun-sensitive, so at night it works while you're out of the sun. Dry skin is fine; it may sting a little on chapped spots. Shins and forearms first if you're only doing part of it \u2014 fewest oil glands, first to crack.", warns:[
     {when:'exfoliant', text:"Your body wash is an exfoliating acid, so this stops being optional at night. An acid with no moisturizer behind it makes the dryness you were treating worse, not better."}
   ]},
   {id:'pm_floss', l:"Floss", slot:'floss', note:"If one thing survives a bad day, it's this."},
@@ -3904,6 +3904,15 @@ function migrateIds(s){
     if(!s.alert['r:hh_trash'])   s.alert['r:hh_trash']='18:00';
     if(!s.alert['r:hh_trashin']) s.alert['r:hh_trashin']='21:00';
     s.trashalert=1; changed=true;
+  }
+  /* 2026.12.12-c: Skyler moved body lotion to the night (AmLactin is an AHA, so night keeps the
+     sun sensitivity out of the day). Once per copy: the morning Body lotion is skipped for good,
+     the night one switched on and kept so it counts. Either row's skip button flips it back. */
+  if(!s.migLotionPM){
+    s.migLotionPM=1; s.off=Array.isArray(s.off)?s.off:[]; s.keep=s.keep||{};
+    const io=s.off.indexOf('pm_lotion'); if(io>-1) s.off.splice(io,1);
+    if(s.off.indexOf('am_lotion')===-1) s.off.push('am_lotion');
+    s.keep.pm_lotion=true; changed=true;
   }
   return changed;
 }
@@ -15924,6 +15933,7 @@ setInterval(snapTake,3600e3);
    rather than presenting a guess as a date. The letter on 09.15-a is order
    only; whether other builds preceded it that day is also not recorded. */
 const CHANGELOG=[
+  {v:'2026.12.12-c', note:"BODY LOTION AT NIGHT. AmLactin moved from the morning to End of day: the morning Body lotion is now skipped and the night one is on and counts toward your day. Lactic acid makes skin more sun-sensitive, so night is the better time for it. Either row's skip button flips it back."},
   {v:'2026.12.11-z', note:"TIDIER SETTINGS, IN THE AURORA LOOK. Settings now wears the same glass and sky colours as Today, and is three short groups: Every day (Review, Grades, Pre-med hours, Streak & history), Your routine (Show optional steps, Full schedule, Reminders, Products) and Setup, which folds away (Sync, School feeds, Overdue nudges, Shortcuts & widget, Phone timers, Day ends at). If sync breaks, a red card says so at the top of Settings. Page by page: Review splits what went late this fortnight from the long tail and has a Done on every row (with Undo). Grades opens on a strip with every course’s letter. Pre-med hours puts Log time first and each category on one line with a + for quick amounts. Full schedule shows the week as a readable day list on a phone and opens on what is due. Products are one line each until tapped; Product guide and Monthly cost are tabs inside Products, the guide opens one product at a time and Cost leads with your monthly total. Sync folds the URL, secret and repair buttons away once it works. Canvas and Learning Suite share one School feeds page. The Shortcut recipes are one card each with the widget first, with Copy widget script on the widget card; the timer recipe sits with Phone timers. About & backup puts the backup buttons first, and Reset today (now with Undo) and Reset schedules move into Start over. Nothing was removed, and sync works the same."},
   {v:'2026.12.11-y', note:"NOTHING DUE HIDES OFF THE DATE LIST. Every repeating extra now sits on Lists \u203a By date on its day by default. Before, only the ones you had tapped plan on showed there, and the rest (sheets, towel, pillowcase, desk wipe, AirPods, flashcards, week review\u2026) lived only in the board's Extras, so they went unseen. For the first week each one that came over this way wears a small new here tag. Swipe left \u203a Hide (or tap planned on the board row) to take one off for good. Scheduled steps still opt in with plan, and Someday ideas still never get a day until you give them one. EACH DAY READS OPEN WORK FIRST: done rows fold into one \u2713 N done line at the bottom of their day instead of sitting on top struck through (a row you just ticked stays put until the list next redraws), and on days after today the repeating chores fold into one Chores line so coursework and one-offs read first. Today and Late never fold chores. Tap a fold to open it; it remembers. Course filters count inside the folds."},
   {v:'2026.12.11-w', note:"WIDGET TAPS TICK ONE STEP. Tapping Contacts on the iPhone widget used to tick the whole Wake-up bundle (Contacts, Weigh in, Socks on, Water), with estimated times for all but the last. Now a widget tap ticks only the step you tapped, at the time you tapped it. The bundle still works in the app and from the Tick next step Shortcut. Also on the widget: once a step is past due it says late instead of running a timer that counts up, it asks iOS to redraw right when the step on top falls due, and a step you tapped stays hidden even if the widget redraws from an older copy. Worker update; Copy widget script again for the widget part."},
