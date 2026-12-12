@@ -16019,6 +16019,7 @@ const CHANGELOG_SHOWERCSS=(()=>{ try{ const st=document.createElement('style'); 
     '@media (pointer:coarse){.bulkfold{min-height:36px}}';
   document.head.appendChild(st); }catch(e){} return 1; })();
 const CHANGELOG=[
+  {v:'2026.12.12-q', note:"POP-UP SHEETS IN THE AURORA LOOK. The sheets that slide up from the bottom (a step's details and timer, Bring back up in, Add, Review one at a time, Plan the week, Schedule, a grade score) were still the old flat dark panel with mint and purple buttons. They now match Today and Settings: the sky's colours behind them, glass buttons, the same titles, and the Done gradient on each sheet's main button. Nothing about what they do has changed."},
   {v:'2026.12.12-f', note:"LIP BALM AFTER THE SHIRT. In Grooming & dressing, Lip balm now comes after Get dressed, right before Mirror check, so pulling your shirt over your head no longer wipes it onto the collar. Mirror check also reminds you to look at your hair on days you style it."},
   {v:'2026.12.12-e', note:"BODY LOTION AT NIGHT. AmLactin moved from the morning to End of day: the morning Body lotion is now skipped and the night one is on and counts toward your day. Lactic acid makes skin more sun-sensitive, so night is the better time for it. Either row's skip button flips it back. Also new after the shower: Underwear on (once the deodorant is dry) and Hang the towel spread out, so it dries instead of mildewing. Hair styling is now two steps for the days you switch it to Styling: Blow-dry until bone dry, then Style hair on dry hair (the old towel-dry-to-damp and leave-in steps are gone)."},
   {v:'2026.12.12-d', note:"THE SHOWER IN YOUR REAL ORDER. Wash body (and the scrubber) now sits in the conditioner wait, where you actually do it, alongside the touch-up shave on its days. Then Rinse hair, head back, and Rinse body last, so the final water down your back is clean instead of carrying conditioner. Face is still last."},
@@ -18130,6 +18131,46 @@ function eodPaint(){
 #setwrap .abreset{margin-top:18px;}
 #setwrap .abreset .footbtns{padding:0 14px 14px;}
 @media (prefers-reduced-motion:reduce){ #setwrap .setfold .setfoldrow .setchev{transition:none;} }
+</style>
+<style id="sheets-aurora-css">
+/* ============================================================
+   POP-UP SHEETS IN THE AURORA LOOK (2026.12.12-q). The sheets that slide up
+   (a step's details and timer, Bring back up in, Add, Review one at a time,
+   Plan the week, Schedule, a grade score) were still the flat dark panel
+   with mint and purple buttons from before the Aurora look. They now sit on
+   a dimmed sky in the block's colours with the same glass, Bricolage titles,
+   JetBrains Mono eyebrows in the block accent and the Done gradient as
+   Settings. The palette variables are re-pointed inside .sheet, so each
+   sheet's own rules follow without touching their code. Delete this block
+   and the sheets go back to the flat look.
+   ============================================================ */
+.sheet{--done:var(--acc);--panel:rgba(255,255,255,.05);--panel-2:rgba(255,255,255,.07);
+  --hair:rgba(255,255,255,.09);--hair-2:rgba(255,255,255,.14);--line:rgba(255,255,255,.13);
+  --dim:rgba(255,255,255,.72);--dimmer:rgba(255,255,255,.52);
+  background:
+    radial-gradient(80% 140px at 10% 0%,color-mix(in srgb,var(--g2) 26%,transparent),transparent 75%),
+    radial-gradient(70% 140px at 100% 0%,color-mix(in srgb,var(--g3) 22%,transparent),transparent 75%),
+    color-mix(in srgb,var(--solid) 60%,#0B0910);
+  border-top:1px solid var(--glass-line);box-shadow:inset 0 1px 0 rgba(255,255,255,.14),0 -20px 50px rgba(0,0,0,.5);}
+@media (min-width:700px){ .sheet{border:1px solid var(--glass-line);} }
+.sheet .shgrab{background:rgba(255,255,255,.3);}
+.sheet .sheye{font-family:var(--au-mono);color:var(--acc);}
+.sheet .shhead h2,.sheet .lttitle{font-family:var(--au-head);font-weight:800;letter-spacing:-.04em;}
+.sheet .shclose{background:var(--glass);border:1px solid var(--glass-line);box-shadow:inset 0 1px 0 rgba(255,255,255,.18);color:#fff;}
+.sheet .shpin,.sheet .aqrow input{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);}
+.sheet .shring-fg{stroke:var(--acc);}
+.sheet.rang .shring-fg{stroke:var(--g1);}
+.sheet.running .shtime{color:var(--acc);} .sheet.rang .shtime{color:var(--g1);}
+/* one main action per sheet wears the Done gradient */
+.sheet .shdone:not(.isdone),.sheet .ltset,.sheet .aqgo.ready{background:linear-gradient(115deg,var(--g1),var(--g2) 55%,var(--g3));color:var(--gink);
+  font-family:var(--au-head);font-weight:800;letter-spacing:-.02em;}
+.sheet .shdone.isdone{background:rgba(255,255,255,.1);color:var(--ink);}
+.sheet .ltopt,.sheet .aqgo,.sheet .trset,.sheet .trdate{background:var(--glass);border:1px solid var(--glass-line);}
+.sheet .ltopt:active{background:rgba(255,255,255,.14);}
+.sheet .ltcustom input,.sheet .trdate input{background:rgba(0,0,0,.24);border:1px solid rgba(255,255,255,.14);}
+.sheet .aqrow input:focus,.sheet .ltcustom input:focus{outline:none;border-color:var(--acc);box-shadow:0 0 0 3px color-mix(in srgb,var(--acc) 22%,transparent);}
+.sheet .shact.on{border-color:color-mix(in srgb,var(--acc) 45%,transparent);}
+.sheet .aqchip.on{background:color-mix(in srgb,var(--acc) 16%,transparent);}
 </style>
 </body>
 </html>
