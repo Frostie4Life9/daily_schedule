@@ -651,7 +651,7 @@ async function tickRoute(request, env, url, now) {
     if (at > 0 && !d.any) return reply({ ok: false, error: 'moved', say: 'Up Next is now ' + L.q[0].l + '. Nothing was ticked.' }, 409);
   }
   const top = L.q[at];
-  /* a bundle (Wake-up, Touch-up) goes in one tap, as it does in the app, from the Shortcut; a tap on
+  /* a bundle (Touch-up) goes in one tap, as it does in the app, from the Shortcut; a tap on
      one row of the iPhone widget ({any:true}) ticks only that row, since each step is listed there */
   /* the shower is one entry that carries every step it ticks (ids) */
   const ids = Array.isArray(top.ids) && top.ids.length ? top.ids.map(String).slice(0, 40) : [top.id];
