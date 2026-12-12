@@ -15814,8 +15814,7 @@ function syncPullFresh(){
   window.addEventListener('pagehide',syncFlush);
 
   /* Coming back to the app is the moment another device's changes matter. */
-  document.addEventListener('visibilitychange',()=>{
-    if(document.visibilityState!=='visible') return;
+  function onWake(){
     if(!syncCfg().url){ if(rollover()) rebuild(); return; }
     /* Pull FIRST. A tab left open overnight wakes up believing the day is over,
        but another device may have been using that day for hours. Rolling over
@@ -15831,7 +15830,23 @@ function syncPullFresh(){
       if(r!=='error') inboxSync();         /* same reason */
       if(r!=='error') tickSync();          /* ticks from the iPhone Shortcut */
     });
+  }
+  document.addEventListener('visibilitychange',()=>{
+    if(document.visibilityState==='visible') onWake();
   });
+  /* A NEW DAY WHILE THE APP STAYS OPEN. The day only turned over when the app
+     came back from the background, so a screen that stayed on past the day's
+     end (Protocol open on the PC overnight, or the phone kept awake) kept
+     showing yesterday's ticks until it was switched away from and back. Once
+     a minute, if the day has ended while the page is showing, run the same
+     wake-up: pull first, then roll over, exactly as coming back does. It does
+     nothing at all on any other minute, and tries at most every 5 minutes so a
+     slow or failing pull is never stacked up. */
+  let dayWakeAt=0;
+  setInterval(()=>{
+    if(document.visibilityState!=='visible' || S.date===today() || Date.now()-dayWakeAt<5*60e3) return;
+    dayWakeAt=Date.now(); onWake();
+  },60e3);
 
   syncReady=true;
   if(SYNC_FROM_LINK) setTimeout(()=>toast('Sync set up from your link. Pulling your data\u2026'),400);
@@ -16019,6 +16034,7 @@ const CHANGELOG_SHOWERCSS=(()=>{ try{ const st=document.createElement('style'); 
     '@media (pointer:coarse){.bulkfold{min-height:36px}}';
   document.head.appendChild(st); }catch(e){} return 1; })();
 const CHANGELOG=[
+  {v:'2026.12.12-p', note:"A NEW DAY EVEN IF THE SCREEN STAYS ON. If Protocol stayed open and showing past the end of the day (on the PC overnight, or the phone kept awake), yesterday's ticks stayed on the board until you switched away and back. Now it notices within a minute and starts the new day by itself, checking your other devices first just like when you come back to the app."},
   {v:'2026.12.12-f', note:"LIP BALM AFTER THE SHIRT. In Grooming & dressing, Lip balm now comes after Get dressed, right before Mirror check, so pulling your shirt over your head no longer wipes it onto the collar. Mirror check also reminds you to look at your hair on days you style it."},
   {v:'2026.12.12-e', note:"BODY LOTION AT NIGHT. AmLactin moved from the morning to End of day: the morning Body lotion is now skipped and the night one is on and counts toward your day. Lactic acid makes skin more sun-sensitive, so night is the better time for it. Either row's skip button flips it back. Also new after the shower: Underwear on (once the deodorant is dry) and Hang the towel spread out, so it dries instead of mildewing. Hair styling is now two steps for the days you switch it to Styling: Blow-dry until bone dry, then Style hair on dry hair (the old towel-dry-to-damp and leave-in steps are gone)."},
   {v:'2026.12.12-d', note:"THE SHOWER IN YOUR REAL ORDER. Wash body (and the scrubber) now sits in the conditioner wait, where you actually do it, alongside the touch-up shave on its days. Then Rinse hair, head back, and Rinse body last, so the final water down your back is clean instead of carrying conditioner. Face is still last."},
