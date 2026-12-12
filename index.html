@@ -11006,7 +11006,7 @@ function inboxSync(){
 }
 /* TICK NEXT STEP. Ticks from the iPhone Shortcut wait on the sync Worker under /ticks, each with
    the moment you tapped. They are filed here at exactly that time, as real ticks: they count
-   toward your pace and are never marked as guesses. A bundle tick (Wake-up, Touch-up) is spread
+   toward your pace and are never marked as guesses. A bundle tick (Touch-up) is spread
    back from it the same way a tap here would. Anything from another day, or already ticked here,
    is dropped. While Protocol is open it looks every minute, so a Back Tap shows up here too. */
 let tkBusy=false;
@@ -15924,6 +15924,7 @@ setInterval(snapTake,3600e3);
    rather than presenting a guess as a date. The letter on 09.15-a is order
    only; whether other builds preceded it that day is also not recorded. */
 const CHANGELOG=[
+  {v:'2026.12.12-a', note:"WAKE-UP STEPS TICK ONE AT A TIME. Contacts, Weigh in, Socks on and Water are no longer a bundle. Ticking Contacts used to tick all four with guessed times; now each one is its own step, ticked when you finish it, in the app, from the Tick next step Shortcut and on the widget. Touch-up (nose and ears, brows, neck) is still a bundle."},
   {v:'2026.12.11-z', note:"TIDIER SETTINGS, IN THE AURORA LOOK. Settings now wears the same glass and sky colours as Today, and is three short groups: Every day (Review, Grades, Pre-med hours, Streak & history), Your routine (Show optional steps, Full schedule, Reminders, Products) and Setup, which folds away (Sync, School feeds, Overdue nudges, Shortcuts & widget, Phone timers, Day ends at). If sync breaks, a red card says so at the top of Settings. Page by page: Review splits what went late this fortnight from the long tail and has a Done on every row (with Undo). Grades opens on a strip with every course’s letter. Pre-med hours puts Log time first and each category on one line with a + for quick amounts. Full schedule shows the week as a readable day list on a phone and opens on what is due. Products are one line each until tapped; Product guide and Monthly cost are tabs inside Products, the guide opens one product at a time and Cost leads with your monthly total. Sync folds the URL, secret and repair buttons away once it works. Canvas and Learning Suite share one School feeds page. The Shortcut recipes are one card each with the widget first, with Copy widget script on the widget card; the timer recipe sits with Phone timers. About & backup puts the backup buttons first, and Reset today (now with Undo) and Reset schedules move into Start over. Nothing was removed, and sync works the same."},
   {v:'2026.12.11-y', note:"NOTHING DUE HIDES OFF THE DATE LIST. Every repeating extra now sits on Lists \u203a By date on its day by default. Before, only the ones you had tapped plan on showed there, and the rest (sheets, towel, pillowcase, desk wipe, AirPods, flashcards, week review\u2026) lived only in the board's Extras, so they went unseen. For the first week each one that came over this way wears a small new here tag. Swipe left \u203a Hide (or tap planned on the board row) to take one off for good. Scheduled steps still opt in with plan, and Someday ideas still never get a day until you give them one. EACH DAY READS OPEN WORK FIRST: done rows fold into one \u2713 N done line at the bottom of their day instead of sitting on top struck through (a row you just ticked stays put until the list next redraws), and on days after today the repeating chores fold into one Chores line so coursework and one-offs read first. Today and Late never fold chores. Tap a fold to open it; it remembers. Course filters count inside the folds."},
   {v:'2026.12.11-w', note:"WIDGET TAPS TICK ONE STEP. Tapping Contacts on the iPhone widget used to tick the whole Wake-up bundle (Contacts, Weigh in, Socks on, Water), with estimated times for all but the last. Now a widget tap ticks only the step you tapped, at the time you tapped it. The bundle still works in the app and from the Tick next step Shortcut. Also on the widget: once a step is past due it says late instead of running a timer that counts up, it asks iOS to redraw right when the step on top falls due, and a step you tapped stays hidden even if the widget redraws from an older copy. Worker update; Copy widget script again for the widget part."},
@@ -17168,8 +17169,9 @@ function foPaint(){
    ~7:42, and never feeds the pace report, on either side of the gap.
    ========================================================= */
 var DTQUIET=false;
+/* Wake-up (Contacts, Weigh in, Socks on, Water) was a bundle until 2026.12.11-z; Skyler wants
+   those four ticked one at a time like any other step. */
 var DT_BUNDLES=[
-  {name:'Wake-up', ids:['contacts','weigh','socks','am_water']},
   {name:'Touch-up', ids:['noseear','brows','neck']}
 ];
 var DT_BURST_MS=15000;
