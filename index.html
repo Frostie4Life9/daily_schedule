@@ -16056,6 +16056,7 @@ const CHANGELOG_SHOWERCSS=(()=>{ try{ const st=document.createElement('style'); 
     '@media (pointer:coarse){.bulkfold{min-height:36px}}';
   document.head.appendChild(st); }catch(e){} return 1; })();
 const CHANGELOG=[
+  {v:'2026.12.12-r', note:"LISTS IN THE AURORA LOOK. Lists was the last screen still on the old solid dark rows. Each day's rows now sit together on one glass card over the sky, and By list's cards, the By date / By list switch, the filter chips and Add a task are glass too. Swiping a row still shows Pin and Hide the same way: the row turns solid while it slides, like on Today."},
   {v:'2026.12.12-q', note:"POP-UP SHEETS IN THE AURORA LOOK. The sheets that slide up from the bottom (a step's details and timer, Bring back up in, Add, Review one at a time, Plan the week, Schedule, a grade score) were still the old flat dark panel with mint and purple buttons. They now match Today and Settings: the sky's colours behind them, glass buttons, the same titles, and the Done gradient on each sheet's main button. Nothing about what they do has changed."},
   {v:'2026.12.12-p', note:"A NEW DAY EVEN IF THE SCREEN STAYS ON. If Protocol stayed open and showing past the end of the day (on the PC overnight, or the phone kept awake), yesterday's ticks stayed on the board until you switched away and back. Now it notices within a minute and starts the new day by itself, checking your other devices first just like when you come back to the app."},
   {v:'2026.12.12-o', note:"NO MORE ZOOM-IN WHEN YOU TYPE. On iPhone, tapping into Add a task, a Reminders time, the Cost boxes or most other fields made Safari zoom the whole page in, and it stayed zoomed after the keyboard closed. Protocol now tells iPhone not to do that jump. Pinching to zoom still works whenever you want it."},
@@ -18172,8 +18173,6 @@ function eodPaint(){
 #setwrap .abreset .footbtns{padding:0 14px 14px;}
 @media (prefers-reduced-motion:reduce){ #setwrap .setfold .setfoldrow .setchev{transition:none;} }
 </style>
-<style id="sheets-aurora-css">
-/* ============================================================
    POP-UP SHEETS IN THE AURORA LOOK (2026.12.12-q). The sheets that slide up
    (a step's details and timer, Bring back up in, Add, Review one at a time,
    Plan the week, Schedule, a grade score) were still the flat dark panel
@@ -18211,6 +18210,32 @@ function eodPaint(){
 .sheet .aqrow input:focus,.sheet .ltcustom input:focus{outline:none;border-color:var(--acc);box-shadow:0 0 0 3px color-mix(in srgb,var(--acc) 22%,transparent);}
 .sheet .shact.on{border-color:color-mix(in srgb,var(--acc) 45%,transparent);}
 .sheet .aqchip.on{background:color-mix(in srgb,var(--acc) 16%,transparent);}
-</style>
+=======
+<style id="lists-aurora-css">
+/* ============================================================
+   LISTS IN THE AURORA LOOK (2026.12.12-r). Today, Settings and the sheets
+   wear the glass and sky colours; the Lists view was still the old solid
+   dark rows and controls. Each day's rows now sit together on one glass card
+   over the sky, and the view switch, filter chips and Add a task are glass.
+   Rows are see-through, so while one is being swiped (or peeks, or is
+   dragged) it goes solid, exactly like Today's rows, or the swipe buttons
+   behind it would show through. Delete this block and Lists goes back.
+   ============================================================ */
+#view-lists .lseg,#view-lists .lfchip:not(.on),#view-lists .ladd.dtaskadd:not(.inday){
+  background:var(--glass);border:1px solid var(--glass-line);box-shadow:inset 0 1px 0 rgba(255,255,255,.14);}
+#view-lists .lvbtn[aria-pressed="true"]{background:rgba(255,255,255,.16);color:#fff;}
+#view-lists .dsec .drows{background:var(--glass);border:1px solid var(--glass-line);border-radius:20px;
+  box-shadow:var(--glass-shadow);padding:0;overflow:hidden;}
+#view-lists .dsec .drows .dfg{padding-left:12px;padding-right:12px;}
+#view-lists .dsec .drows:empty{display:none;}
+#view-lists .dfg{background:transparent;}
+#view-lists .llist{background:var(--glass);border:1px solid var(--glass-line);border-radius:20px;box-shadow:var(--glass-shadow);}
+#view-lists .llist .drow .dfg{background:transparent;}
+#view-lists .llist .drow.swiping .dfg,#view-lists .llist .drow.swopen .dfg,#view-lists .llist .drow.peek .dfg,#view-lists .llist .drow.dragging .dfg{background:var(--solid);}
+#view-lists .newlist input,#view-lists .llist input{background:rgba(0,0,0,.24);border:1px solid rgba(255,255,255,.14);}
+#view-lists .drow.swiping .dfg,#view-lists .drow.swopen .dfg,#view-lists .drow.peek .dfg,#view-lists .drow.dragging .dfg{background:var(--solid);}
+#view-lists .drow+.drow .dfg{border-top-color:rgba(255,255,255,.08);}
+<style id="sheets-aurora-css">
+/* =====================================================</style>
 </body>
 </html>
