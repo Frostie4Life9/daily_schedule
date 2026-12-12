@@ -6399,7 +6399,11 @@ function buildRows(){
       const meta=collapsed
         ? 'skipped today'
         : `${numOf(vis[0].id)}\u2013${numOf(vis[vis.length-1].id)} \u00b7 ${req} core`;
-      sec.innerHTML=`<div class="phead"><h2>${esc(phaseName(p))}</h2>${modeBtns(p)}<em>${meta}</em></div>`;
+      /* the shower's steps stay folded behind its Finish button until you ask to see them */
+      const shut=!!(p.bulk && !collapsed && !BULKOPEN[p.name]);
+      if(shut) sec.classList.add('bulkshut');
+      const bf=(p.bulk && !collapsed)?`<button class="bulkfold" type="button" data-bulkfold="${esc(p.name)}" aria-expanded="${!shut}" aria-label="${shut?'Show the shower steps':'Hide the shower steps'}">Steps</button>`:'';
+      sec.innerHTML=`<div class="phead"><h2>${esc(phaseName(p))}</h2>${modeBtns(p)}${bf}<em>${meta}</em></div>`;
       active.forEach(st=>{
         const d=stepData(st);
         const ss=st.sched?routineState(st):null;
@@ -7535,6 +7539,16 @@ function bulkChip(ph){
    Coming up list, the iPhone widget, the Shortcut and the nudge all treat the shower as one step:
    one done-by time (bulkEta: the shower steps added up), one Done that finishes the lot. The
    steps stay on the board as a checklist, without a done-by chip each. */
+/* Shower sections you unfolded this session (they start folded again on the next open). */
+const BULKOPEN={};
+document.addEventListener('click',e=>{
+  const b=e.target.closest && e.target.closest('[data-bulkfold]'); if(!b) return;
+  e.stopPropagation(); e.preventDefault();
+  const name=b.dataset.bulkfold, open=!BULKOPEN[name];
+  if(open) BULKOPEN[name]=1; else delete BULKOPEN[name];
+  const sec=b.closest('section.phase'); if(sec) sec.classList.toggle('bulkshut',!open);
+  b.setAttribute('aria-expanded',String(open)); b.setAttribute('aria-label',open?'Hide the shower steps':'Show the shower steps');
+},true);
 function bulkPhaseOf(r){
   if(!r || !r.dataset) return null;
   const id=r.dataset.n;
@@ -15782,8 +15796,17 @@ setInterval(snapTake,3600e3);
    Sep 6 and Sep 15, on days the evidence does not show. xx says that plainly
    rather than presenting a guess as a date. The letter on 09.15-a is order
    only; whether other builds preceded it that day is also not recorded. */
+const CHANGELOG_SHOWERCSS=(()=>{ try{ const st=document.createElement('style'); st.id='bulkfold-css';
+  st.textContent='.phase.bulkshut .pin>.step,.phase.bulkshut .pin>.pinnote{display:none!important}'+
+    '.bulkfold{white-space:nowrap;flex:none;margin-left:auto;margin-right:6px;padding:3px 10px;min-height:30px;border-radius:999px;border:1px solid rgba(255,255,255,.16);'+
+    'background:rgba(255,255,255,.06);color:inherit;font:inherit;font-size:12.5px;opacity:.85;cursor:pointer}'+
+    '.bulkfold::after{content:"";display:inline-block;width:6px;height:6px;margin-left:7px;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:translateY(-2px) rotate(45deg);transition:transform .2s}'+
+    '.bulkfold[aria-expanded="true"]::after{transform:translateY(1px) rotate(-135deg)}'+
+    '.bulkfold:active{transform:scale(.97)}.phase.complete .bulkfold{display:none}'+
+    '@media (pointer:coarse){.bulkfold{min-height:36px}}';
+  document.head.appendChild(st); }catch(e){} return 1; })();
 const CHANGELOG=[
-  {v:'2026.12.11-aa', note:"THE SHOWER IS ONE STEP. You can't tick a phone in the shower, so the shower now has one timer instead of one per step. When it comes up, Up Next shows Shower with a single done-by time (the shower steps added up) and one Done that finishes the lot; Did it earlier files it at that time if you forgot. Coming up, the iPhone widget, the Tick next step Shortcut and the overdue nudge all show it as one Shower line, and tapping it ticks every shower step. The steps are still listed on the board as a checklist, just without a time chip each. Worker update (deploys from main)."},
+  {v:'2026.12.11-aa', note:"THE SHOWER IS ONE STEP. You can't tick a phone in the shower, so the shower now has one timer instead of one per step. When it comes up, Up Next shows Shower with a single done-by time (the shower steps added up) and one Done that finishes the lot; Did it earlier files it at that time if you forgot. Coming up, the iPhone widget, the Tick next step Shortcut and the overdue nudge all show it as one Shower line, and tapping it ticks every shower step. On the board the shower section now stays folded down to its Finish button; the Steps button opens the checklist (without a time chip on each step) until you close the app. Worker update (deploys from main)."},
   {v:'2026.12.11-y', note:"NOTHING DUE HIDES OFF THE DATE LIST. Every repeating extra now sits on Lists \u203a By date on its day by default. Before, only the ones you had tapped plan on showed there, and the rest (sheets, towel, pillowcase, desk wipe, AirPods, flashcards, week review\u2026) lived only in the board's Extras, so they went unseen. For the first week each one that came over this way wears a small new here tag. Swipe left \u203a Hide (or tap planned on the board row) to take one off for good. Scheduled steps still opt in with plan, and Someday ideas still never get a day until you give them one. EACH DAY READS OPEN WORK FIRST: done rows fold into one \u2713 N done line at the bottom of their day instead of sitting on top struck through (a row you just ticked stays put until the list next redraws), and on days after today the repeating chores fold into one Chores line so coursework and one-offs read first. Today and Late never fold chores. Tap a fold to open it; it remembers. Course filters count inside the folds."},
   {v:'2026.12.11-w', note:"WIDGET TAPS TICK ONE STEP. Tapping Contacts on the iPhone widget used to tick the whole Wake-up bundle (Contacts, Weigh in, Socks on, Water), with estimated times for all but the last. Now a widget tap ticks only the step you tapped, at the time you tapped it. The bundle still works in the app and from the Tick next step Shortcut. Also on the widget: once a step is past due it says late instead of running a timer that counts up, it asks iOS to redraw right when the step on top falls due, and a step you tapped stays hidden even if the widget redraws from an older copy. Worker update; Copy widget script again for the widget part."},
   {v:'2026.12.11-v', note:"THE SHORTCUTS ARE BACK. Under Settings \u203a Alerts & timers, the The Shortcuts row (the setup recipes and the Copy widget script button) was hidden by a drawer style, so there was no way to open it. It shows again at the bottom of Alerts & timers."},
