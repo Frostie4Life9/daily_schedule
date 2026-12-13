@@ -16042,6 +16042,9 @@ const CHANGELOG_SHOWERCSS=(()=>{ try{ const st=document.createElement('style'); 
     '@media (pointer:coarse){.bulkfold{min-height:36px}}';
   document.head.appendChild(st); }catch(e){} return 1; })();
 const CHANGELOG=[
+  {v:'2026.12.13-i', note:"YOUR DAY LINE FITS. The line under Your day at the bottom of the focus card (0/53 done \u00b7 Extras 0/13 \u00b7 School 0/0) ran off the edge as Schoo\u2026 on a phone. It now leaves out a count with nothing in it, and drops the word done when all three are showing, so it fits.",
+    check:[
+      {t:"On the focus card, read the small line under Your day at the bottom: it should end cleanly (no \u2026 at the end), showing your step count plus Extras and School only when they have something in them.", go:'focus', at:'.fosheetsub'}
   {v:'2026.12.13-h', note:"NO LONELY ARROWS. On steps with a long product name (Brush \u2014 Crest Pro-Health Advanced Deep Clean Mint, Mouthwash \u2014 TheraBreath\u2026) the little details arrow dropped onto a line of its own under the name. It now stays on the line with the last word.",
     check:[
       {t:"On Today, scroll to Brush and Mouthwash: the small round arrow should sit right after the last word of the product name, not alone on its own line, and tapping it should still open the step's details.", go:'today', at:'.lglue'}
@@ -17297,7 +17300,14 @@ function foPaint(){
     f.querySelector('.fosec1').textContent=v.started?'ends ~'+fmtClock(v.end):'';
   }
   const tx=id=>((document.getElementById(id)||{}).textContent||'').trim();
-  const sub=(tx('cnum')+' done'+' · Extras '+tx('xnum')+' · School '+tx('conum'));
+  /* the full "0/53 done · Extras 0/13 · School 0/0" was cut off at "Schoo…" on a
+     phone: leave out a count with nothing in it (0/0), and drop "done" when all
+     three are there */
+  const has=t=>t && !/^0\s*\/\s*0$/.test(t);
+  const xs=tx('xnum'), cs=tx('conum'), more=[];
+  if(has(xs)) more.push('Extras '+xs);
+  if(has(cs)) more.push('School '+cs);
+  const sub=[tx('cnum')+(more.length>1?'':' done')].concat(more).join(' · ');
   f.querySelector('.fosheetsub').textContent=sub;
   foTick();
 }
