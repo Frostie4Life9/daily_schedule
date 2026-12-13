@@ -16023,6 +16023,10 @@ const CHANGELOG_SHOWERCSS=(()=>{ try{ const st=document.createElement('style'); 
     '@media (pointer:coarse){.bulkfold{min-height:36px}}';
   document.head.appendChild(st); }catch(e){} return 1; })();
 const CHANGELOG=[
+  {v:'2026.12.13-g', note:"SHOW ME NEVER HIDES THE SPOT. On a short page (Settings \u203a Reminders, say) Show me could not scroll the spot above this checklist, so it rang something you could not see. Now the checklist slides down out of the way, leaving its top line showing, and tapping it brings it back.",
+    check:[
+      {t:"Tap Show me on this item: Settings \u203a Reminders opens and the checklist slides down so the ringed Pick a step box is fully visible. Tap the checklist's top line and it should slide back up.", go:'set:alerts', at:'#apickid'}
+    ]},
   {v:'2026.12.13-a', note:"CHECK THIS BUILD. A small glowing pill now sits at the top of Today (and on the focus card) whenever a recent build has things for you to check. Tap it and a short checklist slides up from the bottom: each item says what to look at, Show me jumps there and rings the spot, and Works, Broken (with an optional note) or Skip answers it. Answers save to your sync server, so they clear on every device, and the next build starts by fixing anything you marked Broken. Settings \u203a Every day \u203a Check this build opens the same list.",
     check:[
       {t:"Look at the top right of the screen (Today's header, or the focus card's top line): a small glowing pill with a tick and a number should show how many checks are waiting. Tapping it opens this list.", go:'home', at:'.ckpill'},
@@ -18162,6 +18166,9 @@ function eodPaint(){
   -webkit-backdrop-filter:blur(18px) saturate(1.2);backdrop-filter:blur(18px) saturate(1.2);
   transform:translateY(calc(100% + 30px));transition:transform .32s cubic-bezier(.2,.9,.3,1);}
 #ckpanel.up{transform:none;}
+#ckpanel.ckaway{cursor:pointer;}
+#ckpanel.ckaway .ckeye{font-size:0;letter-spacing:0;}
+#ckpanel.ckaway .ckeye::after{content:'Tap here to bring the checklist back';font-size:11px;letter-spacing:.12em;}
 #ckpanel[hidden]{display:none;}
 .ckhead{display:flex;align-items:center;gap:10px;}
 .ckeye{font:500 11px/1.2 var(--au-mono,ui-monospace,monospace);letter-spacing:.12em;text-transform:uppercase;color:var(--acc,#FFC56E);
@@ -18337,8 +18344,9 @@ function ckMount(){
     if(e.key==='Escape'){ e.stopPropagation(); ckClose(); } });
   return p;
 }
+function ckUntuck(){ const p=document.getElementById('ckpanel'); if(p){ p.style.transform=''; p.classList.remove('ckaway'); } }
 function ckPanelPaint(){
-  const p=ckMount(), pend=ckPending();
+  const p=ckMount(), pend=ckPending(); ckUntuck();
   const it=pend.find(x=>x.id===PANEL.id) || pend[0] || null;
   PANEL.id=it?it.id:null;
   const SAY={works:'Works',broken:'Broken',skip:'Skipped'};
@@ -18363,7 +18371,7 @@ function ckOpen(){
   ckPull(true);
 }
 function ckClose(){
-  PANEL.open=false; ckSpotOff();
+  PANEL.open=false; ckSpotOff(); ckUntuck();
   const p=document.getElementById('ckpanel'); if(!p) return;
   p.classList.remove('up'); setTimeout(()=>{ if(!PANEL.open) p.hidden=true; },340);
 }
@@ -18408,6 +18416,13 @@ function ckSpot(it){
       const d=r.top-Math.max(16,(room-r.height)/2);
       let sc=el.parentElement; while(sc && sc!==document.body && !(sc.scrollHeight>sc.clientHeight+2 && /auto|scroll/.test(getComputedStyle(sc).overflowY))) sc=sc.parentElement;
       if(Math.abs(d)>4){ if(sc && sc!==document.body) sc.scrollTop+=d; else window.scrollBy(0,d); } }catch(e){}
+    /* a short page (Settings › Reminders) cannot scroll far enough, and the spot
+       stayed hidden behind this list: slide the list down out of its way, leaving
+       the top line showing. Tapping the list brings it back. */
+    try{ const pn=document.getElementById('ckpanel');
+      if(pn && !pn.hidden){ const r=el.getBoundingClientRect(), pr=pn.getBoundingClientRect();
+        const over=r.bottom+14-pr.top;
+        if(over>0){ const dy=Math.min(over,pr.height-58); pn.style.transform='translateY('+Math.round(dy)+'px)'; pn.classList.add('ckaway'); } } }catch(e){}
     let s=document.getElementById('ckspot');
     if(!s){ s=document.createElement('div'); s.id='ckspot'; s.setAttribute('aria-hidden','true'); document.body.appendChild(s); }
     spotEl=el; const t0=Date.now();
@@ -18421,6 +18436,12 @@ function ckSpot(it){
 }
 
 /* ---- wiring ---- */
+/* tucked out of the way by Show me: the first tap anywhere on it brings it back */
+document.addEventListener('click',e=>{
+  const p=e.target.closest('#ckpanel.ckaway'); if(!p) return;
+  if(e.target.closest('.ckx')) return;
+  e.preventDefault(); e.stopPropagation(); ckUntuck();
+},true);
 document.addEventListener('click',e=>{
   const b=e.target.closest('.ckpill,[data-ckopen]'); if(!b) return;
   e.preventDefault(); e.stopPropagation(); ckOpen();
