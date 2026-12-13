@@ -16028,6 +16028,9 @@ const CHANGELOG_SHOWERCSS=(()=>{ try{ const st=document.createElement('style'); 
     '@media (pointer:coarse){.bulkfold{min-height:36px}}';
   document.head.appendChild(st); }catch(e){} return 1; })();
 const CHANGELOG=[
+  {v:'2026.12.13-d', note:"LATE NUMBER FITS THE RING. On the focus card, once a step ran 10 or more minutes over, the count in the middle of the ring (+49:01) was wider than the ring and ran into it. Longer counts now step down a size so they always sit inside, and short ones stay big.",
+    check:[
+      {t:"Next time a step runs 10+ minutes past its done-by time, look at the ring on the focus card: the +12:34 over number should sit fully inside the circle without touching it.", go:'focus', at:'.foring'}
   {v:'2026.12.13-c', note:"ROOMIER UNDO MESSAGE. The little message that pops up at the bottom after you tick something (Done: Sandals on, Undo) could only use half the screen, so even short ones broke over two or three lines and the Undo button wrapped. It now sizes to its text and only wraps when it really is longer than the screen.",
     check:[
       {t:"Tick any step with Done on Up Next: the message at the bottom (Done: \u2026 with Undo on the right) should sit on one line, and Undo should still undo it.", go:'home', at:'.undone'}
@@ -16915,8 +16918,11 @@ html.fo-lock:has(body.fo-on:not(.on-lists)),html.fo-lock:has(body.fo-on:not(.on-
 .foringtxt b{font-family:var(--au-head);font-weight:800;font-size:46px;letter-spacing:-.05em;line-height:1;font-variant-numeric:tabular-nums;}
 .foringtxt span{font-family:var(--au-mono);font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:rgba(255,255,255,.6);}
 .foring.over .foringtxt span{color:#FFB3A6;}
+.foringtxt b[data-len="m"]{font-size:42px;}
+.foringtxt b[data-len="l"]{font-size:35px;letter-spacing:-.04em;}
 .foring.bump{animation:fo-bump .6s var(--ease);}
 @media (max-height:760px){ .foring{width:148px;height:148px;margin:auto auto 8px;} .foringtxt b{font-size:38px;} }
+@media (max-height:760px){ .foringtxt b[data-len="m"]{font-size:34px;} .foringtxt b[data-len="l"]{font-size:28px;} }
 
 .foslot{display:flex;flex-direction:column;gap:10px;}
 #focus .timerpin{margin:0;}
@@ -17224,7 +17230,7 @@ function foTick(){
   if(!w || !r){
     const n=r&&(r.querySelector('.num')||{}).textContent||'';
     ring.classList.add('idle'); ring.classList.remove('over');
-    b.textContent=n||'•'; sp.textContent=n?'step':''; return;
+    b.textContent=n||'•'; sp.textContent=n?'step':''; b.dataset.len=''; return;
   }
   const due=+w.dataset.at; let mins=1; try{ mins=Math.max(.25,dtMin(r)); }catch(e){}
   const span=mins*6e4, now=Date.now(), left=due-now;
@@ -17236,6 +17242,8 @@ function foTick(){
     ring.classList.add('over'); b.textContent='+'+foFmt(-left); sp.textContent='over';
     arc.style.strokeDashoffset='0';
   }
+  /* "+49:01" or "1:05h" is wider than the ring's inside at 46px: step the size down by length */
+  const n=b.textContent.length; b.dataset.len=n>=6?'l':(n===5?'m':'');
 }
 function foPaint(){
   if(!FO.on) return; const f=foMount();
