@@ -35,6 +35,11 @@
       /read, and READ_KEY is never accepted on the main route.
       If READ_KEY is not set, /read is simply switched off.
 
+   BUILD CHECKS (added 2026-12-13)
+      GET  /checks  with x-sync-key (SECRET), or ?k=<READ_KEY> for read-only.
+      POST /checks  {"answers":{"<build>#<n>":{a,note,at,v,t}}} with the SECRET.
+      Add &fmt=md to a GET for a plain list: Broken, Works, Skipped.
+
    CANVAS FEED (added 2026-10-31)
       GET /canvas with headers x-sync-key (the SECRET) and x-feed (your
       private Canvas calendar link). The Worker fetches the .ics and hands
@@ -141,6 +146,72 @@ function keyMatches(given, want) {
     if (given.charCodeAt(i) !== want.charCodeAt(i)) ok = false;
   }
   return ok;
+}
+
+/* ---- "Check this build" answers (added 2026-12-13) ----
+   Each app build lists 1-3 things to check; the app posts your Works / Broken /
+   Skip answers here. One KV key, merged per item, newer answer wins, so two
+   devices never undo each other. Read by the app with the SECRET, and by
+   Claude with READ_KEY: GET /checks?k=<READ_KEY>  (add &fmt=md for a list). */
+const CHECKS = 'checks';
+const CHECKS_MAX = 400;
+const CHECK_A = ['works', 'broken', 'skip', ''];
+
+async function checksRead(env) {
+  try {
+    const o = JSON.parse((await env.STATE.get(CHECKS)) || '{}');
+    return (o && o.answers && typeof o.answers === 'object') ? o : { answers: {}, updated: null };
+  } catch (e) { return { answers: {}, updated: null }; }
+}
+
+function checksMd(o) {
+  const rows = Object.keys(o.answers).map(id => Object.assign({ id: id }, o.answers[id]))
+    .filter(x => x.a).sort((a, b) => (+b.at || 0) - (+a.at || 0));
+  const when = t => t ? new Date(+t).toISOString().slice(0, 16).replace('T', ' ') + 'Z' : '?';
+  const part = (k, title) => {
+    const r = rows.filter(x => x.a === k);
+    return '## ' + title + ' (' + r.length + ')\n' + (r.length ? r.map(x =>
+      '- [' + x.id + '] ' + (x.t || '') + (x.note ? '\n  - Note: ' + x.note : '') + '\n  - Answered ' + when(x.at)).join('\n') : '- none') + '\n';
+  };
+  return '# Protocol build checks\nUpdated ' + when(o.updated) + '. Newest first. Fix Broken before new work.\n\n' +
+    part('broken', 'Broken') + '\n' + part('works', 'Works') + '\n' + part('skip', 'Skipped');
+}
+
+async function checksRoute(request, env, url, canWrite) {
+  const hdr = Object.assign({ 'cache-control': 'no-store' }, CORS);
+  if (request.method === 'GET') {
+    const o = await checksRead(env);
+    if (url.searchParams.get('fmt') === 'md') {
+      return new Response(checksMd(o), { headers: Object.assign({ 'content-type': 'text/markdown; charset=utf-8' }, hdr) });
+    }
+    return new Response(JSON.stringify(o), { headers: Object.assign({ 'content-type': 'application/json' }, hdr) });
+  }
+  if (!canWrite) return reply({ error: 'read-only' }, 405);
+  if (request.method !== 'POST') return reply({ error: 'method not allowed' }, 405);
+  const body = await request.text();
+  if (body.length > 64 * 1024) return reply({ error: 'payload too large' }, 413);
+  let inn;
+  try { inn = JSON.parse(body).answers; } catch (e) { inn = null; }
+  if (!inn || typeof inn !== 'object') return reply({ error: 'expected {"answers":{...}}' }, 400);
+  const o = await checksRead(env);
+  let n = 0;
+  Object.keys(inn).slice(0, 100).forEach(id => {
+    const x = inn[id];
+    if (!x || typeof x !== 'object' || id.length > 60 || CHECK_A.indexOf(x.a) === -1) return;
+    const at = Math.min(+x.at || Date.now(), Date.now() + 60e3);
+    const have = o.answers[id];
+    if (have && (+have.at || 0) >= at) return;
+    o.answers[id] = { a: x.a, note: String(x.note || '').slice(0, 500), at: at,
+      v: String(x.v || '').slice(0, 20), t: String(x.t || '').slice(0, 300) };
+    n++;
+  });
+  const ids = Object.keys(o.answers);
+  if (ids.length > CHECKS_MAX) {
+    ids.sort((a, b) => (+o.answers[a].at || 0) - (+o.answers[b].at || 0))
+      .slice(0, ids.length - CHECKS_MAX).forEach(id => { delete o.answers[id]; });
+  }
+  if (n) { o.updated = Date.now(); await env.STATE.put(CHECKS, JSON.stringify(o)); }
+  return new Response(JSON.stringify(o), { headers: Object.assign({ 'content-type': 'application/json' }, hdr) });
 }
 
 /* ---- Someday inbox: things said to Siri wait here for the app ---- */
@@ -710,6 +781,16 @@ export default {
     }
 
     const url = new URL(request.url);
+
+    // ---- build check answers: the SECRET reads and writes, READ_KEY only reads ----
+    if (url.pathname === '/checks') {
+      const sk = (request.headers.get('x-sync-key') || '').trim();
+      const rk = (request.headers.get('x-read-key') || url.searchParams.get('k') || '').trim();
+      const owner = !!env.SECRET && keyMatches(sk || rk, String(env.SECRET).trim());
+      const reader = !!env.READ_KEY && keyMatches(rk, String(env.READ_KEY).trim());
+      if (!owner && !reader) return reply({ error: 'unauthorized' }, 401);
+      return checksRoute(request, env, url, owner);
+    }
 
     // ---- read-only route: separate key, GET only ----
     if (url.pathname === '/read') {

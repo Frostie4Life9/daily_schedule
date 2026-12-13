@@ -13630,7 +13630,7 @@ document.getElementById('histcopy').addEventListener('click',()=>{
    Setup folds away; its folded row carries the worst status inside it, so a
    broken sync still shows in red without unfolding. */
 const SETGROUPS=[
-  ['Every day',[['review','Review'],['grades','Grades'],['hours','Pre-med hours'],['hist','Streak & history']]],
+  ['Every day',[['buildcheck','Check this build'],['review','Review'],['grades','Grades'],['hours','Pre-med hours'],['hist','Streak & history']]],
   ['Your routine',[['@opt','Show optional steps'],['plan','Full schedule'],['alerts','Reminders'],['shelf','Products']]],
   ['@setup',[['sync','Sync'],['feeds','School feeds'],['nudges','Overdue nudges'],['shortcuts','Shortcuts & widget'],['timers','Phone timers'],['dayend','Day ends at']]],
   ['',[['about','About & backup']]]
@@ -13641,6 +13641,7 @@ const SETTITLE={grades:'Grades',hours:'Pre-med hours',canvas:'Canvas',lsuite:'Le
 const PRODTABS=[['shelf','Yours'],['guide','What they are'],['money','Cost']];
 function setSub(id){
   try{
+    if(id==='buildcheck') return typeof ckSub==='function'?ckSub():'';
     if(id==='review'){ const n=reviewItems().length; return n?`<em class="hot">${n} overdue</em>`:'All clear'; }
     if(id==='hist'){ const n=S.streak||0; return n+(n===1?' day':' days'); }
     if(id==='sync'){ const say=(SYNCSAY[SYNCST.k]||SYNCSAY.err)[0], last=syncLastOk();
@@ -13665,6 +13666,9 @@ function setSub(id){
 }
 function setFoldOpen(){ try{ return localStorage.getItem('protoSetupOpen')==='1'; }catch(e){ return false; } }
 function setRow(id,l){
+  /* owner-only: Check this build needs Sync, where its answers are kept */
+  if(id==='buildcheck') return (typeof ckOwner==='function' && ckOwner())
+    ? `<button class="setrow" type="button" data-ckopen><span class="setl">${esc(l)}</span><span class="sets">${setSub(id)}</span><svg class="setchev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>` : '';
   return id==='@opt'
     ? `<button class="setrow" type="button" data-setopt role="switch" aria-checked="${!S.hideopt}"><span class="setl">${esc(l)}</span>`+
       `<span class="setsw${S.hideopt?'':' on'}"><i></i></span></button>`
@@ -16019,6 +16023,12 @@ const CHANGELOG_SHOWERCSS=(()=>{ try{ const st=document.createElement('style'); 
     '@media (pointer:coarse){.bulkfold{min-height:36px}}';
   document.head.appendChild(st); }catch(e){} return 1; })();
 const CHANGELOG=[
+  {v:'2026.12.13-a', note:"CHECK THIS BUILD. A small glowing pill now sits at the top of Today (and on the focus card) whenever a recent build has things for you to check. Tap it and a short checklist slides up from the bottom: each item says what to look at, Show me jumps there and rings the spot, and Works, Broken (with an optional note) or Skip answers it. Answers save to your sync server, so they clear on every device, and the next build starts by fixing anything you marked Broken. Settings \u203a Every day \u203a Check this build opens the same list.",
+    check:[
+      {t:"Look at the top right of the screen (Today's header, or the focus card's top line): a small glowing pill with a tick and a number should show how many checks are waiting. Tapping it opens this list.", go:'home', at:'.ckpill'},
+      {t:"Tap Show me here. Settings \u203a About & backup should open and ring the list under What's new, which now shows this build's checks.", go:'set:about', at:'#ckabout'},
+      {t:"Tap Broken on this one: a note box should open. Type anything and tap Send. It should leave the list, the pill's number should drop by one, and Undo should bring it back. Then answer it Works.", go:'', at:''}
+    ]},
   {v:'2026.12.12-f', note:"LIP BALM AFTER THE SHIRT. In Grooming & dressing, Lip balm now comes after Get dressed, right before Mirror check, so pulling your shirt over your head no longer wipes it onto the collar. Mirror check also reminds you to look at your hair on days you style it."},
   {v:'2026.12.12-e', note:"BODY LOTION AT NIGHT. AmLactin moved from the morning to End of day: the morning Body lotion is now skipped and the night one is on and counts toward your day. Lactic acid makes skin more sun-sensitive, so night is the better time for it. Either row's skip button flips it back. Also new after the shower: Underwear on (once the deodorant is dry) and Hang the towel spread out, so it dries instead of mildewing. Hair styling is now two steps for the days you switch it to Styling: Blow-dry until bone dry, then Style hair on dry hair (the old towel-dry-to-damp and leave-in steps are gone)."},
   {v:'2026.12.12-d', note:"THE SHOWER IN YOUR REAL ORDER. Wash body (and the scrubber) now sits in the conditioner wait, where you actually do it, alongside the touch-up shave on its days. Then Rinse hair, head back, and Rinse body last, so the final water down your back is clean instead of carrying conditioner. Face is still last."},
@@ -18131,5 +18141,298 @@ function eodPaint(){
 #setwrap .abreset .footbtns{padding:0 14px 14px;}
 @media (prefers-reduced-motion:reduce){ #setwrap .setfold .setfoldrow .setchev{transition:none;} }
 </style>
+<style id="buildcheck-css">
+/* CHECK THIS BUILD (2026.12.13-a). Owner-only: shows only on a device with Sync set up. */
+.ckpill{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 11px 0 9px;margin-right:4px;border-radius:999px;
+  border:1px solid color-mix(in srgb,var(--acc,#FFC56E) 45%,transparent);background:var(--glass,rgba(255,255,255,.08));
+  color:var(--acc,#FFC56E);font:600 12px/1 var(--au-mono,ui-monospace,monospace);letter-spacing:.02em;cursor:pointer;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.18);align-self:center;white-space:nowrap;flex:0 0 auto;}
+.ckpill[hidden]{display:none;}
+.ckpill svg{width:14px;height:14px;stroke:currentColor;stroke-width:2.4;fill:none;stroke-linecap:round;stroke-linejoin:round;}
+.ckpill::before{content:'';width:6px;height:6px;border-radius:50%;background:currentColor;box-shadow:0 0 8px currentColor;animation:ck-dot 2.4s ease-in-out infinite;}
+.ckpill:active{transform:scale(.94);}
+@keyframes ck-dot{50%{opacity:.35;}}
+.fotop .ckpill{margin:0 0 0 10px;align-self:center;}
+.ghbtns{display:inline-flex;align-items:center;}
+
+#ckpanel{position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));z-index:119;max-width:520px;margin:0 auto;
+  padding:14px 16px 14px;border-radius:26px;color:var(--ink,#EEF0F3);
+  background:var(--glass,rgba(255,255,255,.08)),color-mix(in srgb,var(--solid,#17141F) 86%,transparent);
+  border:1px solid var(--glass-line,rgba(255,255,255,.16));box-shadow:var(--glass-shadow),0 24px 60px -10px rgba(0,0,0,.6);
+  -webkit-backdrop-filter:blur(18px) saturate(1.2);backdrop-filter:blur(18px) saturate(1.2);
+  transform:translateY(calc(100% + 30px));transition:transform .32s cubic-bezier(.2,.9,.3,1);}
+#ckpanel.up{transform:none;}
+#ckpanel[hidden]{display:none;}
+.ckhead{display:flex;align-items:center;gap:10px;}
+.ckeye{font:500 11px/1.2 var(--au-mono,ui-monospace,monospace);letter-spacing:.12em;text-transform:uppercase;color:var(--acc,#FFC56E);
+  flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.ckx{width:36px;height:36px;margin:-6px -8px -6px 0;border:0;border-radius:18px;background:transparent;color:inherit;display:grid;place-items:center;cursor:pointer;}
+.ckx svg{width:18px;height:18px;stroke:currentColor;stroke-width:2;fill:none;stroke-linecap:round;}
+.cktext{margin:8px 0 10px;font:600 16.5px/1.35 var(--au-head,system-ui);letter-spacing:-.01em;}
+.ckshow{display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 14px;margin-bottom:12px;border-radius:999px;cursor:pointer;
+  border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.07);color:inherit;font:500 13px/1 'Instrument Sans',system-ui,sans-serif;}
+.ckshow svg{width:15px;height:15px;stroke:currentColor;stroke-width:2;fill:none;stroke-linecap:round;stroke-linejoin:round;}
+.ckbtns{display:flex;gap:8px;}
+.ckbtns button{flex:1;height:48px;border-radius:16px;border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.07);color:inherit;
+  font:700 15px/1 var(--au-head,system-ui);letter-spacing:-.01em;cursor:pointer;}
+.ckbtns button:active,.ckshow:active{transform:scale(.96);}
+.ckbtns .ckworks{flex:1.3;border:0;background:linear-gradient(115deg,var(--g1,#FFD36E),var(--g2,#FFB37A) 55%,var(--g3,#FF9C8A));color:var(--gink,#2A1206);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.45);}
+.ckbtns .ckbroken{color:#FFB3A6;border-color:rgba(255,140,120,.35);}
+.ckbtns .ckskip{flex:.8;color:rgba(255,255,255,.7);}
+.cknote{display:flex;gap:8px;margin-top:10px;}
+.cknote[hidden]{display:none;}
+.cknote input{flex:1;min-width:0;height:44px;padding:0 14px;border-radius:14px;border:1px solid rgba(255,140,120,.35);background:rgba(0,0,0,.25);
+  color:inherit;font:16px 'Instrument Sans',system-ui,sans-serif;}
+.cknote button{height:44px;padding:0 16px;border-radius:14px;border:0;background:#FF8C78;color:#2A0D06;font:700 14px var(--au-head,system-ui);cursor:pointer;}
+.ckfoot{display:flex;align-items:center;gap:10px;margin-top:12px;min-height:22px;}
+.ckdots{display:flex;gap:6px;flex-wrap:wrap;}
+.ckdots button{width:22px;height:22px;padding:0;border:0;background:transparent;display:grid;place-items:center;cursor:pointer;}
+.ckdots button::before{content:'';width:8px;height:8px;border-radius:50%;background:rgba(255,255,255,.25);}
+.ckdots button[aria-current="true"]::before{background:var(--acc,#FFC56E);box-shadow:0 0 8px var(--acc,#FFC56E);}
+.ckstat{margin-left:auto;font:12px/1.3 var(--au-mono,ui-monospace,monospace);color:rgba(255,255,255,.6);text-align:right;}
+.ckstat button{border:0;background:transparent;color:var(--acc,#FFC56E);font:inherit;text-decoration:underline;padding:4px 2px;cursor:pointer;}
+.ckdone{margin:8px 0 2px;font:600 16px/1.4 var(--au-head,system-ui);}
+
+#ckspot{position:fixed;z-index:118;pointer-events:none;border-radius:16px;border:2px solid var(--acc,#FFC56E);
+  box-shadow:0 0 0 4px color-mix(in srgb,var(--acc,#FFC56E) 30%,transparent),0 0 0 200vmax rgba(5,4,10,.55);
+  opacity:0;transition:opacity .3s ease;}
+#ckspot.on{opacity:1;animation:ck-ring 1.2s ease-in-out infinite;}
+@keyframes ck-ring{50%{box-shadow:0 0 0 9px color-mix(in srgb,var(--acc,#FFC56E) 14%,transparent),0 0 0 200vmax rgba(5,4,10,.55);}}
+
+.ckabout{margin:8px 0 0;padding:0;list-style:none;display:flex;flex-direction:column;gap:6px;}
+.ckabout li{display:flex;gap:8px;align-items:baseline;font-size:13.5px;line-height:1.4;}
+.ckabout li b{flex:0 0 auto;font:600 10.5px/1.6 var(--au-mono,ui-monospace,monospace);letter-spacing:.06em;text-transform:uppercase;
+  padding:0 7px;border-radius:999px;background:rgba(255,255,255,.08);color:rgba(255,255,255,.65);}
+.ckabout li b.works{color:#7FE3B5;} .ckabout li b.broken{color:#FFB3A6;} .ckabout li b.todo{color:var(--acc,#FFC56E);}
+.ckaboutgo{margin-top:8px;}
+.ckabout li.ckah{font:500 11px/1.4 var(--au-mono,ui-monospace,monospace);letter-spacing:.1em;text-transform:uppercase;color:var(--acc,#FFC56E);}
+@media (prefers-reduced-motion:reduce){ #ckpanel{transition:none;} #ckspot.on,.ckpill::before{animation:none;} }
+</style>
+<script>
+/* CHECK THIS BUILD (2026.12.13-a).
+   Each CHANGELOG entry can carry check:[{t, go, at}] -- plain-English things
+   to verify after that build ships. t is what to check, go is where to take
+   you first (home | today | lists | focus | set | set:<settings page id>),
+   at is a CSS selector for the spot to ring.
+   Owner-only: nothing here shows unless this device has Sync set up, since
+   the answers are stored on the sync Worker (GET/POST /checks), where a later
+   Claude session reads them (/checks?k=READ_KEY&fmt=md).
+   An item is pending until it has an answer: works, broken (with an optional
+   note) or skip. Undo writes a blank answer, which brings it back. */
+(function(){
+const CKKEY='protocol_checks_v1';
+const ICK='<svg viewBox="0 0 24 24" aria-hidden="true"><polyline points="5 12.5 10 17 19 7"/></svg>';
+const IX='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+const IEYE='<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/></svg>';
+function ckLoad(){ try{ const o=JSON.parse(localStorage.getItem(CKKEY)||'{}'); return {answers:(o&&o.answers&&typeof o.answers==='object')?o.answers:{}, unsent:Array.isArray(o&&o.unsent)?o.unsent:[]}; }catch(e){ return {answers:{},unsent:[]}; } }
+let CK=ckLoad();
+function ckSave(){ try{ localStorage.setItem(CKKEY,JSON.stringify(CK)); }catch(e){} }
+function ckOwner(){ try{ const c=syncCfg(); return !!(c.url && c.key); }catch(e){ return false; } }
+function ckItems(){
+  const out=[];
+  (typeof CHANGELOG!=='undefined'?CHANGELOG:[]).forEach(c=>{ (c.check||[]).forEach((x,i)=>{ out.push({id:c.v+'#'+(i+1), v:c.v, t:x.t, go:x.go||'home', at:x.at||''}); }); });
+  return out;
+}
+function ckAns(id){ const a=CK.answers[id]; return a && a.a ? a : null; }
+function ckPending(){ return ckItems().filter(x=>!ckAns(x.id)); }
+window.ckOwner=ckOwner;
+window.ckSub=function(){ const n=ckPending().length; return n?`<em class="hot">${n} to check</em>`:'All checked'; };
+
+/* ---- the Worker: answers merge, newer wins per item ---- */
+function ckMerge(srv){
+  if(!srv || !srv.answers || typeof srv.answers!=='object') return false;
+  let ch=false;
+  Object.keys(srv.answers).forEach(id=>{ const s=srv.answers[id], h=CK.answers[id];
+    if(s && (!h || (+s.at||0)>(+h.at||0))){ CK.answers[id]=s; ch=true; } });
+  if(ch) ckSave();
+  return ch;
+}
+let ckBusy=false, ckPulled=0;
+function ckPush(){
+  if(!ckOwner() || !CK.unsent.length || ckBusy) return Promise.resolve();
+  const sc=syncCfg(), ids=CK.unsent.slice(), body={answers:{}};
+  ids.forEach(id=>{ if(CK.answers[id]) body.answers[id]=CK.answers[id]; });
+  ckBusy=true;
+  return fetch(sc.url+'/checks',{method:'POST',headers:syncHeaders(sc),body:JSON.stringify(body)})
+    .then(r=>r.ok?r.json():null).then(j=>{
+      if(!j || !j.answers) return;
+      CK.unsent=CK.unsent.filter(id=>ids.indexOf(id)===-1); ckSave(); ckMerge(j); ckPaint();
+    }).catch(()=>{}).finally(()=>{ ckBusy=false; });
+}
+function ckPull(force){
+  if(!ckOwner()) return Promise.resolve();
+  if(!force && Date.now()-ckPulled<5*60e3) return Promise.resolve();
+  ckPulled=Date.now();
+  const sc=syncCfg();
+  return fetch(sc.url+'/checks',{headers:{'x-sync-key':sc.key},cache:'no-store'})
+    .then(r=>r.ok?r.json():null).then(j=>{ if(ckMerge(j)) ckPaint(); }).catch(()=>{}).then(()=>ckPush());
+}
+function ckAnswer(id,a,note){
+  const it=ckItems().find(x=>x.id===id); if(!it) return;
+  const prev=CK.answers[id]||null;
+  CK.answers[id]={a:a, note:a==='broken'?String(note||'').trim().slice(0,500):'', at:Date.now(), v:it.v, t:String(it.t).slice(0,300)};
+  if(CK.unsent.indexOf(id)===-1) CK.unsent.push(id);
+  ckSave(); ckPush();
+  return prev;
+}
+
+/* ---- the indicator: in the header, and on the focus card's top line ---- */
+function ckPillHtml(n){ return ICK+'<span>'+n+'</span>'; }
+function ckPills(){
+  const out=[];
+  const hb=document.querySelector('header.gh .ghbtns');
+  if(hb){ let p=hb.querySelector('.ckpill'); if(!p){ p=document.createElement('button'); p.type='button'; p.className='ckpill'; p.id='ckpill'; hb.insertBefore(p,hb.firstChild); } out.push(p); }
+  const ft=document.querySelector('#focus .fotop');
+  if(ft){ let p=ft.querySelector('.ckpill'); if(!p){ p=document.createElement('button'); p.type='button'; p.className='ckpill'; p.id='ckpillfo'; ft.appendChild(p); } out.push(p); }
+  return out;
+}
+function ckPaint(){
+  const own=ckOwner(), n=own?ckPending().length:0;
+  ckPills().forEach(p=>{ p.hidden=!n; if(n){ p.innerHTML=ckPillHtml(n);
+    p.setAttribute('aria-label',n+(n===1?' thing':' things')+' to check from the latest builds'); p.title='Check this build: '+n+' left'; } });
+  ckAbout();
+  if(PANEL.open) ckPanelPaint();
+  try{ if(typeof SETOPEN!=='undefined' && SETOPEN) paintSettings(); }catch(e){}
+}
+/* About & backup: the newest build's checks under What's new */
+function ckAbout(){
+  const wn=document.querySelector('.whatsnew'); if(!wn) return;
+  let ul=document.getElementById('ckabout');
+  const items=ckItems().filter(x=>x.v===BUILD);
+  if(!items.length){ if(ul) ul.remove(); return; }
+  if(!ul){ ul=document.createElement('ul'); ul.id='ckabout'; ul.className='ckabout'; wn.after(ul); }
+  const own=ckOwner();
+  ul.innerHTML='<li class="ckah">After this build, check:</li>'+items.map(x=>{ const a=ckAns(x.id), k=a?a.a:'todo';
+    return `<li><b class="${k}">${k==='todo'?'To do':esc(k)}</b><span>${esc(x.t)}</span></li>`; }).join('')+
+    (own&&items.some(x=>!ckAns(x.id))?'<li><button type="button" class="ckshow ckaboutgo" data-ckopen>'+ICK+'Check these now</button></li>':'');
+}
+
+/* ---- review mode ---- */
+const PANEL={open:false, id:null, broken:false, last:null};
+function ckMount(){
+  let p=document.getElementById('ckpanel'); if(p) return p;
+  p=document.createElement('div'); p.id='ckpanel'; p.hidden=true; p.setAttribute('role','dialog'); p.setAttribute('aria-label','Check this build');
+  document.body.appendChild(p);
+  p.addEventListener('click',e=>{
+    const b=e.target.closest('button'); if(!b) return;
+    if(b.classList.contains('ckx')) return ckClose();
+    if(b.dataset.ckgo) return ckSpot(ckItems().find(x=>x.id===PANEL.id));
+    if(b.dataset.ckdot){ PANEL.id=b.dataset.ckdot; PANEL.broken=false; ckPanelPaint(); return; }
+    if(b.dataset.ckundo!==undefined){ const l=PANEL.last; if(!l) return;
+      if(l.prev) CK.answers[l.id]=Object.assign({},l.prev,{at:Date.now()}); else CK.answers[l.id]={a:'',note:'',at:Date.now(),v:l.v,t:l.t};
+      if(CK.unsent.indexOf(l.id)===-1) CK.unsent.push(l.id); ckSave(); ckPush();
+      PANEL.id=l.id; PANEL.last=null; PANEL.broken=false; ckPaint(); return; }
+    const a=b.dataset.cka; if(!a) return;
+    if(a==='broken' && !PANEL.broken){ PANEL.broken=true; ckPanelPaint(); const i=p.querySelector('.cknote input'); if(i) setTimeout(()=>i.focus(),50); return; }
+    const note=a==='broken'?(p.querySelector('.cknote input')||{}).value:'';
+    const it=ckItems().find(x=>x.id===PANEL.id); if(!it) return;
+    const prev=ckAnswer(it.id,a,note);
+    PANEL.last={id:it.id, v:it.v, t:it.t, a:a, prev:prev};
+    PANEL.broken=false; ckSpotOff();
+    const nx=ckPending()[0]; PANEL.id=nx?nx.id:null;
+    ckPaint();
+  });
+  p.addEventListener('keydown',e=>{ if(e.key==='Enter' && e.target.matches('.cknote input')){ e.preventDefault(); const b=p.querySelector('.cknote button'); if(b) b.click(); }
+    if(e.key==='Escape'){ e.stopPropagation(); ckClose(); } });
+  return p;
+}
+function ckPanelPaint(){
+  const p=ckMount(), pend=ckPending();
+  const it=pend.find(x=>x.id===PANEL.id) || pend[0] || null;
+  PANEL.id=it?it.id:null;
+  const SAY={works:'Works',broken:'Broken',skip:'Skipped'};
+  const stat=PANEL.last?`Saved: ${SAY[PANEL.last.a]} <button type="button" data-ckundo>Undo</button>`:'';
+  if(!it){
+    p.innerHTML=`<div class="ckhead"><span class="ckeye">Check this build</span><button class="ckx" type="button" aria-label="Close">${IX}</button></div>`+
+      `<p class="ckdone">All checked. Your answers are saved for the next build.</p><div class="ckfoot"><span class="ckstat">${stat}</span></div>`;
+    return;
+  }
+  const n=pend.indexOf(it)+1;
+  p.innerHTML=`<div class="ckhead"><span class="ckeye">Check · ${esc(it.v)} · ${n} of ${pend.length}</span><button class="ckx" type="button" aria-label="Close">${IX}</button></div>`+
+    `<p class="cktext">${esc(it.t)}</p>`+
+    (it.at?`<button class="ckshow" type="button" data-ckgo="1">${IEYE}Show me</button>`:'')+
+    `<div class="ckbtns"><button type="button" class="ckworks" data-cka="works">Works</button><button type="button" class="ckbroken" data-cka="broken" aria-expanded="${PANEL.broken}">Broken</button><button type="button" class="ckskip" data-cka="skip">Skip</button></div>`+
+    `<div class="cknote"${PANEL.broken?'':' hidden'}><input type="text" maxlength="500" placeholder="What went wrong? (optional)" enterkeyhint="send"><button type="button" data-cka="broken">Send</button></div>`+
+    `<div class="ckfoot"><div class="ckdots">${pend.length>1?pend.map(x=>`<button type="button" data-ckdot="${esc(x.id)}" aria-label="Item ${pend.indexOf(x)+1}" aria-current="${x.id===it.id}"></button>`).join(''):''}</div><span class="ckstat">${stat}</span></div>`;
+}
+function ckOpen(){
+  if(!ckOwner()) return;
+  const p=ckMount(); PANEL.open=true; PANEL.last=null; PANEL.broken=false; PANEL.id=null;
+  ckPanelPaint(); p.hidden=false; requestAnimationFrame(()=>requestAnimationFrame(()=>p.classList.add('up')));
+  ckPull(true);
+}
+function ckClose(){
+  PANEL.open=false; ckSpotOff();
+  const p=document.getElementById('ckpanel'); if(!p) return;
+  p.classList.remove('up'); setTimeout(()=>{ if(!PANEL.open) p.hidden=true; },340);
+}
+window.ckOpen=ckOpen;
+
+/* ---- take you there, and ring the spot ---- */
+function ckGo(go){
+  const inSet=()=>typeof SETOPEN!=='undefined' && SETOPEN;
+  if(/^set/.test(go)){
+    const id=go.split(':')[1]||'';
+    openSettings(id||undefined);
+    return id?420:380;
+  }
+  let wait=0;
+  if(inSet()){ closeSettings(); wait=400; }
+  try{ closeSheet(); }catch(e){}
+  if(go==='lists'){ if(typeof FO!=='undefined' && FO.on) foLeave(false); showViewNow('lists'); }
+  else if(go==='today'){ if(typeof FO!=='undefined' && FO.on){ foLeave(true); wait=Math.max(wait,500); } showViewNow('today'); }
+  else if(go==='focus'){ try{ foSetWanted(true); foSync(); }catch(e){} }
+  else { if(!(typeof FO!=='undefined' && FO.on)) showViewNow('today'); }   /* home: wherever the day starts */
+  return wait;
+}
+function ckVisible(el){
+  if(!el || !el.getClientRects().length) return false;
+  for(let n=el;n && n.nodeType===1;n=n.parentElement){ const cs=getComputedStyle(n); if(cs.visibility==='hidden' || cs.display==='none') return false; }
+  return true;
+}
+let spotT=0, spotRaf=0, spotEl=null;
+function ckSpotOff(){ clearTimeout(spotT); cancelAnimationFrame(spotRaf); spotEl=null; const s=document.getElementById('ckspot'); if(s){ s.classList.remove('on'); } }
+function ckSpot(it){
+  if(!it) return;
+  ckSpotOff();
+  const wait=ckGo(it.go);
+  setTimeout(()=>{
+    const el=[...document.querySelectorAll(it.at)].find(ckVisible);
+    const st=document.querySelector('#ckpanel .ckstat');
+    if(!el){ if(st) st.textContent='Could not find that spot. If it is missing, that counts as Broken.'; return; }
+    /* centre it in the space above the checklist, not behind it */
+    try{ el.scrollIntoView({block:'center'}); }catch(e){}
+    try{ const pn=document.getElementById('ckpanel'), r=el.getBoundingClientRect();
+      const room=pn&&!pn.hidden?pn.getBoundingClientRect().top:innerHeight;
+      const d=r.top-Math.max(16,(room-r.height)/2);
+      let sc=el.parentElement; while(sc && sc!==document.body && !(sc.scrollHeight>sc.clientHeight+2 && /auto|scroll/.test(getComputedStyle(sc).overflowY))) sc=sc.parentElement;
+      if(Math.abs(d)>4){ if(sc && sc!==document.body) sc.scrollTop+=d; else window.scrollBy(0,d); } }catch(e){}
+    let s=document.getElementById('ckspot');
+    if(!s){ s=document.createElement('div'); s.id='ckspot'; s.setAttribute('aria-hidden','true'); document.body.appendChild(s); }
+    spotEl=el; const t0=Date.now();
+    const track=()=>{ if(spotEl!==el) return; const r=el.getBoundingClientRect(), pad=6;
+      s.style.left=(r.left-pad)+'px'; s.style.top=(r.top-pad)+'px'; s.style.width=(r.width+pad*2)+'px'; s.style.height=(r.height+pad*2)+'px';
+      const br=parseFloat(getComputedStyle(el).borderTopLeftRadius)||10; s.style.borderRadius=(br+pad)+'px';
+      if(Date.now()-t0<4200) spotRaf=requestAnimationFrame(track); };
+    track(); s.classList.add('on');
+    spotT=setTimeout(ckSpotOff,4200);
+  },wait);
+}
+
+/* ---- wiring ---- */
+document.addEventListener('click',e=>{
+  const b=e.target.closest('.ckpill,[data-ckopen]'); if(!b) return;
+  e.preventDefault(); e.stopPropagation(); ckOpen();
+},true);
+/* the focus card is built after this runs; repaint the pill when it appears */
+try{ { new MutationObserver(()=>{ if(document.querySelector('#focus .fotop') && !document.getElementById('ckpillfo')) ckPaint(); }).observe(document.body,{childList:true}); } }catch(e){}
+ckPaint();
+setTimeout(()=>ckPull(true),3000);
+document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='visible'){ ckPull(false); ckPaint(); } });
+window.addEventListener('online',()=>ckPush());
+window.addEventListener('storage',e=>{ if(e.key==='protocol_sync_v1'||e.key===CKKEY){ CK=ckLoad(); ckPaint(); } });
+})();
+</script>
 </body>
 </html>
