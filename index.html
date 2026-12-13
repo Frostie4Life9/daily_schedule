@@ -16023,6 +16023,10 @@ const CHANGELOG_SHOWERCSS=(()=>{ try{ const st=document.createElement('style'); 
     '@media (pointer:coarse){.bulkfold{min-height:36px}}';
   document.head.appendChild(st); }catch(e){} return 1; })();
 const CHANGELOG=[
+  {v:'2026.12.13-e', note:"EVERY BLOCK NAMED ON THE DAY STRIP. The strip of blocks under the clock on Today hid the name of any block with few steps, so Dress and Day showed as two blank boxes between Out and Night. When all the names fit on one row (they do on a phone), each block is now at least as wide as its name, and the rest of the space is still shared by step count.",
+    check:[
+      {t:"On Today, look at the strip of blocks under the big clock: it should read Morning, Shower, Out, Dress, Day, Night with no blank boxes, and the fill and the white needle should still line up with where you are.", go:'today', at:'.pstrip'}
+    ]},
   {v:'2026.12.13-a', note:"CHECK THIS BUILD. A small glowing pill now sits at the top of Today (and on the focus card) whenever a recent build has things for you to check. Tap it and a short checklist slides up from the bottom: each item says what to look at, Show me jumps there and rings the spot, and Works, Broken (with an optional note) or Skip answers it. Answers save to your sync server, so they clear on every device, and the next build starts by fixing anything you marked Broken. Settings \u203a Every day \u203a Check this build opens the same list.",
     check:[
       {t:"Look at the top right of the screen (Today's header, or the focus card's top line): a small glowing pill with a tick and a number should show how many checks are waiting. Tapping it opens this list.", go:'home', at:'.ckpill'},
@@ -16580,6 +16584,8 @@ body.ins-pre #daytime > .dthint:first-child{display:none;}
   transition:color .4s ease;}
 .pseg.full>em,.pseg.pslow.half>em{color:#08130E;}
 .pseg.tiny>em{display:none;}
+.pstrip.roomy .pseg{flex-basis:0;min-width:min-content;}
+.pstrip.roomy .pseg>em,.pstrip.roomy .pseg.tiny>em{display:block;position:relative;left:auto;top:auto;transform:none;padding:0 7px;line-height:28px;}
 .pseg.now{box-shadow:inset 0 0 0 1px rgba(255,255,255,.14);}
 .pneedle{position:absolute;top:-6px;bottom:-6px;width:2px;margin-left:-1px;border-radius:1px;background:#fff;left:0;
   transition:left 1s var(--ease),opacity .4s ease;pointer-events:none;}
@@ -17038,6 +17044,12 @@ function paintPace(){
     acc+=s.total;
   });
   segs.forEach((g,i)=>g.classList.toggle('now',i===nowSeg));
+  /* short blocks (Dress, Day) used to lose their label below 11% of the steps and
+     showed as blank boxes. When every label fits on one row, each segment grows
+     from its own label width instead (roughly 6.6px a letter plus padding). */
+  { const need=v.sections.reduce((a,s)=>a+String(s.name).length*6.6+17,0);
+    const room=strip.clientWidth||Math.min(window.innerWidth,720)-40;
+    strip.classList.toggle('roomy',need<=room); }
   const nd=strip.querySelector('.pneedle');
   if(nd){
     if(v.needle==null){ nd.hidden=true; }
