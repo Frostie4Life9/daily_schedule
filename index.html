@@ -16023,6 +16023,10 @@ const CHANGELOG_SHOWERCSS=(()=>{ try{ const st=document.createElement('style'); 
     '@media (pointer:coarse){.bulkfold{min-height:36px}}';
   document.head.appendChild(st); }catch(e){} return 1; })();
 const CHANGELOG=[
+  {v:'2026.12.13-f', note:"TODAY CARDS MATCH THE REST. The cards that show up on Today (Your week on Sundays, Wrapping up at night, Exam, Finals and Someday) were the last solid grey panels with a flat blue button. They are glass now like Up Next and the stats strip, with Aurora headings, and the main button (Plan the week, All to tomorrow) wears the same glowing gradient as Done.",
+    check:[
+      {t:"On Today, find a card under the stats strip (Your week on Sundays, Wrapping up late at night): it should be see-through glass like Up Next, and its main button should be the colourful gradient, not flat blue. Tapping it should still work.", go:'today', at:'.tcard'}
+    ]},
   {v:'2026.12.13-a', note:"CHECK THIS BUILD. A small glowing pill now sits at the top of Today (and on the focus card) whenever a recent build has things for you to check. Tap it and a short checklist slides up from the bottom: each item says what to look at, Show me jumps there and rings the spot, and Works, Broken (with an optional note) or Skip answers it. Answers save to your sync server, so they clear on every device, and the next build starts by fixing anything you marked Broken. Settings \u203a Every day \u203a Check this build opens the same list.",
     check:[
       {t:"Look at the top right of the screen (Today's header, or the focus card's top line): a small glowing pill with a tick and a number should show how many checks are waiting. Tapping it opens this list.", go:'home', at:'.ckpill'},
@@ -18140,6 +18144,23 @@ function eodPaint(){
 #setwrap .abreset{margin-top:18px;}
 #setwrap .abreset .footbtns{padding:0 14px 14px;}
 @media (prefers-reduced-motion:reduce){ #setwrap .setfold .setfoldrow .setchev{transition:none;} }
+</style>
+<style id="tcard-aurora-css">
+/* TODAY CARDS IN THE AURORA LOOK. The cards that appear on Today (Sunday's
+   Your week, Wrapping up, Exam, Finals, Someday) were still the old solid
+   panels with a flat blue button, the last pre-Aurora surface on Today.
+   Same glass as the stats strip and Up Next; the one main action wears the
+   Done gradient like everywhere else. */
+.tcard{background:var(--glass);border:1px solid var(--glass-line);border-radius:24px;box-shadow:var(--glass-shadow);}
+.tcard .tce{font-family:var(--au-mono);color:var(--acc);}
+.tcard h3{font-family:var(--au-head);font-weight:700;letter-spacing:-.025em;color:#fff;}
+.tcard .tcp{color:rgba(255,255,255,.68);}
+.tcard .tclist,.tcard .tcrow{border-color:rgba(255,255,255,.1);}
+.tcard .tcb{border-color:rgba(255,255,255,.16);background:rgba(255,255,255,.06);color:var(--ink);}
+.tcard .tcgo{background:linear-gradient(115deg,var(--g1),var(--g2) 55%,var(--g3));color:var(--gink);
+  font-family:var(--au-head);font-weight:800;font-size:16px;letter-spacing:-.02em;border-radius:18px;height:48px;
+  box-shadow:0 12px 30px -12px color-mix(in srgb,var(--g2) 70%,transparent),inset 0 1px 0 rgba(255,255,255,.45);}
+.tcard .tcgo:disabled{opacity:.45;}
 </style>
 <style id="buildcheck-css">
 /* CHECK THIS BUILD (2026.12.13-a). Owner-only: shows only on a device with Sync set up. */
