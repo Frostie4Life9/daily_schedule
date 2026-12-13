@@ -1801,6 +1801,11 @@ body.set-open{overflow:hidden;}
 /* toasts must show over settings and the select bar too */
 #toast{z-index:120;}
 body.set-open #toast{bottom:calc(24px + env(safe-area-inset-bottom));}
+/* left:50% + translate shrink-wraps a fixed box to the half of the screen right
+   of centre, so "Done: Sandals on  Undo" broke over two or three lines. Size it
+   to its text instead, still capped 20px from each edge. */
+#toast{width:max-content;box-sizing:border-box;}
+#toast .tundo{flex:0 0 auto;white-space:nowrap;}
 
 /* ---- update bar ---- */
 .updbar{position:fixed;left:0;right:0;top:0;z-index:130;padding:calc(10px + env(safe-area-inset-top)) 16px 0;pointer-events:none;}
@@ -16023,6 +16028,10 @@ const CHANGELOG_SHOWERCSS=(()=>{ try{ const st=document.createElement('style'); 
     '@media (pointer:coarse){.bulkfold{min-height:36px}}';
   document.head.appendChild(st); }catch(e){} return 1; })();
 const CHANGELOG=[
+  {v:'2026.12.13-c', note:"ROOMIER UNDO MESSAGE. The little message that pops up at the bottom after you tick something (Done: Sandals on, Undo) could only use half the screen, so even short ones broke over two or three lines and the Undo button wrapped. It now sizes to its text and only wraps when it really is longer than the screen.",
+    check:[
+      {t:"Tick any step with Done on Up Next: the message at the bottom (Done: \u2026 with Undo on the right) should sit on one line, and Undo should still undo it.", go:'home', at:'.undone'}
+    ]},
   {v:'2026.12.13-a', note:"CHECK THIS BUILD. A small glowing pill now sits at the top of Today (and on the focus card) whenever a recent build has things for you to check. Tap it and a short checklist slides up from the bottom: each item says what to look at, Show me jumps there and rings the spot, and Works, Broken (with an optional note) or Skip answers it. Answers save to your sync server, so they clear on every device, and the next build starts by fixing anything you marked Broken. Settings \u203a Every day \u203a Check this build opens the same list.",
     check:[
       {t:"Look at the top right of the screen (Today's header, or the focus card's top line): a small glowing pill with a tick and a number should show how many checks are waiting. Tapping it opens this list.", go:'home', at:'.ckpill'},
