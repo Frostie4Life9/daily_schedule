@@ -16023,6 +16023,10 @@ const CHANGELOG_SHOWERCSS=(()=>{ try{ const st=document.createElement('style'); 
     '@media (pointer:coarse){.bulkfold{min-height:36px}}';
   document.head.appendChild(st); }catch(e){} return 1; })();
 const CHANGELOG=[
+  {v:'2026.12.13-i', note:"YOUR DAY LINE FITS. The line under Your day at the bottom of the focus card (0/53 done \u00b7 Extras 0/13 \u00b7 School 0/0) ran off the edge as Schoo\u2026 on a phone. It now leaves out a count with nothing in it, and drops the word done when all three are showing, so it fits.",
+    check:[
+      {t:"On the focus card, read the small line under Your day at the bottom: it should end cleanly (no \u2026 at the end), showing your step count plus Extras and School only when they have something in them.", go:'focus', at:'.fosheetsub'}
+    ]},
   {v:'2026.12.13-a', note:"CHECK THIS BUILD. A small glowing pill now sits at the top of Today (and on the focus card) whenever a recent build has things for you to check. Tap it and a short checklist slides up from the bottom: each item says what to look at, Show me jumps there and rings the spot, and Works, Broken (with an optional note) or Skip answers it. Answers save to your sync server, so they clear on every device, and the next build starts by fixing anything you marked Broken. Settings \u203a Every day \u203a Check this build opens the same list.",
     check:[
       {t:"Look at the top right of the screen (Today's header, or the focus card's top line): a small glowing pill with a tick and a number should show how many checks are waiting. Tapping it opens this list.", go:'home', at:'.ckpill'},
@@ -17242,7 +17246,14 @@ function foPaint(){
     f.querySelector('.fosec1').textContent=v.started?'ends ~'+fmtClock(v.end):'';
   }
   const tx=id=>((document.getElementById(id)||{}).textContent||'').trim();
-  const sub=(tx('cnum')+' done'+' · Extras '+tx('xnum')+' · School '+tx('conum'));
+  /* the full "0/53 done · Extras 0/13 · School 0/0" was cut off at "Schoo…" on a
+     phone: leave out a count with nothing in it (0/0), and drop "done" when all
+     three are there */
+  const has=t=>t && !/^0\s*\/\s*0$/.test(t);
+  const xs=tx('xnum'), cs=tx('conum'), more=[];
+  if(has(xs)) more.push('Extras '+xs);
+  if(has(cs)) more.push('School '+cs);
+  const sub=[tx('cnum')+(more.length>1?'':' done')].concat(more).join(' · ');
   f.querySelector('.fosheetsub').textContent=sub;
   foTick();
 }
