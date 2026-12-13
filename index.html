@@ -1223,6 +1223,7 @@ body.on-lists .dock .tabs::before{transform:translateX(calc(100% + 4px));}
 .step.cur .label{font-weight:600;}
 .prod{color:var(--dimmer);font-weight:400;}
 .step.done .label .prod{color:#5F6570;}
+.lglue{white-space:nowrap;}
 .pinnote{margin:4px 0 0;font-size:12.5px;font-weight:600;line-height:1.4;color:#C9CDD3;}
 .step.done .pinnote{color:var(--dimmer);}
 .note{font-size:13px;color:var(--dim);line-height:1.55;margin-top:8px;}
@@ -6392,6 +6393,19 @@ function noteToggle(o){
   return `<button class="ntoggle" data-sheet="${esc(o.key)}" title="Details" aria-label="Open details">`+
          `<svg viewBox="0 0 24 24" aria-hidden="true"><polyline points="9 6 15 12 9 18"/></svg></button>`;
 }
+/* The details arrow wrapped onto a line of its own under long product names
+   (Brush — Crest Pro-Health Advanced Deep Clean Mint, then a lone arrow).
+   Keep it on the line with the label's last word. Only when the arrow comes
+   straight after the label; with an optional tag or late chip in between it
+   is left alone. */
+function labelGlue(o){
+  const t=noteToggle(o), l=String(o.label==null?'':o.label);
+  if(o.opt||o.late) return l;
+  if(!t) return l;
+  const m=l.match(/([^\s<>]+)((?:<\/span>)?)$/);
+  if(!m) return l+t;
+  return l.slice(0,m.index)+'<span class="lglue">'+m[1]+t+'</span>'+m[2];
+}
 function noteToggleInline(o){
   if(!o.note) return '';
   const open=noteOpen(o.key), lbl=open?'Hide the description':'Show the description';
@@ -6428,10 +6442,10 @@ function rowHTML(o){
     `<div class="num">${o.num == null ? '' : o.num}</div>`+
     (o.nobox ? '' : `<div class="box">${CHECK}</div>`)+
     `<div class="body">`+
-      `<div class="label">${o.label}`+
+      `<div class="label">${labelGlue(o)}`+
         (o.opt ? '<span class="tag">optional</span>' : '')+
         (o.late ? lateChip(o.key, o.from) : '')+
-        noteToggle(o)+
+        ((o.opt||o.late) ? noteToggle(o) : '')+
       `</div>`+
       (o.pin ? String(o.pin).split('\n').map(p=>`<div class="pinnote">${esc(p)}</div>`).join('') : '')+
       (meta.length ? `<div class="meta">${meta.join('')}</div>` : '')+
@@ -16028,6 +16042,9 @@ const CHANGELOG_SHOWERCSS=(()=>{ try{ const st=document.createElement('style'); 
     '@media (pointer:coarse){.bulkfold{min-height:36px}}';
   document.head.appendChild(st); }catch(e){} return 1; })();
 const CHANGELOG=[
+  {v:'2026.12.13-h', note:"NO LONELY ARROWS. On steps with a long product name (Brush \u2014 Crest Pro-Health Advanced Deep Clean Mint, Mouthwash \u2014 TheraBreath\u2026) the little details arrow dropped onto a line of its own under the name. It now stays on the line with the last word.",
+    check:[
+      {t:"On Today, scroll to Brush and Mouthwash: the small round arrow should sit right after the last word of the product name, not alone on its own line, and tapping it should still open the step's details.", go:'today', at:'.lglue'}
   {v:'2026.12.13-g', note:"SHOW ME NEVER HIDES THE SPOT. On a short page (Settings \u203a Reminders, say) Show me could not scroll the spot above this checklist, so it rang something you could not see. Now the checklist slides down out of the way, leaving its top line showing, and tapping it brings it back.",
     check:[
       {t:"Tap Show me on this item: Settings \u203a Reminders opens and the checklist slides down so the ringed Pick a step box is fully visible. Tap the checklist's top line and it should slide back up.", go:'set:alerts', at:'#apickid'}
