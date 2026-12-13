@@ -16023,6 +16023,11 @@ const CHANGELOG_SHOWERCSS=(()=>{ try{ const st=document.createElement('style'); 
     '@media (pointer:coarse){.bulkfold{min-height:36px}}';
   document.head.appendChild(st); }catch(e){} return 1; })();
 const CHANGELOG=[
+  {v:'2026.12.13-b', note:"READABLE SETTINGS CONTROLS. The dropdowns on Reminders, Overdue nudges and Phone timers were 9.5px, the smallest text on their pages, and the boxes next to them 12px. They are all 16px now, the dropdowns have a proper arrow, and the Phone timers checkbox picks up the app's colour. Bonus: tapping one no longer makes the iPhone zoom in.",
+    check:[
+      {t:"Open Settings \u203a Reminders and look at the Pick a step dropdown and the time box under Add: both should be easy-to-read text the same size as the rest of the page, and tapping them should not zoom the page.", go:'set:alerts', at:'#apickid'},
+      {t:"Open Settings \u203a Overdue nudges: the two dropdowns (minutes late, then again) should be readable at a glance with a small arrow on the right.", go:'set:nudges', at:'#nudgegrace'}
+    ]},
   {v:'2026.12.13-a', note:"CHECK THIS BUILD. A small glowing pill now sits at the top of Today (and on the focus card) whenever a recent build has things for you to check. Tap it and a short checklist slides up from the bottom: each item says what to look at, Show me jumps there and rings the spot, and Works, Broken (with an optional note) or Skip answers it. Answers save to your sync server, so they clear on every device, and the next build starts by fixing anything you marked Broken. Settings \u203a Every day \u203a Check this build opens the same list.",
     check:[
       {t:"Look at the top right of the screen (Today's header, or the focus card's top line): a small glowing pill with a tick and a number should show how many checks are waiting. Tapping it opens this list.", go:'home', at:'.ckpill'},
@@ -18140,6 +18145,26 @@ function eodPaint(){
 #setwrap .abreset{margin-top:18px;}
 #setwrap .abreset .footbtns{padding:0 14px 14px;}
 @media (prefers-reduced-motion:reduce){ #setwrap .setfold .setfoldrow .setchev{transition:none;} }
+</style>
+<style id="setform-css">
+/* SETTINGS FORM CONTROLS. The dropdowns on Reminders, Overdue nudges and
+   Phone timers inherited .lrow .lmode (9.5px mono, made for a tiny inline
+   picker) and the text boxes beside them were 12px, so the controls you
+   actually change were the smallest text on the page. One size here: 16px
+   Instrument Sans, which also keeps iOS from zooming in when one is tapped. */
+#setwrap .lrow{gap:8px 10px;}
+#setwrap .lrow .lmode,#setwrap .lrow input.name,#setwrap input.atime-in,#setwrap input#pq{
+  font-family:'Instrument Sans',sans-serif;font-size:16px;letter-spacing:0;text-transform:none;
+  min-height:44px;padding:0 14px;margin-left:0;border-radius:14px;}
+#setwrap .lrow select.lmode{padding-right:38px;cursor:pointer;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%23ffffff' stroke-opacity='.7' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat:no-repeat;background-position:right 14px center;background-size:12px 8px;}
+#setwrap .lrow .app{font-size:11px;gap:10px;color:rgba(255,255,255,.62);}
+#setwrap .lrow .app input[type=checkbox]{width:22px;height:22px;margin:0;accent-color:var(--g2);}
+#setwrap #apickid{flex:1 1 100%;width:100%;min-width:0;max-width:100%;}
+#setwrap #apicktime{flex:1 1 auto;}
+#setwrap #nudgegrace,#setwrap #nudgeagain,#setwrap #handmode{flex:0 1 auto;}
+#setwrap #handname,#setwrap #handmins{flex:1 1 140px;}
 </style>
 <style id="buildcheck-css">
 /* CHECK THIS BUILD (2026.12.13-a). Owner-only: shows only on a device with Sync set up. */
