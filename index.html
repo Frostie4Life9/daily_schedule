@@ -16045,24 +16045,31 @@ const CHANGELOG=[
   {v:'2026.12.13-i', note:"YOUR DAY LINE FITS. The line under Your day at the bottom of the focus card (0/53 done \u00b7 Extras 0/13 \u00b7 School 0/0) ran off the edge as Schoo\u2026 on a phone. It now leaves out a count with nothing in it, and drops the word done when all three are showing, so it fits.",
     check:[
       {t:"On the focus card, read the small line under Your day at the bottom: it should end cleanly (no \u2026 at the end), showing your step count plus Extras and School only when they have something in them.", go:'focus', at:'.fosheetsub'}
+    ]},
   {v:'2026.12.13-h', note:"NO LONELY ARROWS. On steps with a long product name (Brush \u2014 Crest Pro-Health Advanced Deep Clean Mint, Mouthwash \u2014 TheraBreath\u2026) the little details arrow dropped onto a line of its own under the name. It now stays on the line with the last word.",
     check:[
       {t:"On Today, scroll to Brush and Mouthwash: the small round arrow should sit right after the last word of the product name, not alone on its own line, and tapping it should still open the step's details.", go:'today', at:'.lglue'}
+    ]},
   {v:'2026.12.13-g', note:"SHOW ME NEVER HIDES THE SPOT. On a short page (Settings \u203a Reminders, say) Show me could not scroll the spot above this checklist, so it rang something you could not see. Now the checklist slides down out of the way, leaving its top line showing, and tapping it brings it back.",
     check:[
       {t:"Tap Show me on this item: Settings \u203a Reminders opens and the checklist slides down so the ringed Pick a step box is fully visible. Tap the checklist's top line and it should slide back up.", go:'set:alerts', at:'#apickid'}
+    ]},
   {v:'2026.12.13-f', note:"TODAY CARDS MATCH THE REST. The cards that show up on Today (Your week on Sundays, Wrapping up at night, Exam, Finals and Someday) were the last solid grey panels with a flat blue button. They are glass now like Up Next and the stats strip, with Aurora headings, and the main button (Plan the week, All to tomorrow) wears the same glowing gradient as Done.",
     check:[
       {t:"On Today, find a card under the stats strip (Your week on Sundays, Wrapping up late at night): it should be see-through glass like Up Next, and its main button should be the colourful gradient, not flat blue. Tapping it should still work.", go:'today', at:'.tcard'}
+    ]},
   {v:'2026.12.13-e', note:"EVERY BLOCK NAMED ON THE DAY STRIP. The strip of blocks under the clock on Today hid the name of any block with few steps, so Dress and Day showed as two blank boxes between Out and Night. When all the names fit on one row (they do on a phone), each block is now at least as wide as its name, and the rest of the space is still shared by step count.",
     check:[
       {t:"On Today, look at the strip of blocks under the big clock: it should read Morning, Shower, Out, Dress, Day, Night with no blank boxes, and the fill and the white needle should still line up with where you are.", go:'today', at:'.pstrip'}
+    ]},
   {v:'2026.12.13-d', note:"LATE NUMBER FITS THE RING. On the focus card, once a step ran 10 or more minutes over, the count in the middle of the ring (+49:01) was wider than the ring and ran into it. Longer counts now step down a size so they always sit inside, and short ones stay big.",
     check:[
       {t:"Next time a step runs 10+ minutes past its done-by time, look at the ring on the focus card: the +12:34 over number should sit fully inside the circle without touching it.", go:'focus', at:'.foring'}
+    ]},
   {v:'2026.12.13-c', note:"ROOMIER UNDO MESSAGE. The little message that pops up at the bottom after you tick something (Done: Sandals on, Undo) could only use half the screen, so even short ones broke over two or three lines and the Undo button wrapped. It now sizes to its text and only wraps when it really is longer than the screen.",
     check:[
       {t:"Tick any step with Done on Up Next: the message at the bottom (Done: \u2026 with Undo on the right) should sit on one line, and Undo should still undo it.", go:'home', at:'.undone'}
+    ]},
   {v:'2026.12.13-b', note:"READABLE SETTINGS CONTROLS. The dropdowns on Reminders, Overdue nudges and Phone timers were 9.5px, the smallest text on their pages, and the boxes next to them 12px. They are all 16px now, the dropdowns have a proper arrow, and the Phone timers checkbox picks up the app's colour. Bonus: tapping one no longer makes the iPhone zoom in.",
     check:[
       {t:"Open Settings \u203a Reminders and look at the Pick a step dropdown and the time box under Add: both should be easy-to-read text the same size as the rest of the page, and tapping them should not zoom the page.", go:'set:alerts', at:'#apickid'},
@@ -18222,6 +18229,7 @@ function eodPaint(){
   font-family:var(--au-head);font-weight:800;font-size:16px;letter-spacing:-.02em;border-radius:18px;height:48px;
   box-shadow:0 12px 30px -12px color-mix(in srgb,var(--g2) 70%,transparent),inset 0 1px 0 rgba(255,255,255,.45);}
 .tcard .tcgo:disabled{opacity:.45;}
+</style>
 <style id="setform-css">
 /* SETTINGS FORM CONTROLS. The dropdowns on Reminders, Overdue nudges and
    Phone timers inherited .lrow .lmode (9.5px mono, made for a tiny inline
