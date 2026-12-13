@@ -16023,6 +16023,10 @@ const CHANGELOG_SHOWERCSS=(()=>{ try{ const st=document.createElement('style'); 
     '@media (pointer:coarse){.bulkfold{min-height:36px}}';
   document.head.appendChild(st); }catch(e){} return 1; })();
 const CHANGELOG=[
+  {v:'2026.12.13-d', note:"LATE NUMBER FITS THE RING. On the focus card, once a step ran 10 or more minutes over, the count in the middle of the ring (+49:01) was wider than the ring and ran into it. Longer counts now step down a size so they always sit inside, and short ones stay big.",
+    check:[
+      {t:"Next time a step runs 10+ minutes past its done-by time, look at the ring on the focus card: the +12:34 over number should sit fully inside the circle without touching it.", go:'focus', at:'.foring'}
+    ]},
   {v:'2026.12.13-a', note:"CHECK THIS BUILD. A small glowing pill now sits at the top of Today (and on the focus card) whenever a recent build has things for you to check. Tap it and a short checklist slides up from the bottom: each item says what to look at, Show me jumps there and rings the spot, and Works, Broken (with an optional note) or Skip answers it. Answers save to your sync server, so they clear on every device, and the next build starts by fixing anything you marked Broken. Settings \u203a Every day \u203a Check this build opens the same list.",
     check:[
       {t:"Look at the top right of the screen (Today's header, or the focus card's top line): a small glowing pill with a tick and a number should show how many checks are waiting. Tapping it opens this list.", go:'home', at:'.ckpill'},
@@ -16902,8 +16906,11 @@ html.fo-lock:has(body.fo-on:not(.on-lists)),html.fo-lock:has(body.fo-on:not(.on-
 .foringtxt b{font-family:var(--au-head);font-weight:800;font-size:46px;letter-spacing:-.05em;line-height:1;font-variant-numeric:tabular-nums;}
 .foringtxt span{font-family:var(--au-mono);font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:rgba(255,255,255,.6);}
 .foring.over .foringtxt span{color:#FFB3A6;}
+.foringtxt b[data-len="m"]{font-size:42px;}
+.foringtxt b[data-len="l"]{font-size:35px;letter-spacing:-.04em;}
 .foring.bump{animation:fo-bump .6s var(--ease);}
 @media (max-height:760px){ .foring{width:148px;height:148px;margin:auto auto 8px;} .foringtxt b{font-size:38px;} }
+@media (max-height:760px){ .foringtxt b[data-len="m"]{font-size:34px;} .foringtxt b[data-len="l"]{font-size:28px;} }
 
 .foslot{display:flex;flex-direction:column;gap:10px;}
 #focus .timerpin{margin:0;}
@@ -17211,7 +17218,7 @@ function foTick(){
   if(!w || !r){
     const n=r&&(r.querySelector('.num')||{}).textContent||'';
     ring.classList.add('idle'); ring.classList.remove('over');
-    b.textContent=n||'•'; sp.textContent=n?'step':''; return;
+    b.textContent=n||'•'; sp.textContent=n?'step':''; b.dataset.len=''; return;
   }
   const due=+w.dataset.at; let mins=1; try{ mins=Math.max(.25,dtMin(r)); }catch(e){}
   const span=mins*6e4, now=Date.now(), left=due-now;
@@ -17223,6 +17230,8 @@ function foTick(){
     ring.classList.add('over'); b.textContent='+'+foFmt(-left); sp.textContent='over';
     arc.style.strokeDashoffset='0';
   }
+  /* "+49:01" or "1:05h" is wider than the ring's inside at 46px: step the size down by length */
+  const n=b.textContent.length; b.dataset.len=n>=6?'l':(n===5?'m':'');
 }
 function foPaint(){
   if(!FO.on) return; const f=foMount();
