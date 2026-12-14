@@ -16084,6 +16084,10 @@ const CHANGELOG_SHOWERCSS=(()=>{ try{ const st=document.createElement('style'); 
     '@media (pointer:coarse){.bulkfold{min-height:36px}}';
   document.head.appendChild(st); }catch(e){} return 1; })();
 const CHANGELOG=[
+  {v:'2026.12.14-f', note:"SHOW ME REACHES THE BOTTOM OF THE SCREEN. When the spot to check sat at the very bottom (the Your day line on the focus card), the checklist's top line still covered it after sliding down, so the ring was hidden. In that case the checklist now moves up to the top of the screen instead, fully usable there, and goes back to the bottom when you answer.",
+    check:[
+      {t:"In the checklist, find the Dec 13 item about the Your day line and tap Show me: the checklist should jump to the top of the screen and the ring should show around the line at the bottom of the focus card. Answering it should send the checklist back down.", go:'home', at:'.ckpill', on:'phone'}
+    ]},
   {v:'2026.12.14-e', note:"THE APPS TAB STEPS ASIDE. The little tab at the top centre that opens your other apps stayed put while you scrolled, so it sat on top of whatever passed under it (rows on Lists, the stats strip on Today). It now tucks up out of sight while you scroll down and comes back the moment you scroll up or reach the top. Tapping it works the same as before.",
     check:[
       {t:"On Lists \u203a By date, scroll down slowly: the small tab at the top centre of the screen should slide away. Scroll up a little and it should come back, and tapping it should still open your apps.", go:'lists', at:'', on:'phone'}
@@ -18543,7 +18547,7 @@ function ckMount(){
     if(e.key==='Escape'){ e.stopPropagation(); ckClose(); } });
   return p;
 }
-function ckUntuck(){ const p=document.getElementById('ckpanel'); if(p){ p.style.transform=''; p.classList.remove('ckaway'); } }
+function ckUntuck(){ const p=document.getElementById('ckpanel'); if(p){ p.style.transform=''; p.classList.remove('ckaway','cktop'); } }
 function ckPanelPaint(){
   const p=ckMount(), pend=ckPending(); ckUntuck();
   const it=pend.find(x=>x.id===PANEL.id) || pend[0] || null;
@@ -18637,7 +18641,12 @@ function ckSpot(it){
     try{ const pn=document.getElementById('ckpanel');
       if(pn && !pn.hidden){ const r=el.getBoundingClientRect(), pr=pn.getBoundingClientRect();
         const over=r.bottom+14-pr.top;
-        if(over>0){ const dy=Math.min(over,pr.height-58); pn.style.transform='translateY('+Math.round(dy)+'px)'; pn.classList.add('ckaway'); } } }catch(e){}
+        /* a spot at the very bottom (the focus card's Your day line) stays under
+           even the tucked top line: lift the whole list to the top instead */
+        let sat=0; try{ const z=document.createElement('div'); z.style.cssText='position:fixed;top:0;height:env(safe-area-inset-top,0px)'; document.body.appendChild(z); sat=z.offsetHeight; z.remove(); }catch(e){}
+        const toTop=pr.top-12-sat;
+        if(over>pr.height-58 && r.top-14>pr.height+12+sat){ pn.style.transform='translateY('+(-Math.round(toTop))+'px)'; pn.classList.add('cktop'); }
+        else if(over>0){ const dy=Math.min(over,pr.height-58); pn.style.transform='translateY('+Math.round(dy)+'px)'; pn.classList.add('ckaway'); } } }catch(e){}
     let s=document.getElementById('ckspot');
     if(!s){ s=document.createElement('div'); s.id='ckspot'; s.setAttribute('aria-hidden','true'); document.body.appendChild(s); }
     spotEl=el; const t0=Date.now();
