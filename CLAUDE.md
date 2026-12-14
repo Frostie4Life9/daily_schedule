@@ -17,7 +17,7 @@ every build ends with a short list of things for Skyler to verify in the app.
    ```js
    {v:'2026.12.13-a', note:"...", check:[
      {t:"Plain English: what to look at and what should happen, naming the exact screen or control.",
-      go:'home', at:'.ckpill'}
+      go:'home', at:'.ckpill', on:'phone'}
    ]},
    ```
 
@@ -29,6 +29,8 @@ every build ends with a short list of things for Skyler to verify in the app.
      `grades`, `alerts`, `plan`, `shelf`, and so on, as in `SETGROUPS`).
    - `at`: a CSS selector for the spot to ring. The first visible match is used.
      Leave it `''` when there is no single spot; Show me is then hidden.
+   - `on`: where to try it, shown as a tag above the item: `'phone'` (On your
+     phone), `'pc'` (On a PC) or `'any'` (Phone or PC). Always set it.
    - Each item's id is `<build>#<n>` (1-based), so never reorder or reword the
      items of a build that has already shipped.
 
@@ -52,6 +54,18 @@ every build ends with a short list of things for Skyler to verify in the app.
 The review mode itself lives in `<style id="buildcheck-css">` and the
 `CHECK THIS BUILD` script near the end of `index.html`. It is owner-only: it
 shows only on a device with Sync set up.
+
+## Shipping (Skyler's standing rule, 2026-12-14)
+
+- Push builds straight to `main`; no PR and no asking first. Open a PR only for
+  risky changes: data migrations (anything that rewrites saved state),
+  accounts or auth, or anything touching other people's data.
+- Keep each build small: one change, one CHANGELOG entry, one commit.
+- Smoke-check before pushing: every inline `<script>` in `index.html` parses,
+  and the changed screen is screenshotted at iPhone size with no page errors.
+- Mark every build for rollback. Git tags can't be pushed from Claude's cloud
+  sessions, so push a branch `build/v<build>` (e.g. `build/v2026.12.14-c`) at
+  the build's commit. Roll back with `git revert` or by resetting to it.
 
 ## Other conventions
 

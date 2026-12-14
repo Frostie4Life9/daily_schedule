@@ -16079,9 +16079,13 @@ const CHANGELOG_SHOWERCSS=(()=>{ try{ const st=document.createElement('style'); 
     '@media (pointer:coarse){.bulkfold{min-height:36px}}';
   document.head.appendChild(st); }catch(e){} return 1; })();
 const CHANGELOG=[
+  {v:'2026.12.14-c', note:"PHONE OR PC ON EVERY CHECK. Each check in the Check this build list now starts with a small tag saying where to try it: On your phone, On a PC, or Phone or PC, so you know whether to pick up your phone before you start. The same tag shows in Settings \u203a About & backup under What's new.",
+    check:[
+      {t:"Open the checklist from the glowing pill at the top of Today: this item should have a small ON YOUR PHONE tag above its text, and older items without a tag should look the same as before.", go:'home', at:'.ckpill', on:'phone'}
+    ]},
   {v:'2026.12.14-b', note:"SHOW ME PUTS THE FOCUS CARD BACK. Show me on a check that lives on the focus card switched the card on for good, and one that lives on Today switched it off for good, so after a review the app could open the wrong way. Show me still goes where it needs to, but closing the checklist now puts the focus card back the way you had it (unless you changed it yourself while reviewing).",
     check:[
-      {t:"With the focus card off (you're on the Today list), open the checklist, tap Show me on a focus card item, then close the checklist with the X: you should land back on the Today list, not stuck on the focus card.", go:'home', at:'.ckpill'}
+      {t:"With the focus card off (you're on the Today list), open the checklist, tap Show me on a focus card item, then close the checklist with the X: you should land back on the Today list, not stuck on the focus card.", go:'home', at:'.ckpill', on:'any'}
     ]},
   {v:'2026.12.14-a', note:"ALL RECENT BUILDS ON ONE CHECKLIST. The last stretch of builds (the Aurora Lists and pop-up sheets, no zoom on iPhone, the new-day fix, late steps, tidier Settings, the date list, and the eight Dec 13 fixes) now each have a short check, so you can review them in one pass. Nothing else changed.",
     check:[
@@ -18351,6 +18355,9 @@ function eodPaint(){
   flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
 .ckx{width:36px;height:36px;margin:-6px -8px -6px 0;border:0;border-radius:18px;background:transparent;color:inherit;display:grid;place-items:center;cursor:pointer;}
 .ckx svg{width:18px;height:18px;stroke:currentColor;stroke-width:2;fill:none;stroke-linecap:round;}
+.ckon{display:inline-block;margin-top:10px;padding:2px 9px;border-radius:999px;font:600 10.5px/1.7 var(--au-mono,ui-monospace,monospace);
+  letter-spacing:.08em;text-transform:uppercase;color:var(--acc,#FFC56E);background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.12);}
+.ckon + .cktext{margin-top:6px;}
 .cktext{margin:8px 0 10px;font:600 16.5px/1.35 var(--au-head,system-ui);letter-spacing:-.01em;}
 .ckshow{display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 14px;margin-bottom:12px;border-radius:999px;cursor:pointer;
   border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.07);color:inherit;font:500 13px/1 'Instrument Sans',system-ui,sans-serif;}
@@ -18387,6 +18394,7 @@ function eodPaint(){
 .ckabout li{display:flex;gap:8px;align-items:baseline;font-size:13.5px;line-height:1.4;}
 .ckabout li b{flex:0 0 auto;font:600 10.5px/1.6 var(--au-mono,ui-monospace,monospace);letter-spacing:.06em;text-transform:uppercase;
   padding:0 7px;border-radius:999px;background:rgba(255,255,255,.08);color:rgba(255,255,255,.65);}
+.ckonin{font-style:normal;font-weight:600;color:var(--acc,#FFC56E);}
 .ckabout li b.works{color:#7FE3B5;} .ckabout li b.broken{color:#FFB3A6;} .ckabout li b.todo{color:var(--acc,#FFC56E);}
 .ckaboutgo{margin-top:8px;}
 .ckabout li.ckah{font:500 11px/1.4 var(--au-mono,ui-monospace,monospace);letter-spacing:.1em;text-transform:uppercase;color:var(--acc,#FFC56E);}
@@ -18412,9 +18420,11 @@ function ckLoad(){ try{ const o=JSON.parse(localStorage.getItem(CKKEY)||'{}'); r
 let CK=ckLoad();
 function ckSave(){ try{ localStorage.setItem(CKKEY,JSON.stringify(CK)); }catch(e){} }
 function ckOwner(){ try{ const c=syncCfg(); return !!(c.url && c.key); }catch(e){ return false; } }
+/* where to try it: Skyler reviews on a phone and on a PC, so each item says which */
+const CK_ON={phone:'On your phone', pc:'On a PC', any:'Phone or PC'};
 function ckItems(){
   const out=[];
-  (typeof CHANGELOG!=='undefined'?CHANGELOG:[]).forEach(c=>{ (c.check||[]).forEach((x,i)=>{ out.push({id:c.v+'#'+(i+1), v:c.v, t:x.t, go:x.go||'home', at:x.at||''}); }); });
+  (typeof CHANGELOG!=='undefined'?CHANGELOG:[]).forEach(c=>{ (c.check||[]).forEach((x,i)=>{ out.push({id:c.v+'#'+(i+1), v:c.v, t:x.t, go:x.go||'home', at:x.at||'', on:x.on||''}); }); });
   return out;
 }
 function ckAns(id){ const a=CK.answers[id]; return a && a.a ? a : null; }
@@ -18487,7 +18497,7 @@ function ckAbout(){
   if(!ul){ ul=document.createElement('ul'); ul.id='ckabout'; ul.className='ckabout'; wn.after(ul); }
   const own=ckOwner();
   ul.innerHTML='<li class="ckah">After this build, check:</li>'+items.map(x=>{ const a=ckAns(x.id), k=a?a.a:'todo';
-    return `<li><b class="${k}">${k==='todo'?'To do':esc(k)}</b><span>${esc(x.t)}</span></li>`; }).join('')+
+    return `<li><b class="${k}">${k==='todo'?'To do':esc(k)}</b><span>${CK_ON[x.on]?'<i class="ckonin">'+CK_ON[x.on]+':</i> ':''}${esc(x.t)}</span></li>`; }).join('')+
     (own&&items.some(x=>!ckAns(x.id))?'<li><button type="button" class="ckshow ckaboutgo" data-ckopen>'+ICK+'Check these now</button></li>':'');
 }
 
@@ -18534,6 +18544,7 @@ function ckPanelPaint(){
   }
   const n=pend.indexOf(it)+1;
   p.innerHTML=`<div class="ckhead"><span class="ckeye">Check · ${esc(it.v)} · ${n} of ${pend.length}</span><button class="ckx" type="button" aria-label="Close">${IX}</button></div>`+
+    (CK_ON[it.on]?`<span class="ckon ckon-${it.on}">${CK_ON[it.on]}</span>`:'')+
     `<p class="cktext">${esc(it.t)}</p>`+
     (it.at?`<button class="ckshow" type="button" data-ckgo="1">${IEYE}Show me</button>`:'')+
     `<div class="ckbtns"><button type="button" class="ckworks" data-cka="works">Works</button><button type="button" class="ckbroken" data-cka="broken" aria-expanded="${PANEL.broken}">Broken</button><button type="button" class="ckskip" data-cka="skip">Skip</button></div>`+
