@@ -7935,11 +7935,11 @@ function paintUpNext(){
         `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2 2M9 2h6"/></svg>`+
         `<span>${esc(tm.textContent.trim())}</span></button>`:'')+
       /* Done earlier: once the step reads late, you may simply have finished it and not ticked it. */
-      ((upLate && !/^[clr]:/.test(key))?`<button class="unlt unat" type="button" data-upat="1" aria-label="Did it earlier: file it at its done-by time">Did it<br>earlier</button>`:'')+
+      ((upLate && !/^[clr]:/.test(key))?`<button class="unlt unat" type="button" data-upat="1" aria-label="Did it earlier: file it at its done-by time">Did it earlier</button>`:'')+
       /* Not today, right here: the step at the top is the one you are most
          likely to be deciding about. One-offs move to tomorrow, as elsewhere. */
       (r.querySelector(':scope > .skiprow [data-later]')?
-        `<button class="unlt" type="button" data-uplater="1" aria-label="Bring back up in">Bring back<br>up in\u2026</button>`:'')+
+        `<button class="unlt" type="button" data-uplater="1" aria-label="Bring back up in">Bring back up in\u2026</button>`:'')+
       ((r.querySelector(':scope > .skiprow [data-nt]') || key.indexOf('c:')===0)?
         `<button class="unnt" type="button" data-upnt="1">Not today</button>`:'')+
     `</div>`+
@@ -7972,7 +7972,7 @@ function upShowerCard(box,r,ph){
     `<div class="unlabel">${esc(name)}</div>`+when+
     `<div class="unpin">${ids.length} step${ids.length===1?'':'s'}${e?', about '+esc(dtSpan(e.mins))+' in all':''}. One timer for the whole ${esc(name.toLowerCase())}: tap Done when you are out.</div>`+
     `<div class="unbtns"><button class="undone" type="button" data-upbulk="${esc(ph.name)}">Done</button>`+
-      (late?`<button class="unlt" type="button" data-upbulkat="${esc(ph.name)}" aria-label="Did it earlier: file it at its done-by time">Did it<br>earlier</button>`:'')+
+      (late?`<button class="unlt" type="button" data-upbulkat="${esc(ph.name)}" aria-label="Did it earlier: file it at its done-by time">Did it earlier</button>`:'')+
     `</div>`;
   const changed=key!==UPKEY;
   const oldQ=(changed && paint.ready)?upqRects():null;
@@ -16084,6 +16084,10 @@ const CHANGELOG_SHOWERCSS=(()=>{ try{ const st=document.createElement('style'); 
     '@media (pointer:coarse){.bulkfold{min-height:36px}}';
   document.head.appendChild(st); }catch(e){} return 1; })();
 const CHANGELOG=[
+  {v:'2026.12.14-k', note:"UP NEXT BUTTONS ON ONE LINE. Did it earlier and Bring back up in\u2026 on Up Next (and the focus card) were always broken onto two lines, even with room to spare, and on a PC they sat as two short lines in a very wide button. They now read on one line and only wrap if the button is really too narrow.",
+    check:[
+      {t:"On Up Next (or the focus card), look at Bring back up in\u2026 (and Did it earlier when a step is late): each should read on a single line, and both should still work when tapped.", go:'home', at:'[data-uplater]', on:'any'}
+    ]},
   {v:'2026.12.14-j', note:"THE NEEDLE NO LONGER CUTS THROUGH NAMES. On the strip of blocks under the clock on Today, the white needle that marks where you should be ran straight through the name of the block it stood in (DRE|SS). Across the strip it is now a faint line that sits under the letters; its dot on top and its ends stay bright, so it still reads at a glance.",
     check:[
       {t:"On Today, look at the white needle on the strip of blocks under the big clock: where it crosses a block's name, the letters should be fully readable, with the needle faint behind them and its dot still bright on top.", go:'today', at:'.pstrip', on:'phone'}
@@ -18769,6 +18773,11 @@ window.addEventListener('storage',e=>{ if(e.key==='protocol_sync_v1'||e.key===CK
 .pneedle{background:linear-gradient(to bottom,#fff 0,#fff 6px,rgba(255,255,255,.28) 6px,rgba(255,255,255,.28) calc(100% - 6px),#fff calc(100% - 6px))!important;
   box-shadow:none!important;}
 .pneedle::after{box-shadow:0 0 12px rgba(255,255,255,.7);}
+</style>
+<style id="unlt-oneline-css">
+/* 2026.12.14-k: Did it earlier and Bring back up in… broke onto two lines even on a
+   wide button (a forced line break). Now they wrap only when the button is too narrow. */
+#upnext .unlt{line-height:1.2;text-wrap:balance;}
 </style>
 <style id="lists-aurora-css">
 /* ============================================================
