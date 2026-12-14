@@ -16086,7 +16086,7 @@ const CHANGELOG_SHOWERCSS=(()=>{ try{ const st=document.createElement('style'); 
 const CHANGELOG=[
   {v:'2026.12.14-p', note:"ROOM TO TYPE IN A LIST. On Lists \u203a By list, the box for adding to a list was squeezed beside the due date picker, so its hint was cut off (Add to Things I w\u2026) and so was the date. The box now has its own full-width line reading Add an item, with the optional due date and Add on the line under it.",
     check:[
-      {t:"On Lists, switch to By list and open any list: the Add an item box should span the card, with the date and Add button underneath. Type something and tap Add: it should land in that list.", go:'lists', at:'.lbody > .ladd', on:'phone'}
+      {t:"On Lists, switch to By list and open any list: the Add an item box should span the card, with the date and Add button underneath. Type something and tap Add: it should land in that list.", go:'lists', at:'[data-lview="list"]', on:'phone'}
     ]},
   {v:'2026.12.14-o', note:"GLASS MESSAGES. The little message that pops up at the bottom (Done: Contacts \u00b7 Undo, Back at 2:40pm, and the rest) was the last flat grey box in the app. It is see-through glass now like the cards, and Undo glows in the sky's colour of the moment.",
     check:[
