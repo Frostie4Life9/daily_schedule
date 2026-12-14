@@ -16084,6 +16084,10 @@ const CHANGELOG_SHOWERCSS=(()=>{ try{ const st=document.createElement('style'); 
     '@media (pointer:coarse){.bulkfold{min-height:36px}}';
   document.head.appendChild(st); }catch(e){} return 1; })();
 const CHANGELOG=[
+  {v:'2026.12.14-n', note:"CLEARER CATCH-UP MESSAGE. When you ticked several steps in a row and Protocol had nothing earlier to count back from, the message read 6 ticked together, placed ~8:40am\u20138:40am by step length. Now it just says 6 ticked together, all filed at ~8:40am. Runs that do spread out still show the from\u2013to times.",
+    check:[
+      {t:"Next time you tick a few steps quickly in a row on Today, read the message at the bottom: it should never show the same time twice (like 8:40am\u20138:40am), and Undo should still put them back.", go:'', at:'', on:'phone'}
+    ]},
   {v:'2026.12.14-m', note:"STEP DETAILS IN SENTENCE CASE. The buttons at the bottom of a step's details (tap the small arrow next to a step's name) were written in Title Case, like Put This On The Date List. They now read like every other button in the app: Put this on the date list, Done at a time, Bring back up in\u2026",
     check:[
       {t:"On Today, tap the small round arrow next to Contacts: the buttons under Done should read Make optional, Put this on the date list, Done at a time and so on, with only the first word capitalised.", go:'today', at:'.lglue, .ntoggle', on:'phone'}
@@ -17599,8 +17603,11 @@ function dtAfterTick(n,bundled){
   if(keys.length<2) return;
   const run=DT_RUN, times=dtEstimateRun(keys,run.anchor,now);
   commit({rebuild:true,schedule:true});
-  const span=fmtClock(times[0])+(keys.length>1?'\u2013'+fmtClock(times[times.length-1]):'');
-  setTimeout(()=>toast(keys.length+' ticked together, placed ~'+span+' by step length',()=>{
+  /* when they all land in the same minute (nothing before them to count back
+     from), say it once: "at ~8:40am", not "~8:40am\u20138:40am by step length" */
+  const t0=fmtClock(times[0]), t1=fmtClock(times[times.length-1]);
+  const msg=t0===t1 ? keys.length+' ticked together, all filed at ~'+t0 : keys.length+' ticked together, placed ~'+t0+'\u2013'+t1+' by step length';
+  setTimeout(()=>toast(msg,()=>{
     /* back to the moments you tapped */
     dtPlace(keys,keys.map(k=>run.taps[k]||now),keys.map(()=>0));
     if(DT_RUN===run) DT_RUN=null;
