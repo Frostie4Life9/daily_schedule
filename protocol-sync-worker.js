@@ -672,6 +672,92 @@ function tickSay(L, done, now) {
   return what + ' done. Next: ' + nx.l + by;
 }
 
+/* =========================================================
+   PUBLIC WIDGET (added 2026-12-14) — for the Claude Home Screen widget,
+   which cannot hold a key. No key, on purpose, so everything here is
+   kept to what a stranger could do no real harm with:
+     GET  /pub/upnext   today's open steps (names, numbers, done-by times),
+                        done/total and the block. No notes, no school, no grades.
+     POST /pub/tick     {"id":"floss"} queues a tick of that one open step,
+                        exactly like a tap on the Scriptable widget's row.
+     POST /pub/undo     takes back the last tick made here, until the app files it.
+   Ticks only ever queue (the app files them when it opens, and you can untick
+   there). Ticks and undos here share a cap of PUB_DAY_MAX a day, counted in the
+   same KV write, so nobody can spend your KV write quota through this door.
+   Turn it all off with a Worker variable PUBLIC_WIDGET = off.
+   ========================================================= */
+const PUB_DAY_MAX = 80;
+const PUB_Q = 12;
+/* count one public write for today; false once the day's cap is reached */
+function pubSpend(tk, day) {
+  if (!tk.pub || tk.pub.day !== day) tk.pub = { day: day, n: 0 };
+  if (tk.pub.n >= PUB_DAY_MAX) return false;
+  tk.pub.n++;
+  return true;
+}
+
+function pubView(L) {
+  const w = liveWidget(L);
+  if (!w) return { ok: false, nosync: true };
+  const b = w.x && w.x.blk;
+  return {
+    ok: true, day: L.day, stale: !!L.stale, all: !!w.all, au: String(w.au || ''),
+    done: +w.done || 0, total: +w.total || 0,
+    blk: b ? { n: String(b.n || '').slice(0, 30), d: +b.d || 0, t: +b.t || 0 } : null,
+    pace: w.x && w.x.pace ? String(w.x.pace).slice(0, 30) : '',
+    streak: w.x && w.x.streak != null ? +w.x.streak || 0 : null,
+    q: (L.q || []).slice(0, PUB_Q).map(x => ({ id: String(x.id).slice(0, 60), l: String(x.l || '').slice(0, 60),
+      num: String(x.num || '').slice(0, 6), b: x.b == null ? null : String(x.b).slice(0, 30),
+      due: x.proj || x.due == null ? null : Math.round(x.due) }))
+  };
+}
+
+async function pubRoute(request, env, url, now) {
+  now = now || Date.now();
+  const hdr = Object.assign({ 'content-type': 'application/json', 'cache-control': 'no-store' }, CORS);
+  const send = (o, s) => new Response(JSON.stringify(o), { status: s || 200, headers: hdr });
+  if (String(env.PUBLIC_WIDGET || '').toLowerCase() === 'off') return send({ error: 'public widget is off' }, 404);
+  const st = await stateRead(env);
+  let tk = await ticksRead(env);
+  let L = liveFrom(st, tk, now);
+
+  if (url.pathname === '/pub/upnext') {
+    if (request.method !== 'GET') return send({ error: 'method not allowed' }, 405);
+    return send(pubView(L));
+  }
+  if (request.method !== 'POST') return send({ error: 'method not allowed' }, 405);
+  const body = await request.text();
+  if (body.length > 1024) return send({ error: 'payload too large' }, 413);
+  let d = {}; try { d = JSON.parse(body || '{}') || {}; } catch (e) { d = {}; }
+  if (!L.w || !L.q || L.stale) return send({ ok: false, error: 'stale', say: 'Open Protocol once today first.' }, 409);
+
+  if (url.pathname === '/pub/undo') {
+    const x = L.pending.filter(y => y.src === 'pub').pop();
+    if (!x) return send({ ok: false, say: 'Nothing to undo.' });
+    if (!pubSpend(tk, L.day)) return send({ ok: false, error: 'daily limit' }, 429);
+    tk.items = tk.items.filter(y => y.id !== x.id);
+    await env.STATE.put(TICKS, JSON.stringify(tk));
+    L = liveFrom(st, tk, now);
+    try { await nudgePut(env, L.pending.length ? liveNudge(L) : nudgeOf(st)); } catch (e) {}
+    return send(Object.assign({ undone: x.ids }, pubView(L)));
+  }
+  if (url.pathname !== '/pub/tick') return send({ error: 'not found' }, 404);
+  const id = String(d.id || '');
+  const at = L.q.findIndex(x => x.id === id);
+  if (!id || at < 0) return send(Object.assign({ error: 'gone' }, pubView(L)), 409);
+  const top = L.q[at];
+  const ids = Array.isArray(top.ids) && top.ids.length ? top.ids.map(String).slice(0, 40) : [top.id];
+  if (tk.day !== L.w.day) tk = { day: L.w.day, items: [], pub: tk.pub };
+  if (!pubSpend(tk, L.day)) return send({ ok: false, error: 'daily limit' }, 429);
+  tk.items.push({ id: 't' + now.toString(36) + Math.random().toString(36).slice(2, 6), ids: ids, t: now,
+    b: top.b, l: String(top.l).slice(0, 80), src: 'pub' });
+  while (tk.items.length > TICK_MAX) tk.items.shift();
+  await env.STATE.put(TICKS, JSON.stringify(tk));
+  L = liveFrom(st, tk, now);
+  try { await nudgePut(env, liveNudge(L)); } catch (e) {}
+  return send(Object.assign({ ticked: ids }, pubView(L)));
+}
+
 async function tickRoute(request, env, url, now) {
   now = now || Date.now();
   if (url.pathname === '/ticks') {
@@ -781,6 +867,11 @@ export default {
     }
 
     const url = new URL(request.url);
+
+    // ---- Claude Home Screen widget: no key, limited on purpose (see PUBLIC WIDGET) ----
+    if (url.pathname === '/pub/upnext' || url.pathname === '/pub/tick' || url.pathname === '/pub/undo') {
+      return pubRoute(request, env, url);
+    }
 
     // ---- build check answers: the SECRET reads and writes, READ_KEY only reads ----
     if (url.pathname === '/checks') {

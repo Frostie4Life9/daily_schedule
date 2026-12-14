@@ -16084,6 +16084,11 @@ const CHANGELOG_SHOWERCSS=(()=>{ try{ const st=document.createElement('style'); 
     '@media (pointer:coarse){.bulkfold{min-height:36px}}';
   document.head.appendChild(st); }catch(e){} return 1; })();
 const CHANGELOG=[
+  {v:'2026.12.14-r', note:"CLAUDE HOME SCREEN WIDGET. The sync Worker has a small keyless door for the new Claude widget: it can read today's open steps and tick or untick one, nothing else (no notes, school or grades, and at most 80 ticks and undos a day). Ticks from it wait on the Worker like the Shortcut's and land in the app the next time it opens. Set a Worker variable PUBLIC_WIDGET to off to close it.",
+    check:[
+      {t:"On the Claude widget on your Home Screen, tap the circle next to a step: it should drop off the widget. Then open Protocol: that step should show ticked at the time you tapped.", go:'home', at:'', on:'phone'},
+      {t:"Tap Undo on the Claude widget right after a tick: the step should come back on the widget, and stay unticked in Protocol.", go:'home', at:'', on:'phone'}
+    ]},
   {v:'2026.12.14-q', note:"FOCUS CARD TOP LINE FITS. While the glowing check pill sits on the focus card's top line, there wasn't room for everything, so TICK TO START THE CLOCK (or how far behind you are) was cut short with \u2026. The step count on that line steps out while the pill shows, since the same count is on the Your day bar at the bottom.",
     check:[
       {t:"On the focus card while the check pill is showing, read the top line: the time and the status next to it (like TICK TO START THE CLOCK or 6 MIN BEHIND) should show in full, with no \u2026.", go:'focus', at:'#focus .fostate', on:'phone'}
