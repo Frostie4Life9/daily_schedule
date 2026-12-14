@@ -16084,6 +16084,10 @@ const CHANGELOG_SHOWERCSS=(()=>{ try{ const st=document.createElement('style'); 
     '@media (pointer:coarse){.bulkfold{min-height:36px}}';
   document.head.appendChild(st); }catch(e){} return 1; })();
 const CHANGELOG=[
+  {v:'2026.12.14-j', note:"THE NEEDLE NO LONGER CUTS THROUGH NAMES. On the strip of blocks under the clock on Today, the white needle that marks where you should be ran straight through the name of the block it stood in (DRE|SS). Across the strip it is now a faint line that sits under the letters; its dot on top and its ends stay bright, so it still reads at a glance.",
+    check:[
+      {t:"On Today, look at the white needle on the strip of blocks under the big clock: where it crosses a block's name, the letters should be fully readable, with the needle faint behind them and its dot still bright on top.", go:'today', at:'.pstrip', on:'phone'}
+    ]},
   {v:'2026.12.14-i', note:"THE DATE AT THE TOP TURNS OVER TOO. When a new day started while Protocol was already open (coming back to it in the morning, or a screen left on past the day's end), the steps reset for the new day but the small date above Today (MON \u00b7 DEC 14) kept showing yesterday until the app was fully reloaded. It now changes with the day.",
     check:[
       {t:"Tomorrow morning, open Protocol without reloading it (just switch back to it): the small date above the big Today heading should show the new day, not yesterday's.", go:'today', at:'#daylabel', on:'phone'}
@@ -18756,6 +18760,15 @@ window.addEventListener('storage',e=>{ if(e.key==='protocol_sync_v1'||e.key===CK
 :is(#setwrap .lrow .app, label.app, .limport .lpast) input[type=checkbox]:focus-visible{outline:2px solid var(--acc,#FFC56E);outline-offset:2px;}
 :is(#setwrap .lrow .app, label.app, .limport .lpast) input[type=checkbox]:focus:not(:focus-visible){outline:none;box-shadow:none;}
 :is(#setwrap .lrow .app, label.app){display:inline-flex;align-items:center;cursor:pointer;}
+</style>
+<style id="needle-css">
+/* 2026.12.14-j: the white needle on the Today strip ran straight through the block
+   name it stood in (DRE|SS). Across the strip it is now a faint line under the
+   letters; above and below the strip it stays bright, so where you are still reads. */
+.pseg>em{z-index:2;}
+.pneedle{background:linear-gradient(to bottom,#fff 0,#fff 6px,rgba(255,255,255,.28) 6px,rgba(255,255,255,.28) calc(100% - 6px),#fff calc(100% - 6px))!important;
+  box-shadow:none!important;}
+.pneedle::after{box-shadow:0 0 12px rgba(255,255,255,.7);}
 </style>
 <style id="lists-aurora-css">
 /* ============================================================
