@@ -16084,6 +16084,10 @@ const CHANGELOG_SHOWERCSS=(()=>{ try{ const st=document.createElement('style'); 
     '@media (pointer:coarse){.bulkfold{min-height:36px}}';
   document.head.appendChild(st); }catch(e){} return 1; })();
 const CHANGELOG=[
+  {v:'2026.12.14-o', note:"GLASS MESSAGES. The little message that pops up at the bottom (Done: Contacts \u00b7 Undo, Back at 2:40pm, and the rest) was the last flat grey box in the app. It is see-through glass now like the cards, and Undo glows in the sky's colour of the moment.",
+    check:[
+      {t:"Tap Done on Up Next or the focus card: the Done: \u2026 message at the bottom should be see-through glass, not a flat grey box, and its Undo should be easy to read and still undo the tick.", go:'home', at:'[data-updone]', on:'phone'}
+    ]},
   {v:'2026.12.14-n', note:"CLEARER CATCH-UP MESSAGE. When you ticked several steps in a row and Protocol had nothing earlier to count back from, the message read 6 ticked together, placed ~8:40am\u20138:40am by step length. Now it just says 6 ticked together, all filed at ~8:40am. Runs that do spread out still show the from\u2013to times.",
     check:[
       {t:"Next time you tick a few steps quickly in a row on Today, read the message at the bottom: it should never show the same time twice (like 8:40am\u20138:40am), and Undo should still put them back.", go:'', at:'', on:'phone'}
@@ -18799,6 +18803,16 @@ window.addEventListener('storage',e=>{ if(e.key==='protocol_sync_v1'||e.key===CK
    The Date List); the rest of the app writes sentence case */
 .shact{text-transform:none!important;}
 .shact::first-letter{text-transform:uppercase;}
+</style>
+<style id="toast-aurora-css">
+/* 2026.12.14-o: the message at the bottom (Done: Contacts · Undo) was the last flat
+   grey box; it is glass now like the cards, with Undo in the sky's accent colour */
+#toast{background:var(--glass,rgba(255,255,255,.08)),color-mix(in srgb,var(--solid,#17141F) 88%,transparent);
+  border:1px solid var(--glass-line,rgba(255,255,255,.16));border-radius:18px;color:var(--ink,#EEF0F3);
+  box-shadow:var(--glass-shadow,none),0 18px 44px -10px rgba(0,0,0,.6);
+  -webkit-backdrop-filter:blur(18px) saturate(1.2);backdrop-filter:blur(18px) saturate(1.2);
+  font-family:var(--au-body,inherit);}
+#toast .tundo{color:var(--acc,#FFC56E);font-weight:700;padding:6px 4px;}
 </style>
 <style id="lists-aurora-css">
 /* ============================================================
