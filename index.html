@@ -16084,6 +16084,10 @@ const CHANGELOG_SHOWERCSS=(()=>{ try{ const st=document.createElement('style'); 
     '@media (pointer:coarse){.bulkfold{min-height:36px}}';
   document.head.appendChild(st); }catch(e){} return 1; })();
 const CHANGELOG=[
+  {v:'2026.12.14-g', note:"SWITCHES, NOT TICK BOXES. The last plain grey tick boxes (Also start a phone timer in Settings \u203a Phone timers, Excel app on a list's link, and Include past-due when importing a list) are now the same small sliding switch as Show optional steps, glowing in the Aurora colours when on. They do exactly what they did before.",
+    check:[
+      {t:"Open Settings \u203a Phone timers: Also start a phone timer should be a small sliding switch, not a grey square. Tap it on and off: it should slide and turn colourful when on, and stay how you left it after closing Settings.", go:'set:timers', at:'#handon', on:'phone'}
+    ]},
   {v:'2026.12.14-f', note:"SHOW ME REACHES THE BOTTOM OF THE SCREEN. When the spot to check sat at the very bottom (the Your day line on the focus card), the checklist's top line still covered it after sliding down, so the ring was hidden. In that case the checklist now moves up to the top of the screen instead, fully usable there, and goes back to the bottom when you answer.",
     check:[
       {t:"In the checklist, find the Dec 13 item about the Your day line and tap Show me: the checklist should jump to the top of the screen and the ring should show around the line at the bottom of the focus card. Answering it should send the checklist back down.", go:'home', at:'.ckpill', on:'phone'}
@@ -18728,6 +18732,22 @@ window.addEventListener('storage',e=>{ if(e.key==='protocol_sync_v1'||e.key===CK
   -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3.5' y='5' width='17' height='15.5' rx='3'/%3E%3Cpath d='M3.5 10h17M8 3v4M16 3v4'/%3E%3C/svg%3E") center/contain no-repeat;
           mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3.5' y='5' width='17' height='15.5' rx='3'/%3E%3Cpath d='M3.5 10h17M8 3v4M16 3v4'/%3E%3C/svg%3E") center/contain no-repeat;}
 .dsec.dday .dwhen.dsame::before{background:var(--dimmer,#8a8f98);}
+</style>
+<style id="checkbox-switch-css">
+/* 2026.12.14-g: the last native tick boxes (Phone timers, a list link's Excel app,
+   Include past-due) become the same small switch as Show optional steps */
+:is(#setwrap .lrow .app, label.app, .limport .lpast) input[type=checkbox]{
+  -webkit-appearance:none;appearance:none;flex:0 0 auto;position:relative;width:40px!important;height:24px!important;min-height:0;margin:0 10px 0 0!important;
+  border-radius:12px;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.16);cursor:pointer;transition:background .25s,border-color .25s;vertical-align:middle;}
+:is(#setwrap .lrow .app, label.app, .limport .lpast) input[type=checkbox]::after{
+  content:'';position:absolute;top:2px;left:2px;width:18px;height:18px;border-radius:50%;background:#DADDE2;box-shadow:0 1px 3px rgba(0,0,0,.35);
+  transition:transform .25s cubic-bezier(.2,.9,.25,1.08),background .25s;}
+:is(#setwrap .lrow .app, label.app, .limport .lpast) input[type=checkbox]:checked{
+  background:linear-gradient(100deg,var(--g1,#FFD27A),var(--g2,#FF9F7A) 55%,var(--g3,#FF7A9A));border-color:transparent;}
+:is(#setwrap .lrow .app, label.app, .limport .lpast) input[type=checkbox]:checked::after{transform:translateX(16px);background:#fff;}
+:is(#setwrap .lrow .app, label.app, .limport .lpast) input[type=checkbox]:focus-visible{outline:2px solid var(--acc,#FFC56E);outline-offset:2px;}
+:is(#setwrap .lrow .app, label.app, .limport .lpast) input[type=checkbox]:focus:not(:focus-visible){outline:none;box-shadow:none;}
+:is(#setwrap .lrow .app, label.app){display:inline-flex;align-items:center;cursor:pointer;}
 </style>
 <style id="lists-aurora-css">
 /* ============================================================
