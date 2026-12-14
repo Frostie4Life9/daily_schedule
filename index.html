@@ -11958,7 +11958,7 @@ function paintLists(){
         (items.length?open.map(rowFor).join(''):'<p class="lempty">Nothing here yet.</p>')+
         (done.length?`<div class="ldone">Done \u00b7 ${done.length}</div>`+done.map(rowFor).join(''):'')+
         `<div class="ladd">`+
-          `<input type="text" placeholder="Add to ${esc(l.name)}" data-ladd="${esc(l.id)}" autocomplete="off" maxlength="1500">`+
+          `<input type="text" placeholder="Add an item" aria-label="Add to ${esc(l.name)}" data-ladd="${esc(l.id)}" autocomplete="off" maxlength="1500">`+
           `<input type="date" class="ldate" data-ldue="${esc(l.id)}" title="Due date (optional)">`+
           `<button data-laddgo="${esc(l.id)}">Add</button>`+
         `</div>`+
@@ -16084,6 +16084,10 @@ const CHANGELOG_SHOWERCSS=(()=>{ try{ const st=document.createElement('style'); 
     '@media (pointer:coarse){.bulkfold{min-height:36px}}';
   document.head.appendChild(st); }catch(e){} return 1; })();
 const CHANGELOG=[
+  {v:'2026.12.14-p', note:"ROOM TO TYPE IN A LIST. On Lists \u203a By list, the box for adding to a list was squeezed beside the due date picker, so its hint was cut off (Add to Things I w\u2026) and so was the date. The box now has its own full-width line reading Add an item, with the optional due date and Add on the line under it.",
+    check:[
+      {t:"On Lists, switch to By list and open any list: the Add an item box should span the card, with the date and Add button underneath. Type something and tap Add: it should land in that list.", go:'lists', at:'.lbody > .ladd', on:'phone'}
+    ]},
   {v:'2026.12.14-o', note:"GLASS MESSAGES. The little message that pops up at the bottom (Done: Contacts \u00b7 Undo, Back at 2:40pm, and the rest) was the last flat grey box in the app. It is see-through glass now like the cards, and Undo glows in the sky's colour of the moment.",
     check:[
       {t:"Tap Done on Up Next or the focus card: the Done: \u2026 message at the bottom should be see-through glass, not a flat grey box, and its Undo should be easy to read and still undo the tick.", go:'home', at:'[data-updone]', on:'phone'}
@@ -18813,6 +18817,15 @@ window.addEventListener('storage',e=>{ if(e.key==='protocol_sync_v1'||e.key===CK
   -webkit-backdrop-filter:blur(18px) saturate(1.2);backdrop-filter:blur(18px) saturate(1.2);
   font-family:var(--au-body,inherit);}
 #toast .tundo{color:var(--acc,#FFC56E);font-weight:700;padding:6px 4px;}
+</style>
+<style id="ladd-row-css">
+/* 2026.12.14-p: Lists › By list: the add box was squeezed next to the date picker
+   (Add to Things I w…, mm/dd/yyyy cut short). The name box now gets its own line,
+   with the optional due date and Add beside each other under it. */
+.lbody > .ladd{flex-wrap:wrap;}
+.lbody > .ladd input[type=text]{flex:1 1 100%;min-width:0;}
+.lbody > .ladd input.ldate{flex:1 1 auto;min-width:0;}
+.lbody > .ladd button{flex:0 0 auto;}
 </style>
 <style id="lists-aurora-css">
 /* ============================================================
