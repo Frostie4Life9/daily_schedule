@@ -6977,7 +6977,7 @@ function laterOf(id){
   return (v && v.d===today() && v.t>Date.now() && S.checked.indexOf(id)===-1) ? v : null;
 }
 const isLater=id=>!!laterOf(id);
-function laterClock(ms){ try{ return new Date(ms).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'}); }catch(e){ return ''; } }
+function laterClock(ms){ try{ return new Date(ms).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'}).replace(/\s*([AP])\.?M\.?$/i,(m,x)=>x.toLowerCase()+'m'); }catch(e){ return ''; } }   /* 2:40pm, like every other time in the app */
 function laterBtn(id){
   if(S.checked.indexOf(id)>-1) return '';
   return `<button class="skip later" data-later="${esc(id)}" title="Set this aside for a while — it comes back on its own" `+
@@ -16084,6 +16084,10 @@ const CHANGELOG_SHOWERCSS=(()=>{ try{ const st=document.createElement('style'); 
     '@media (pointer:coarse){.bulkfold{min-height:36px}}';
   document.head.appendChild(st); }catch(e){} return 1; })();
 const CHANGELOG=[
+  {v:'2026.12.14-h', note:"ONE WAY TO WRITE A TIME. Bring back up in wrote its times as 2:40 PM while the rest of the app writes 2:40pm. Its buttons, the back at chip on a set-aside step and the Back at message now match.",
+    check:[
+      {t:"On Up Next, tap Bring back up in: the times under 15 min, 30 min and the rest should read like 2:40pm (lowercase, no space), the same as the times on Today.", go:'home', at:'[data-uplater]', on:'phone'}
+    ]},
   {v:'2026.12.14-g', note:"SWITCHES, NOT TICK BOXES. The last plain grey tick boxes (Also start a phone timer in Settings \u203a Phone timers, Excel app on a list's link, and Include past-due when importing a list) are now the same small sliding switch as Show optional steps, glowing in the Aurora colours when on. They do exactly what they did before.",
     check:[
       {t:"Open Settings \u203a Phone timers: Also start a phone timer should be a small sliding switch, not a grey square. Tap it on and off: it should slide and turn colourful when on, and stay how you left it after closing Settings.", go:'set:timers', at:'#handon', on:'phone'}
