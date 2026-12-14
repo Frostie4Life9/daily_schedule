@@ -2,7 +2,21 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta id="vp" name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<script>
+/* NO ZOOM-IN WHEN TYPING ON IPHONE. iOS zooms the whole page in whenever a
+   field with text smaller than 16px gets focus (Add a task, Reminders, the
+   Cost inputs...) and leaves it zoomed after the keyboard goes away. A
+   maximum-scale stops that jump. Since iOS 10, Safari and Home Screen apps
+   ignore it for your own pinch, so pinch-to-zoom still works. Only on iPhone
+   and iPad: elsewhere maximum-scale would block pinch zoom, and nothing there
+   auto-zooms anyway. */
+(function(){
+  var ua=navigator.userAgent||'', ios=/iP(hone|od|ad)/.test(ua)||(/Macintosh/.test(ua)&&navigator.maxTouchPoints>1);
+  var m=document.getElementById('vp');
+  if(ios&&m) m.setAttribute('content','width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover');
+})();
+</script>
 <meta name="theme-color" content="#0E0F12">
 <meta name="color-scheme" content="dark">
 <title>Daily Protocol</title>
@@ -1065,6 +1079,14 @@ body.on-lists .dock .tabs::before{transform:translateX(calc(100% + 4px));}
   text-transform:none;font-variant-numeric:tabular-nums;white-space:nowrap;vertical-align:middle;}
 .bulkt.was,.unbulk .bulkt.was{color:var(--done);border-color:rgba(94,230,176,.3);}
 .bulkt.late,.unbulk .bulkt.late{color:var(--warn);border-color:rgba(242,153,94,.45);}
+/* .late is also the class of the "6d late" badge on list rows, a pill with its
+   own font, padding and left margin. These timing labels only mean to turn the
+   warning colour when they run late, so they keep their own shape. Before, the
+   Up Next "Done by" line became an indented pill, and the list chips changed
+   case and font, the moment a step ran over. */
+.eta.late{padding:1px 7px;border-radius:8px;letter-spacing:.02em;}
+.bulkt.late,.unbulk .bulkt.late{padding:1px 7px;border-radius:8px;font-family:'Geist Mono',ui-monospace,monospace;letter-spacing:.02em;}
+.unwhen.late{padding:0;margin-left:0;border:0;border-radius:0;letter-spacing:inherit;vertical-align:baseline;cursor:auto;}
 .dtpanel{flex:0 0 100%;margin-top:4px;padding:14px 16px;border:1px solid rgba(255,255,255,.1);border-radius:16px;background:rgba(255,255,255,.03);}
 .dtpanel .dthint{display:block;margin-bottom:10px;line-height:1.45;}
 .dtrow{display:flex;align-items:baseline;gap:10px;padding:7px 0;border-top:1px solid rgba(255,255,255,.06);font-size:14px;color:var(--ink);}
@@ -1223,6 +1245,7 @@ body.on-lists .dock .tabs::before{transform:translateX(calc(100% + 4px));}
 .step.cur .label{font-weight:600;}
 .prod{color:var(--dimmer);font-weight:400;}
 .step.done .label .prod{color:#5F6570;}
+.lglue{white-space:nowrap;}
 .pinnote{margin:4px 0 0;font-size:12.5px;font-weight:600;line-height:1.4;color:#C9CDD3;}
 .step.done .pinnote{color:var(--dimmer);}
 .note{font-size:13px;color:var(--dim);line-height:1.55;margin-top:8px;}
@@ -1801,6 +1824,11 @@ body.set-open{overflow:hidden;}
 /* toasts must show over settings and the select bar too */
 #toast{z-index:120;}
 body.set-open #toast{bottom:calc(24px + env(safe-area-inset-bottom));}
+/* left:50% + translate shrink-wraps a fixed box to the half of the screen right
+   of centre, so "Done: Sandals on  Undo" broke over two or three lines. Size it
+   to its text instead, still capped 20px from each edge. */
+#toast{width:max-content;box-sizing:border-box;}
+#toast .tundo{flex:0 0 auto;white-space:nowrap;}
 
 /* ---- update bar ---- */
 .updbar{position:fixed;left:0;right:0;top:0;z-index:130;padding:calc(10px + env(safe-area-inset-top)) 16px 0;pointer-events:none;}
@@ -6387,6 +6415,19 @@ function noteToggle(o){
   return `<button class="ntoggle" data-sheet="${esc(o.key)}" title="Details" aria-label="Open details">`+
          `<svg viewBox="0 0 24 24" aria-hidden="true"><polyline points="9 6 15 12 9 18"/></svg></button>`;
 }
+/* The details arrow wrapped onto a line of its own under long product names
+   (Brush — Crest Pro-Health Advanced Deep Clean Mint, then a lone arrow).
+   Keep it on the line with the label's last word. Only when the arrow comes
+   straight after the label; with an optional tag or late chip in between it
+   is left alone. */
+function labelGlue(o){
+  const t=noteToggle(o), l=String(o.label==null?'':o.label);
+  if(o.opt||o.late) return l;
+  if(!t) return l;
+  const m=l.match(/([^\s<>]+)((?:<\/span>)?)$/);
+  if(!m) return l+t;
+  return l.slice(0,m.index)+'<span class="lglue">'+m[1]+t+'</span>'+m[2];
+}
 function noteToggleInline(o){
   if(!o.note) return '';
   const open=noteOpen(o.key), lbl=open?'Hide the description':'Show the description';
@@ -6423,10 +6464,10 @@ function rowHTML(o){
     `<div class="num">${o.num == null ? '' : o.num}</div>`+
     (o.nobox ? '' : `<div class="box">${CHECK}</div>`)+
     `<div class="body">`+
-      `<div class="label">${o.label}`+
+      `<div class="label">${labelGlue(o)}`+
         (o.opt ? '<span class="tag">optional</span>' : '')+
         (o.late ? lateChip(o.key, o.from) : '')+
-        noteToggle(o)+
+        ((o.opt||o.late) ? noteToggle(o) : '')+
       `</div>`+
       (o.pin ? String(o.pin).split('\n').map(p=>`<div class="pinnote">${esc(p)}</div>`).join('') : '')+
       (meta.length ? `<div class="meta">${meta.join('')}</div>` : '')+
@@ -15818,8 +15859,7 @@ function syncPullFresh(){
   window.addEventListener('pagehide',syncFlush);
 
   /* Coming back to the app is the moment another device's changes matter. */
-  document.addEventListener('visibilitychange',()=>{
-    if(document.visibilityState!=='visible') return;
+  function onWake(){
     if(!syncCfg().url){ if(rollover()) rebuild(); return; }
     /* Pull FIRST. A tab left open overnight wakes up believing the day is over,
        but another device may have been using that day for hours. Rolling over
@@ -15835,7 +15875,23 @@ function syncPullFresh(){
       if(r!=='error') inboxSync();         /* same reason */
       if(r!=='error') tickSync();          /* ticks from the iPhone Shortcut */
     });
+  }
+  document.addEventListener('visibilitychange',()=>{
+    if(document.visibilityState==='visible') onWake();
   });
+  /* A NEW DAY WHILE THE APP STAYS OPEN. The day only turned over when the app
+     came back from the background, so a screen that stayed on past the day's
+     end (Protocol open on the PC overnight, or the phone kept awake) kept
+     showing yesterday's ticks until it was switched away from and back. Once
+     a minute, if the day has ended while the page is showing, run the same
+     wake-up: pull first, then roll over, exactly as coming back does. It does
+     nothing at all on any other minute, and tries at most every 5 minutes so a
+     slow or failing pull is never stacked up. */
+  let dayWakeAt=0;
+  setInterval(()=>{
+    if(document.visibilityState!=='visible' || S.date===today() || Date.now()-dayWakeAt<5*60e3) return;
+    dayWakeAt=Date.now(); onWake();
+  },60e3);
 
   syncReady=true;
   if(SYNC_FROM_LINK) setTimeout(()=>toast('Sync set up from your link. Pulling your data\u2026'),400);
@@ -16023,11 +16079,68 @@ const CHANGELOG_SHOWERCSS=(()=>{ try{ const st=document.createElement('style'); 
     '@media (pointer:coarse){.bulkfold{min-height:36px}}';
   document.head.appendChild(st); }catch(e){} return 1; })();
 const CHANGELOG=[
+  {v:'2026.12.14-a', note:"ALL RECENT BUILDS ON ONE CHECKLIST. The last stretch of builds (the Aurora Lists and pop-up sheets, no zoom on iPhone, the new-day fix, late steps, tidier Settings, the date list, and the eight Dec 13 fixes) now each have a short check, so you can review them in one pass. Nothing else changed.",
+    check:[
+      {t:"Tap the glowing pill at the top of Today (or the focus card): the checklist should now list items from many recent builds, not just one. Work through them with Show me, tapping Works or Broken on each.", go:'home', at:'.ckpill'}
+    ]},
+  {v:'2026.12.13-i', note:"YOUR DAY LINE FITS. The line under Your day at the bottom of the focus card (0/53 done \u00b7 Extras 0/13 \u00b7 School 0/0) ran off the edge as Schoo\u2026 on a phone. It now leaves out a count with nothing in it, and drops the word done when all three are showing, so it fits.",
+    check:[
+      {t:"On the focus card, read the small line under Your day at the bottom: it should end cleanly (no \u2026 at the end), showing your step count plus Extras and School only when they have something in them.", go:'focus', at:'.fosheetsub'}
+    ]},
+  {v:'2026.12.13-h', note:"NO LONELY ARROWS. On steps with a long product name (Brush \u2014 Crest Pro-Health Advanced Deep Clean Mint, Mouthwash \u2014 TheraBreath\u2026) the little details arrow dropped onto a line of its own under the name. It now stays on the line with the last word.",
+    check:[
+      {t:"On Today, scroll to Brush and Mouthwash: the small round arrow should sit right after the last word of the product name, not alone on its own line, and tapping it should still open the step's details.", go:'today', at:'.lglue'}
+    ]},
+  {v:'2026.12.13-g', note:"SHOW ME NEVER HIDES THE SPOT. On a short page (Settings \u203a Reminders, say) Show me could not scroll the spot above this checklist, so it rang something you could not see. Now the checklist slides down out of the way, leaving its top line showing, and tapping it brings it back.",
+    check:[
+      {t:"Tap Show me on this item: Settings \u203a Reminders opens and the checklist slides down so the ringed Pick a step box is fully visible. Tap the checklist's top line and it should slide back up.", go:'set:alerts', at:'#apickid'}
+    ]},
+  {v:'2026.12.13-f', note:"TODAY CARDS MATCH THE REST. The cards that show up on Today (Your week on Sundays, Wrapping up at night, Exam, Finals and Someday) were the last solid grey panels with a flat blue button. They are glass now like Up Next and the stats strip, with Aurora headings, and the main button (Plan the week, All to tomorrow) wears the same glowing gradient as Done.",
+    check:[
+      {t:"On Today, find a card under the stats strip (Your week on Sundays, Wrapping up late at night): it should be see-through glass like Up Next, and its main button should be the colourful gradient, not flat blue. Tapping it should still work.", go:'today', at:'.tcard'}
+    ]},
+  {v:'2026.12.13-e', note:"EVERY BLOCK NAMED ON THE DAY STRIP. The strip of blocks under the clock on Today hid the name of any block with few steps, so Dress and Day showed as two blank boxes between Out and Night. When all the names fit on one row (they do on a phone), each block is now at least as wide as its name, and the rest of the space is still shared by step count.",
+    check:[
+      {t:"On Today, look at the strip of blocks under the big clock: it should read Morning, Shower, Out, Dress, Day, Night with no blank boxes, and the fill and the white needle should still line up with where you are.", go:'today', at:'.pstrip'}
+    ]},
+  {v:'2026.12.13-d', note:"LATE NUMBER FITS THE RING. On the focus card, once a step ran 10 or more minutes over, the count in the middle of the ring (+49:01) was wider than the ring and ran into it. Longer counts now step down a size so they always sit inside, and short ones stay big.",
+    check:[
+      {t:"Next time a step runs 10+ minutes past its done-by time, look at the ring on the focus card: the +12:34 over number should sit fully inside the circle without touching it.", go:'focus', at:'.foring'}
+    ]},
+  {v:'2026.12.13-c', note:"ROOMIER UNDO MESSAGE. The little message that pops up at the bottom after you tick something (Done: Sandals on, Undo) could only use half the screen, so even short ones broke over two or three lines and the Undo button wrapped. It now sizes to its text and only wraps when it really is longer than the screen.",
+    check:[
+      {t:"Tick any step with Done on Up Next: the message at the bottom (Done: \u2026 with Undo on the right) should sit on one line, and Undo should still undo it.", go:'home', at:'.undone'}
+    ]},
+  {v:'2026.12.13-b', note:"READABLE SETTINGS CONTROLS. The dropdowns on Reminders, Overdue nudges and Phone timers were 9.5px, the smallest text on their pages, and the boxes next to them 12px. They are all 16px now, the dropdowns have a proper arrow, and the Phone timers checkbox picks up the app's colour. Bonus: tapping one no longer makes the iPhone zoom in.",
+    check:[
+      {t:"Open Settings \u203a Reminders and look at the Pick a step dropdown and the time box under Add: both should be easy-to-read text the same size as the rest of the page, and tapping them should not zoom the page.", go:'set:alerts', at:'#apickid'},
+      {t:"Open Settings \u203a Overdue nudges: the two dropdowns (minutes late, then again) should be readable at a glance with a small arrow on the right.", go:'set:nudges', at:'#nudgegrace'}
+    ]},
   {v:'2026.12.13-a', note:"CHECK THIS BUILD. A small glowing pill now sits at the top of Today (and on the focus card) whenever a recent build has things for you to check. Tap it and a short checklist slides up from the bottom: each item says what to look at, Show me jumps there and rings the spot, and Works, Broken (with an optional note) or Skip answers it. Answers save to your sync server, so they clear on every device, and the next build starts by fixing anything you marked Broken. Settings \u203a Every day \u203a Check this build opens the same list.",
     check:[
       {t:"Look at the top right of the screen (Today's header, or the focus card's top line): a small glowing pill with a tick and a number should show how many checks are waiting. Tapping it opens this list.", go:'home', at:'.ckpill'},
       {t:"Tap Show me here. Settings \u203a About & backup should open and ring the list under What's new, which now shows this build's checks.", go:'set:about', at:'#ckabout'},
       {t:"Tap Broken on this one: a note box should open. Type anything and tap Send. It should leave the list, the pill's number should drop by one, and Undo should bring it back. Then answer it Works.", go:'', at:''}
+    ]},
+  {v:'2026.12.12-r', note:"LISTS IN THE AURORA LOOK. Lists was the last screen still on the old solid dark rows. Each day's rows now sit together on one glass card over the sky, and By list's cards, the By date / By list switch, the filter chips and Add a task are glass too. Swiping a row still shows Pin and Hide the same way: the row turns solid while it slides, like on Today.",
+    check:[
+      {t:"Open Lists and look at one day's rows: they should sit together in one frosted glass card. Swipe a row left: it turns solid while it slides, and Pin and Hide still work.", go:'lists', at:'#view-lists .drows'}
+    ]},
+  {v:'2026.12.12-q', note:"POP-UP SHEETS IN THE AURORA LOOK. The sheets that slide up from the bottom (a step's details and timer, Bring back up in, Add, Review one at a time, Plan the week, Schedule, a grade score) were still the old flat dark panel with mint and purple buttons. They now match Today and Settings: the sky's colours behind them, glass buttons, the same titles, and the Done gradient on each sheet's main button. Nothing about what they do has changed.",
+    check:[
+      {t:"On Today, open a step's details (or tap Add) so a sheet slides up from the bottom: it should look like frosted glass with a coloured main button, and still save and close like before.", go:'home', at:''}
+    ]},
+  {v:'2026.12.12-p', note:"A NEW DAY EVEN IF THE SCREEN STAYS ON. If Protocol stayed open and showing past the end of the day (on the PC overnight, or the phone kept awake), yesterday's ticks stayed on the board until you switched away and back. Now it notices within a minute and starts the new day by itself, checking your other devices first just like when you come back to the app.",
+    check:[
+      {t:"Leave Protocol open and showing across midnight (or overnight with the phone awake): by morning it should be on the new day with the steps unticked, without you switching away and back.", go:'', at:''}
+    ]},
+  {v:'2026.12.12-o', note:"NO MORE ZOOM-IN WHEN YOU TYPE. On iPhone, tapping into Add a task, a Reminders time, the Cost boxes or most other fields made Safari zoom the whole page in, and it stayed zoomed after the keyboard closed. Protocol now tells iPhone not to do that jump. Pinching to zoom still works whenever you want it.",
+    check:[
+      {t:"On your iPhone, tap into Add a task or a time box in Settings \u203a Reminders: the screen should not zoom in when the keyboard opens.", go:'home', at:''}
+    ]},
+  {v:'2026.12.12-n', note:"LATE STEPS KEEP THEIR SHAPE. When a step ran over, its Done by line on Up Next turned into a pill nudged in from the left, and the time chips in the list changed font. That came from the late badge style used on Lists leaking onto them. Now running late only turns them the warning colour, and they stay where they were.",
+    check:[
+      {t:"When a step is running late, its Done by line on Up Next should keep the normal text shape (no pill nudged in), while the late badge still shows on the step itself.", go:'home', at:'#upnext'}
     ]},
   {v:'2026.12.12-f', note:"LIP BALM AFTER THE SHIRT. In Grooming & dressing, Lip balm now comes after Get dressed, right before Mirror check, so pulling your shirt over your head no longer wipes it onto the collar. Mirror check also reminds you to look at your hair on days you style it."},
   {v:'2026.12.12-e', note:"BODY LOTION AT NIGHT. AmLactin moved from the morning to End of day: the morning Body lotion is now skipped and the night one is on and counts toward your day. Lactic acid makes skin more sun-sensitive, so night is the better time for it. Either row's skip button flips it back. Also new after the shower: Underwear on (once the deodorant is dry) and Hang the towel spread out, so it dries instead of mildewing. Hair styling is now two steps for the days you switch it to Styling: Blow-dry until bone dry, then Style hair on dry hair (the old towel-dry-to-damp and leave-in steps are gone)."},
@@ -16035,8 +16148,14 @@ const CHANGELOG=[
   {v:'2026.12.12-c', note:"MORNING TIDY-UP. Socks on is now Sandals on: a sole keeps the kitchen floor off your feet better than a sock, and sandals come off in a second for the shower. Nose and ear hair, Eyebrows and Neck strays moved up to just after Trim face, before the shower, so the clippings rinse off, and they now come up on Sundays only instead of every day. Weigh in's note says to weigh after the bathroom, so the morning numbers compare."},
   {v:'2026.12.12-b', note:"THE SHOWER IS ONE STEP. You can't tick a phone in the shower, so the shower now has one timer instead of one per step. When it comes up, Up Next shows Shower with a single done-by time (the shower steps added up) and one Done that finishes the lot; Did it earlier files it at that time if you forgot. Coming up, the iPhone widget, the Tick next step Shortcut and the overdue nudge all show it as one Shower line, and tapping it ticks every shower step. On the board the shower section now stays folded down to its Finish button; the Steps button opens the checklist (without a time chip on each step) until you close the app. Worker update (deploys from main)."},
   {v:'2026.12.12-a', note:"WAKE-UP STEPS TICK ONE AT A TIME. Contacts, Weigh in, Socks on and Water are no longer a bundle. Ticking Contacts used to tick all four with guessed times; now each one is its own step, ticked when you finish it, in the app, from the Tick next step Shortcut and on the widget. Touch-up (nose and ears, brows, neck) is still a bundle."},
-  {v:'2026.12.11-z', note:"TIDIER SETTINGS, IN THE AURORA LOOK. Settings now wears the same glass and sky colours as Today, and is three short groups: Every day (Review, Grades, Pre-med hours, Streak & history), Your routine (Show optional steps, Full schedule, Reminders, Products) and Setup, which folds away (Sync, School feeds, Overdue nudges, Shortcuts & widget, Phone timers, Day ends at). If sync breaks, a red card says so at the top of Settings. Page by page: Review splits what went late this fortnight from the long tail and has a Done on every row (with Undo). Grades opens on a strip with every course’s letter. Pre-med hours puts Log time first and each category on one line with a + for quick amounts. Full schedule shows the week as a readable day list on a phone and opens on what is due. Products are one line each until tapped; Product guide and Monthly cost are tabs inside Products, the guide opens one product at a time and Cost leads with your monthly total. Sync folds the URL, secret and repair buttons away once it works. Canvas and Learning Suite share one School feeds page. The Shortcut recipes are one card each with the widget first, with Copy widget script on the widget card; the timer recipe sits with Phone timers. About & backup puts the backup buttons first, and Reset today (now with Undo) and Reset schedules move into Start over. Nothing was removed, and sync works the same."},
-  {v:'2026.12.11-y', note:"NOTHING DUE HIDES OFF THE DATE LIST. Every repeating extra now sits on Lists \u203a By date on its day by default. Before, only the ones you had tapped plan on showed there, and the rest (sheets, towel, pillowcase, desk wipe, AirPods, flashcards, week review\u2026) lived only in the board's Extras, so they went unseen. For the first week each one that came over this way wears a small new here tag. Swipe left \u203a Hide (or tap planned on the board row) to take one off for good. Scheduled steps still opt in with plan, and Someday ideas still never get a day until you give them one. EACH DAY READS OPEN WORK FIRST: done rows fold into one \u2713 N done line at the bottom of their day instead of sitting on top struck through (a row you just ticked stays put until the list next redraws), and on days after today the repeating chores fold into one Chores line so coursework and one-offs read first. Today and Late never fold chores. Tap a fold to open it; it remembers. Course filters count inside the folds."},
+  {v:'2026.12.11-z', note:"TIDIER SETTINGS, IN THE AURORA LOOK. Settings now wears the same glass and sky colours as Today, and is three short groups: Every day (Review, Grades, Pre-med hours, Streak & history), Your routine (Show optional steps, Full schedule, Reminders, Products) and Setup, which folds away (Sync, School feeds, Overdue nudges, Shortcuts & widget, Phone timers, Day ends at). If sync breaks, a red card says so at the top of Settings. Page by page: Review splits what went late this fortnight from the long tail and has a Done on every row (with Undo). Grades opens on a strip with every course’s letter. Pre-med hours puts Log time first and each category on one line with a + for quick amounts. Full schedule shows the week as a readable day list on a phone and opens on what is due. Products are one line each until tapped; Product guide and Monthly cost are tabs inside Products, the guide opens one product at a time and Cost leads with your monthly total. Sync folds the URL, secret and repair buttons away once it works. Canvas and Learning Suite share one School feeds page. The Shortcut recipes are one card each with the widget first, with Copy widget script on the widget card; the timer recipe sits with Phone timers. About & backup puts the backup buttons first, and Reset today (now with Undo) and Reset schedules move into Start over. Nothing was removed, and sync works the same.",
+    check:[
+      {t:"Open Settings: pages should be grouped as Every day, Your routine and a folded Setup, all in the glass look. Open Review and tick Done, then Undo, on one row.", go:'set', at:'#setwrap'}
+    ]},
+  {v:'2026.12.11-y', note:"NOTHING DUE HIDES OFF THE DATE LIST. Every repeating extra now sits on Lists \u203a By date on its day by default. Before, only the ones you had tapped plan on showed there, and the rest (sheets, towel, pillowcase, desk wipe, AirPods, flashcards, week review\u2026) lived only in the board's Extras, so they went unseen. For the first week each one that came over this way wears a small new here tag. Swipe left \u203a Hide (or tap planned on the board row) to take one off for good. Scheduled steps still opt in with plan, and Someday ideas still never get a day until you give them one. EACH DAY READS OPEN WORK FIRST: done rows fold into one \u2713 N done line at the bottom of their day instead of sitting on top struck through (a row you just ticked stays put until the list next redraws), and on days after today the repeating chores fold into one Chores line so coursework and one-offs read first. Today and Late never fold chores. Tap a fold to open it; it remembers. Course filters count inside the folds.",
+    check:[
+      {t:"Open Lists \u203a By date: repeating routines (sheets, towel and so on) should show on their days, done rows should fold into one line at the bottom of each day, and future chores fold into one Chores line.", go:'lists', at:'#view-lists'}
+    ]},
   {v:'2026.12.11-w', note:"WIDGET TAPS TICK ONE STEP. Tapping Contacts on the iPhone widget used to tick the whole Wake-up bundle (Contacts, Weigh in, Socks on, Water), with estimated times for all but the last. Now a widget tap ticks only the step you tapped, at the time you tapped it. The bundle still works in the app and from the Tick next step Shortcut. Also on the widget: once a step is past due it says late instead of running a timer that counts up, it asks iOS to redraw right when the step on top falls due, and a step you tapped stays hidden even if the widget redraws from an older copy. Worker update; Copy widget script again for the widget part."},
   {v:'2026.12.11-v', note:"THE SHORTCUTS ARE BACK. Under Settings \u203a Alerts & timers, the The Shortcuts row (the setup recipes and the Copy widget script button) was hidden by a drawer style, so there was no way to open it. It shows again at the bottom of Alerts & timers."},
   {v:'2026.12.11-u', note:"A FULLER IPHONE WIDGET. The medium Scriptable widget now shows the step you are on with its live countdown, the next four steps (each one ticks that exact step when tapped), how far through this block you are and your pace, plus your streak, extras, school and steps done, with glowing icons over a sky that has soft light in it. Tapping a step runs the widget's script in Scriptable, which ticks it on your sync Worker at the time you tapped, so the Tick next step Shortcut is no longer needed for the widget. Copy widget script again to get the new version. The Worker needs this update too (it deploys from main)."},
@@ -16580,6 +16699,8 @@ body.ins-pre #daytime > .dthint:first-child{display:none;}
   transition:color .4s ease;}
 .pseg.full>em,.pseg.pslow.half>em{color:#08130E;}
 .pseg.tiny>em{display:none;}
+.pstrip.roomy .pseg{flex-basis:0;min-width:min-content;}
+.pstrip.roomy .pseg>em,.pstrip.roomy .pseg.tiny>em{display:block;position:relative;left:auto;top:auto;transform:none;padding:0 7px;line-height:28px;}
 .pseg.now{box-shadow:inset 0 0 0 1px rgba(255,255,255,.14);}
 .pneedle{position:absolute;top:-6px;bottom:-6px;width:2px;margin-left:-1px;border-radius:1px;background:#fff;left:0;
   transition:left 1s var(--ease),opacity .4s ease;pointer-events:none;}
@@ -16902,8 +17023,11 @@ html.fo-lock:has(body.fo-on:not(.on-lists)),html.fo-lock:has(body.fo-on:not(.on-
 .foringtxt b{font-family:var(--au-head);font-weight:800;font-size:46px;letter-spacing:-.05em;line-height:1;font-variant-numeric:tabular-nums;}
 .foringtxt span{font-family:var(--au-mono);font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:rgba(255,255,255,.6);}
 .foring.over .foringtxt span{color:#FFB3A6;}
+.foringtxt b[data-len="m"]{font-size:42px;}
+.foringtxt b[data-len="l"]{font-size:35px;letter-spacing:-.04em;}
 .foring.bump{animation:fo-bump .6s var(--ease);}
 @media (max-height:760px){ .foring{width:148px;height:148px;margin:auto auto 8px;} .foringtxt b{font-size:38px;} }
+@media (max-height:760px){ .foringtxt b[data-len="m"]{font-size:34px;} .foringtxt b[data-len="l"]{font-size:28px;} }
 
 .foslot{display:flex;flex-direction:column;gap:10px;}
 #focus .timerpin{margin:0;}
@@ -17038,6 +17162,12 @@ function paintPace(){
     acc+=s.total;
   });
   segs.forEach((g,i)=>g.classList.toggle('now',i===nowSeg));
+  /* short blocks (Dress, Day) used to lose their label below 11% of the steps and
+     showed as blank boxes. When every label fits on one row, each segment grows
+     from its own label width instead (roughly 6.6px a letter plus padding). */
+  { const need=v.sections.reduce((a,s)=>a+String(s.name).length*6.6+17,0);
+    const room=strip.clientWidth||Math.min(window.innerWidth,720)-40;
+    strip.classList.toggle('roomy',need<=room); }
   const nd=strip.querySelector('.pneedle');
   if(nd){
     if(v.needle==null){ nd.hidden=true; }
@@ -17211,7 +17341,7 @@ function foTick(){
   if(!w || !r){
     const n=r&&(r.querySelector('.num')||{}).textContent||'';
     ring.classList.add('idle'); ring.classList.remove('over');
-    b.textContent=n||'•'; sp.textContent=n?'step':''; return;
+    b.textContent=n||'•'; sp.textContent=n?'step':''; b.dataset.len=''; return;
   }
   const due=+w.dataset.at; let mins=1; try{ mins=Math.max(.25,dtMin(r)); }catch(e){}
   const span=mins*6e4, now=Date.now(), left=due-now;
@@ -17223,6 +17353,8 @@ function foTick(){
     ring.classList.add('over'); b.textContent='+'+foFmt(-left); sp.textContent='over';
     arc.style.strokeDashoffset='0';
   }
+  /* "+49:01" or "1:05h" is wider than the ring's inside at 46px: step the size down by length */
+  const n=b.textContent.length; b.dataset.len=n>=6?'l':(n===5?'m':'');
 }
 function foPaint(){
   if(!FO.on) return; const f=foMount();
@@ -17242,7 +17374,14 @@ function foPaint(){
     f.querySelector('.fosec1').textContent=v.started?'ends ~'+fmtClock(v.end):'';
   }
   const tx=id=>((document.getElementById(id)||{}).textContent||'').trim();
-  const sub=(tx('cnum')+' done'+' · Extras '+tx('xnum')+' · School '+tx('conum'));
+  /* the full "0/53 done · Extras 0/13 · School 0/0" was cut off at "Schoo…" on a
+     phone: leave out a count with nothing in it (0/0), and drop "done" when all
+     three are there */
+  const has=t=>t && !/^0\s*\/\s*0$/.test(t);
+  const xs=tx('xnum'), cs=tx('conum'), more=[];
+  if(has(xs)) more.push('Extras '+xs);
+  if(has(cs)) more.push('School '+cs);
+  const sub=[tx('cnum')+(more.length>1?'':' done')].concat(more).join(' · ');
   f.querySelector('.fosheetsub').textContent=sub;
   foTick();
 }
@@ -18141,6 +18280,43 @@ function eodPaint(){
 #setwrap .abreset .footbtns{padding:0 14px 14px;}
 @media (prefers-reduced-motion:reduce){ #setwrap .setfold .setfoldrow .setchev{transition:none;} }
 </style>
+<style id="tcard-aurora-css">
+/* TODAY CARDS IN THE AURORA LOOK. The cards that appear on Today (Sunday's
+   Your week, Wrapping up, Exam, Finals, Someday) were still the old solid
+   panels with a flat blue button, the last pre-Aurora surface on Today.
+   Same glass as the stats strip and Up Next; the one main action wears the
+   Done gradient like everywhere else. */
+.tcard{background:var(--glass);border:1px solid var(--glass-line);border-radius:24px;box-shadow:var(--glass-shadow);}
+.tcard .tce{font-family:var(--au-mono);color:var(--acc);}
+.tcard h3{font-family:var(--au-head);font-weight:700;letter-spacing:-.025em;color:#fff;}
+.tcard .tcp{color:rgba(255,255,255,.68);}
+.tcard .tclist,.tcard .tcrow{border-color:rgba(255,255,255,.1);}
+.tcard .tcb{border-color:rgba(255,255,255,.16);background:rgba(255,255,255,.06);color:var(--ink);}
+.tcard .tcgo{background:linear-gradient(115deg,var(--g1),var(--g2) 55%,var(--g3));color:var(--gink);
+  font-family:var(--au-head);font-weight:800;font-size:16px;letter-spacing:-.02em;border-radius:18px;height:48px;
+  box-shadow:0 12px 30px -12px color-mix(in srgb,var(--g2) 70%,transparent),inset 0 1px 0 rgba(255,255,255,.45);}
+.tcard .tcgo:disabled{opacity:.45;}
+</style>
+<style id="setform-css">
+/* SETTINGS FORM CONTROLS. The dropdowns on Reminders, Overdue nudges and
+   Phone timers inherited .lrow .lmode (9.5px mono, made for a tiny inline
+   picker) and the text boxes beside them were 12px, so the controls you
+   actually change were the smallest text on the page. One size here: 16px
+   Instrument Sans, which also keeps iOS from zooming in when one is tapped. */
+#setwrap .lrow{gap:8px 10px;}
+#setwrap .lrow .lmode,#setwrap .lrow input.name,#setwrap input.atime-in,#setwrap input#pq{
+  font-family:'Instrument Sans',sans-serif;font-size:16px;letter-spacing:0;text-transform:none;
+  min-height:44px;padding:0 14px;margin-left:0;border-radius:14px;}
+#setwrap .lrow select.lmode{padding-right:38px;cursor:pointer;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%23ffffff' stroke-opacity='.7' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat:no-repeat;background-position:right 14px center;background-size:12px 8px;}
+#setwrap .lrow .app{font-size:11px;gap:10px;color:rgba(255,255,255,.62);}
+#setwrap .lrow .app input[type=checkbox]{width:22px;height:22px;margin:0;accent-color:var(--g2);}
+#setwrap #apickid{flex:1 1 100%;width:100%;min-width:0;max-width:100%;}
+#setwrap #apicktime{flex:1 1 auto;}
+#setwrap #nudgegrace,#setwrap #nudgeagain,#setwrap #handmode{flex:0 1 auto;}
+#setwrap #handname,#setwrap #handmins{flex:1 1 140px;}
+</style>
 <style id="buildcheck-css">
 /* CHECK THIS BUILD (2026.12.13-a). Owner-only: shows only on a device with Sync set up. */
 .ckpill{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 11px 0 9px;margin-right:4px;border-radius:999px;
@@ -18162,6 +18338,9 @@ function eodPaint(){
   -webkit-backdrop-filter:blur(18px) saturate(1.2);backdrop-filter:blur(18px) saturate(1.2);
   transform:translateY(calc(100% + 30px));transition:transform .32s cubic-bezier(.2,.9,.3,1);}
 #ckpanel.up{transform:none;}
+#ckpanel.ckaway{cursor:pointer;}
+#ckpanel.ckaway .ckeye{font-size:0;letter-spacing:0;}
+#ckpanel.ckaway .ckeye::after{content:'Tap here to bring the checklist back';font-size:11px;letter-spacing:.12em;}
 #ckpanel[hidden]{display:none;}
 .ckhead{display:flex;align-items:center;gap:10px;}
 .ckeye{font:500 11px/1.2 var(--au-mono,ui-monospace,monospace);letter-spacing:.12em;text-transform:uppercase;color:var(--acc,#FFC56E);
@@ -18337,8 +18516,9 @@ function ckMount(){
     if(e.key==='Escape'){ e.stopPropagation(); ckClose(); } });
   return p;
 }
+function ckUntuck(){ const p=document.getElementById('ckpanel'); if(p){ p.style.transform=''; p.classList.remove('ckaway'); } }
 function ckPanelPaint(){
-  const p=ckMount(), pend=ckPending();
+  const p=ckMount(), pend=ckPending(); ckUntuck();
   const it=pend.find(x=>x.id===PANEL.id) || pend[0] || null;
   PANEL.id=it?it.id:null;
   const SAY={works:'Works',broken:'Broken',skip:'Skipped'};
@@ -18363,7 +18543,7 @@ function ckOpen(){
   ckPull(true);
 }
 function ckClose(){
-  PANEL.open=false; ckSpotOff();
+  PANEL.open=false; ckSpotOff(); ckUntuck();
   const p=document.getElementById('ckpanel'); if(!p) return;
   p.classList.remove('up'); setTimeout(()=>{ if(!PANEL.open) p.hidden=true; },340);
 }
@@ -18408,6 +18588,13 @@ function ckSpot(it){
       const d=r.top-Math.max(16,(room-r.height)/2);
       let sc=el.parentElement; while(sc && sc!==document.body && !(sc.scrollHeight>sc.clientHeight+2 && /auto|scroll/.test(getComputedStyle(sc).overflowY))) sc=sc.parentElement;
       if(Math.abs(d)>4){ if(sc && sc!==document.body) sc.scrollTop+=d; else window.scrollBy(0,d); } }catch(e){}
+    /* a short page (Settings › Reminders) cannot scroll far enough, and the spot
+       stayed hidden behind this list: slide the list down out of its way, leaving
+       the top line showing. Tapping the list brings it back. */
+    try{ const pn=document.getElementById('ckpanel');
+      if(pn && !pn.hidden){ const r=el.getBoundingClientRect(), pr=pn.getBoundingClientRect();
+        const over=r.bottom+14-pr.top;
+        if(over>0){ const dy=Math.min(over,pr.height-58); pn.style.transform='translateY('+Math.round(dy)+'px)'; pn.classList.add('ckaway'); } } }catch(e){}
     let s=document.getElementById('ckspot');
     if(!s){ s=document.createElement('div'); s.id='ckspot'; s.setAttribute('aria-hidden','true'); document.body.appendChild(s); }
     spotEl=el; const t0=Date.now();
@@ -18421,6 +18608,12 @@ function ckSpot(it){
 }
 
 /* ---- wiring ---- */
+/* tucked out of the way by Show me: the first tap anywhere on it brings it back */
+document.addEventListener('click',e=>{
+  const p=e.target.closest('#ckpanel.ckaway'); if(!p) return;
+  if(e.target.closest('.ckx')) return;
+  e.preventDefault(); e.stopPropagation(); ckUntuck();
+},true);
 document.addEventListener('click',e=>{
   const b=e.target.closest('.ckpill,[data-ckopen]'); if(!b) return;
   e.preventDefault(); e.stopPropagation(); ckOpen();
@@ -18434,5 +18627,70 @@ window.addEventListener('online',()=>ckPush());
 window.addEventListener('storage',e=>{ if(e.key==='protocol_sync_v1'||e.key===CKKEY){ CK=ckLoad(); ckPaint(); } });
 })();
 </script>
+<style id="sheets-aurora-css">
+/* ============================================================
+   POP-UP SHEETS IN THE AURORA LOOK (2026.12.12-q). The sheets that slide up
+   (a step's details and timer, Bring back up in, Add, Review one at a time,
+   Plan the week, Schedule, a grade score) were still the flat dark panel
+   with mint and purple buttons from before the Aurora look. They now sit on
+   a dimmed sky in the block's colours with the same glass, Bricolage titles,
+   JetBrains Mono eyebrows in the block accent and the Done gradient as
+   Settings. The palette variables are re-pointed inside .sheet, so each
+   sheet's own rules follow without touching their code. Delete this block
+   and the sheets go back to the flat look.
+   ============================================================ */
+.sheet{--done:var(--acc);--panel:rgba(255,255,255,.05);--panel-2:rgba(255,255,255,.07);
+  --hair:rgba(255,255,255,.09);--hair-2:rgba(255,255,255,.14);--line:rgba(255,255,255,.13);
+  --dim:rgba(255,255,255,.72);--dimmer:rgba(255,255,255,.52);
+  background:
+    radial-gradient(80% 140px at 10% 0%,color-mix(in srgb,var(--g2) 26%,transparent),transparent 75%),
+    radial-gradient(70% 140px at 100% 0%,color-mix(in srgb,var(--g3) 22%,transparent),transparent 75%),
+    color-mix(in srgb,var(--solid) 60%,#0B0910);
+  border-top:1px solid var(--glass-line);box-shadow:inset 0 1px 0 rgba(255,255,255,.14),0 -20px 50px rgba(0,0,0,.5);}
+@media (min-width:700px){ .sheet{border:1px solid var(--glass-line);} }
+.sheet .shgrab{background:rgba(255,255,255,.3);}
+.sheet .sheye{font-family:var(--au-mono);color:var(--acc);}
+.sheet .shhead h2,.sheet .lttitle{font-family:var(--au-head);font-weight:800;letter-spacing:-.04em;}
+.sheet .shclose{background:var(--glass);border:1px solid var(--glass-line);box-shadow:inset 0 1px 0 rgba(255,255,255,.18);color:#fff;}
+.sheet .shpin,.sheet .aqrow input{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);}
+.sheet .shring-fg{stroke:var(--acc);}
+.sheet.rang .shring-fg{stroke:var(--g1);}
+.sheet.running .shtime{color:var(--acc);} .sheet.rang .shtime{color:var(--g1);}
+/* one main action per sheet wears the Done gradient */
+.sheet .shdone:not(.isdone),.sheet .ltset,.sheet .aqgo.ready{background:linear-gradient(115deg,var(--g1),var(--g2) 55%,var(--g3));color:var(--gink);
+  font-family:var(--au-head);font-weight:800;letter-spacing:-.02em;}
+.sheet .shdone.isdone{background:rgba(255,255,255,.1);color:var(--ink);}
+.sheet .ltopt,.sheet .aqgo,.sheet .trset,.sheet .trdate{background:var(--glass);border:1px solid var(--glass-line);}
+.sheet .ltopt:active{background:rgba(255,255,255,.14);}
+.sheet .ltcustom input,.sheet .trdate input{background:rgba(0,0,0,.24);border:1px solid rgba(255,255,255,.14);}
+.sheet .aqrow input:focus,.sheet .ltcustom input:focus{outline:none;border-color:var(--acc);box-shadow:0 0 0 3px color-mix(in srgb,var(--acc) 22%,transparent);}
+.sheet .shact.on{border-color:color-mix(in srgb,var(--acc) 45%,transparent);}
+.sheet .aqchip.on{background:color-mix(in srgb,var(--acc) 16%,transparent);}
+</style>
+<style id="lists-aurora-css">
+/* ============================================================
+   LISTS IN THE AURORA LOOK (2026.12.12-r). Today, Settings and the sheets
+   wear the glass and sky colours; the Lists view was still the old solid
+   dark rows and controls. Each day's rows now sit together on one glass card
+   over the sky, and the view switch, filter chips and Add a task are glass.
+   Rows are see-through, so while one is being swiped (or peeks, or is
+   dragged) it goes solid, exactly like Today's rows, or the swipe buttons
+   behind it would show through. Delete this block and Lists goes back.
+   ============================================================ */
+#view-lists .lseg,#view-lists .lfchip:not(.on),#view-lists .ladd.dtaskadd:not(.inday){
+  background:var(--glass);border:1px solid var(--glass-line);box-shadow:inset 0 1px 0 rgba(255,255,255,.14);}
+#view-lists .lvbtn[aria-pressed="true"]{background:rgba(255,255,255,.16);color:#fff;}
+#view-lists .dsec .drows{background:var(--glass);border:1px solid var(--glass-line);border-radius:20px;
+  box-shadow:var(--glass-shadow);padding:0;overflow:hidden;}
+#view-lists .dsec .drows .dfg{padding-left:12px;padding-right:12px;}
+#view-lists .dsec .drows:empty{display:none;}
+#view-lists .dfg{background:transparent;}
+#view-lists .llist{background:var(--glass);border:1px solid var(--glass-line);border-radius:20px;box-shadow:var(--glass-shadow);}
+#view-lists .llist .drow .dfg{background:transparent;}
+#view-lists .llist .drow.swiping .dfg,#view-lists .llist .drow.swopen .dfg,#view-lists .llist .drow.peek .dfg,#view-lists .llist .drow.dragging .dfg{background:var(--solid);}
+#view-lists .newlist input,#view-lists .llist input{background:rgba(0,0,0,.24);border:1px solid rgba(255,255,255,.14);}
+#view-lists .drow.swiping .dfg,#view-lists .drow.swopen .dfg,#view-lists .drow.peek .dfg,#view-lists .drow.dragging .dfg{background:var(--solid);}
+#view-lists .drow+.drow .dfg{border-top-color:rgba(255,255,255,.08);}
+</style>
 </body>
 </html>
