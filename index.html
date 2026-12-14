@@ -15241,7 +15241,7 @@ function keepScroll(fn){
     }
   }
 }
-function rebuild(){ keepScroll(()=>{ reconcileChecked(); computeNums(); buildRows(); paintEffects(); paintGuide(); paintMoney(); paintSchedule(); paint(); paintHist(); paintReview(); paintDrawTabs(); }); }
+function rebuild(){ keepScroll(()=>{ try{ paintDayLabel(); }catch(e){} reconcileChecked(); computeNums(); buildRows(); paintEffects(); paintGuide(); paintMoney(); paintSchedule(); paint(); paintHist(); paintReview(); paintDrawTabs(); }); }
 
 const optbtn=document.getElementById('optbtn');
 function paintOpt(){
@@ -16084,6 +16084,10 @@ const CHANGELOG_SHOWERCSS=(()=>{ try{ const st=document.createElement('style'); 
     '@media (pointer:coarse){.bulkfold{min-height:36px}}';
   document.head.appendChild(st); }catch(e){} return 1; })();
 const CHANGELOG=[
+  {v:'2026.12.14-i', note:"THE DATE AT THE TOP TURNS OVER TOO. When a new day started while Protocol was already open (coming back to it in the morning, or a screen left on past the day's end), the steps reset for the new day but the small date above Today (MON \u00b7 DEC 14) kept showing yesterday until the app was fully reloaded. It now changes with the day.",
+    check:[
+      {t:"Tomorrow morning, open Protocol without reloading it (just switch back to it): the small date above the big Today heading should show the new day, not yesterday's.", go:'today', at:'#daylabel', on:'phone'}
+    ]},
   {v:'2026.12.14-h', note:"ONE WAY TO WRITE A TIME. Bring back up in wrote its times as 2:40 PM while the rest of the app writes 2:40pm. Its buttons, the back at chip on a set-aside step and the Back at message now match.",
     check:[
       {t:"On Up Next, tap Bring back up in: the times under 15 min, 30 min and the rest should read like 2:40pm (lowercase, no space), the same as the times on Today.", go:'home', at:'[data-uplater]', on:'phone'}
