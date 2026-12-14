@@ -16079,6 +16079,10 @@ const CHANGELOG_SHOWERCSS=(()=>{ try{ const st=document.createElement('style'); 
     '@media (pointer:coarse){.bulkfold{min-height:36px}}';
   document.head.appendChild(st); }catch(e){} return 1; })();
 const CHANGELOG=[
+  {v:'2026.12.14-b', note:"SHOW ME PUTS THE FOCUS CARD BACK. Show me on a check that lives on the focus card switched the card on for good, and one that lives on Today switched it off for good, so after a review the app could open the wrong way. Show me still goes where it needs to, but closing the checklist now puts the focus card back the way you had it (unless you changed it yourself while reviewing).",
+    check:[
+      {t:"With the focus card off (you're on the Today list), open the checklist, tap Show me on a focus card item, then close the checklist with the X: you should land back on the Today list, not stuck on the focus card.", go:'home', at:'.ckpill'}
+    ]},
   {v:'2026.12.14-a', note:"ALL RECENT BUILDS ON ONE CHECKLIST. The last stretch of builds (the Aurora Lists and pop-up sheets, no zoom on iPhone, the new-day fix, late steps, tidier Settings, the date list, and the eight Dec 13 fixes) now each have a short check, so you can review them in one pass. Nothing else changed.",
     check:[
       {t:"Tap the glowing pill at the top of Today (or the focus card): the checklist should now list items from many recent builds, not just one. Work through them with Show me, tapping Works or Broken on each.", go:'home', at:'.ckpill'}
@@ -18542,8 +18546,23 @@ function ckOpen(){
   ckPanelPaint(); p.hidden=false; requestAnimationFrame(()=>requestAnimationFrame(()=>p.classList.add('up')));
   ckPull(true);
 }
+/* Show me may switch the focus card on (go:'focus') or off (go:'today') to reach a
+   spot. That is only for the review: remember what you had and put it back when
+   the checklist closes, unless you changed it yourself in the meantime. */
+let ckFoWas, ckFoSet=null;   /* ckFoWas: undefined = nothing to put back, null = was never set */
+function ckFoTemp(v){
+  try{ if(ckFoWas===undefined) ckFoWas=localStorage.getItem('protoFocus'); }catch(e){}
+  ckFoSet=v?'1':'0'; foSetWanted(v);
+}
+function ckFoRestore(){
+  if(ckFoWas===undefined) return;
+  try{ if(localStorage.getItem('protoFocus')===ckFoSet){
+    if(ckFoWas==null) localStorage.removeItem('protoFocus'); else localStorage.setItem('protoFocus',ckFoWas);
+    if(typeof foSync==='function') foSync(); } }catch(e){}
+  ckFoWas=undefined; ckFoSet=null;
+}
 function ckClose(){
-  PANEL.open=false; ckSpotOff(); ckUntuck();
+  PANEL.open=false; ckSpotOff(); ckUntuck(); ckFoRestore();
   const p=document.getElementById('ckpanel'); if(!p) return;
   p.classList.remove('up'); setTimeout(()=>{ if(!PANEL.open) p.hidden=true; },340);
 }
@@ -18561,8 +18580,8 @@ function ckGo(go){
   if(inSet()){ closeSettings(); wait=400; }
   try{ closeSheet(); }catch(e){}
   if(go==='lists'){ if(typeof FO!=='undefined' && FO.on) foLeave(false); showViewNow('lists'); }
-  else if(go==='today'){ if(typeof FO!=='undefined' && FO.on){ foLeave(true); wait=Math.max(wait,500); } showViewNow('today'); }
-  else if(go==='focus'){ try{ foSetWanted(true); foSync(); }catch(e){} }
+  else if(go==='today'){ if(typeof FO!=='undefined' && FO.on){ ckFoTemp(false); foLeave(false); wait=Math.max(wait,500); } showViewNow('today'); }
+  else if(go==='focus'){ try{ ckFoTemp(true); foSync(); }catch(e){} }
   else { if(!(typeof FO!=='undefined' && FO.on)) showViewNow('today'); }   /* home: wherever the day starts */
   return wait;
 }
