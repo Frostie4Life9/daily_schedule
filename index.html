@@ -16084,6 +16084,10 @@ const CHANGELOG_SHOWERCSS=(()=>{ try{ const st=document.createElement('style'); 
     '@media (pointer:coarse){.bulkfold{min-height:36px}}';
   document.head.appendChild(st); }catch(e){} return 1; })();
 const CHANGELOG=[
+  {v:'2026.12.14-l', note:"FAIRER WHEN A SPOT IS AWAY. Some checks point at things that only appear at certain times (the Your week card on Sundays, a late step's ring). Show me used to say it could not find the spot and that this counts as Broken, even when the thing simply wasn't due to show yet. It now says the spot isn't on screen right now and to mark it Broken only if it should be.",
+    check:[
+      {t:"On a weekday morning, open the checklist, find the Dec 13 item about Today cards and tap Show me: the message under it should say the spot is not on screen right now, not that it counts as Broken outright.", go:'home', at:'.ckpill', on:'phone'}
+    ]},
   {v:'2026.12.14-k', note:"UP NEXT BUTTONS ON ONE LINE. Did it earlier and Bring back up in\u2026 on Up Next (and the focus card) were always broken onto two lines, even with room to spare, and on a PC they sat as two short lines in a very wide button. They now read on one line and only wrap if the button is really too narrow.",
     check:[
       {t:"On Up Next (or the focus card), look at Bring back up in\u2026 (and Did it earlier when a step is late): each should read on a single line, and both should still work when tapped.", go:'home', at:'[data-uplater]', on:'any'}
@@ -18647,7 +18651,7 @@ function ckSpot(it){
   setTimeout(()=>{
     const el=[...document.querySelectorAll(it.at)].find(ckVisible);
     const st=document.querySelector('#ckpanel .ckstat');
-    if(!el){ if(st) st.textContent='Could not find that spot. If it is missing, that counts as Broken.'; return; }
+    if(!el){ if(st) st.textContent='That spot is not on screen right now. Some only show at certain times (read the check): if it should be here now, that counts as Broken.'; return; }
     /* centre it in the space above the checklist, not behind it */
     try{ el.scrollIntoView({block:'center'}); }catch(e){}
     try{ const pn=document.getElementById('ckpanel'), r=el.getBoundingClientRect();
