@@ -8271,7 +8271,7 @@ function paintSheet(full){
   const opt=r.classList.contains('optional');
   /* The row's own actions, pressed by proxy. */
   const acts=[...r.querySelectorAll(':scope > .skiprow button')].map((b,i)=>
-    `<button class="shact${b.classList.contains('on')?' on':''}" data-shproxy="${i}">${esc(b.getAttribute('aria-label')||b.textContent)}</button>`).join('');
+    `<button class="shact${b.classList.contains('on')?' on':''}" data-shproxy="${i}">${esc((b.getAttribute('aria-label')||b.textContent).replace(/^bring back up in$/i,m=>m+'\u2026'))}</button>`).join('');
   sh.innerHTML=
     `<div class="shgrab" aria-hidden="true"></div>`+
     `<div class="shhead"><div class="shtitles">`+
@@ -16084,6 +16084,10 @@ const CHANGELOG_SHOWERCSS=(()=>{ try{ const st=document.createElement('style'); 
     '@media (pointer:coarse){.bulkfold{min-height:36px}}';
   document.head.appendChild(st); }catch(e){} return 1; })();
 const CHANGELOG=[
+  {v:'2026.12.14-m', note:"STEP DETAILS IN SENTENCE CASE. The buttons at the bottom of a step's details (tap the small arrow next to a step's name) were written in Title Case, like Put This On The Date List. They now read like every other button in the app: Put this on the date list, Done at a time, Bring back up in\u2026",
+    check:[
+      {t:"On Today, tap the small round arrow next to Contacts: the buttons under Done should read Make optional, Put this on the date list, Done at a time and so on, with only the first word capitalised.", go:'today', at:'.lglue, .ntoggle', on:'phone'}
+    ]},
   {v:'2026.12.14-l', note:"FAIRER WHEN A SPOT IS AWAY. Some checks point at things that only appear at certain times (the Your week card on Sundays, a late step's ring). Show me used to say it could not find the spot and that this counts as Broken, even when the thing simply wasn't due to show yet. It now says the spot isn't on screen right now and to mark it Broken only if it should be.",
     check:[
       {t:"On a weekday morning, open the checklist, find the Dec 13 item about Today cards and tap Show me: the message under it should say the spot is not on screen right now, not that it counts as Broken outright.", go:'home', at:'.ckpill', on:'phone'}
@@ -18782,6 +18786,12 @@ window.addEventListener('storage',e=>{ if(e.key==='protocol_sync_v1'||e.key===CK
 /* 2026.12.14-k: Did it earlier and Bring back up in… broke onto two lines even on a
    wide button (a forced line break). Now they wrap only when the button is too narrow. */
 #upnext .unlt{line-height:1.2;text-wrap:balance;}
+</style>
+<style id="shact-case-css">
+/* 2026.12.14-m: a step's details sheet wrote its buttons in Title Case (Put This On
+   The Date List); the rest of the app writes sentence case */
+.shact{text-transform:none!important;}
+.shact::first-letter{text-transform:uppercase;}
 </style>
 <style id="lists-aurora-css">
 /* ============================================================
