@@ -16084,6 +16084,10 @@ const CHANGELOG_SHOWERCSS=(()=>{ try{ const st=document.createElement('style'); 
     '@media (pointer:coarse){.bulkfold{min-height:36px}}';
   document.head.appendChild(st); }catch(e){} return 1; })();
 const CHANGELOG=[
+  {v:'2026.12.14-e', note:"THE APPS TAB STEPS ASIDE. The little tab at the top centre that opens your other apps stayed put while you scrolled, so it sat on top of whatever passed under it (rows on Lists, the stats strip on Today). It now tucks up out of sight while you scroll down and comes back the moment you scroll up or reach the top. Tapping it works the same as before.",
+    check:[
+      {t:"On Lists \u203a By date, scroll down slowly: the small tab at the top centre of the screen should slide away. Scroll up a little and it should come back, and tapping it should still open your apps.", go:'lists', at:'', on:'phone'}
+    ]},
   {v:'2026.12.14-d', note:"LESS REPEATING ON THE DATE LIST. Every row under Today on Lists \u203a By date ended in the word today (and every row under Wed in Wed), which only repeated the day heading and squeezed the names onto two lines. Those rows now show a small calendar instead. Tapping it still moves the item to another day, and late counts (8d late) and times still show as words.",
     check:[
       {t:"On Lists \u203a By date, look at the rows under Today: the grey word today on the right should be a small calendar icon. Tap one: the date picker should open so you can move it to another day.", go:'lists', at:'.dsec.dday .dwhen.dsame', on:'phone'}
@@ -18741,5 +18745,24 @@ window.addEventListener('storage',e=>{ if(e.key==='protocol_sync_v1'||e.key===CK
 #view-lists .drow.swiping .dfg,#view-lists .drow.swopen .dfg,#view-lists .drow.peek .dfg,#view-lists .drow.dragging .dfg{background:var(--solid);}
 #view-lists .drow+.drow .dfg{border-top-color:rgba(255,255,255,.08);}
 </style>
+<style id="pull-away-css">
+/* 2026.12.14-e: the apps tab at the top steps aside while you scroll down the page */
+.sx-tuck .sx-pull{transition:transform .34s var(--sx-ease-in),opacity .2s var(--sx-ease),background-color .2s var(--sx-ease),translate .28s var(--sx-ease,ease);}
+html.sx-away .sx-tuck:not(.sx-open) .sx-pull{translate:0 -140%;opacity:0;pointer-events:none;}
+</style>
+<script>
+/* PULL TAB STEPS ASIDE (2026.12.14-e). The shared apps tab sits fixed at the top
+   centre and covered the rows passing under it (Lists, the Today stats strip).
+   Scrolling down past the header tucks it away; any scroll up, or the top of the
+   page, brings it back, like Safari's own bars. */
+(()=>{ let y0=scrollY, raf=0;
+  const root=document.documentElement;
+  const run=()=>{ raf=0; const y=scrollY, d=y-y0;
+    if(y<80 || d<-6) root.classList.remove('sx-away');
+    else if(d>6) root.classList.add('sx-away');
+    if(Math.abs(d)>6 || y<80) y0=y; };
+  addEventListener('scroll',()=>{ if(!raf) raf=requestAnimationFrame(run); },{passive:true});
+})();
+</script>
 </body>
 </html>
