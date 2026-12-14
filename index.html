@@ -11644,6 +11644,11 @@ function dateRow(r,big,inlist){
         `title="${r.inclass?'Done in class — tap if it is on your own':'Mark as done in class'}" aria-label="Done in class">${SWCAP}<span>${r.inclass?'Own work':'In class'}</span></button>`+
       `<button class="dact ddelact" data-lidel="${k}" aria-label="Delete item">${SWBIN}<span>Delete</span></button>`;
   }
+  /* Under a day's own heading, a day label that only repeats that day (today,
+     Wed) says nothing new: mark it so the date list can show a small calendar
+     instead, which still opens the picker. Times and late counts stay words. */
+  if(whenEl && r.due && !late && !inlist){ const dl=esc(dayLabel(r.due));
+    if(whenEl.indexOf('>'+dl+'<')>-1 || (r.due===today() && whenEl.indexOf('>Today<')>-1)) whenEl=whenEl.replace('class="dwhen','class="dwhen dsame'); }
   /* On the date list in-class work already sits under its own label. */
   const chips=(r.inclass&&inlist?`<span class="lclasschip">in class</span>`:'')+
     (r.fresh&&!r.rep?`<span class="lnewhere" title="Repeats now show on the date list by default. Swipe left › Hide to take one off.">new here</span>`:'')+
@@ -16079,6 +16084,10 @@ const CHANGELOG_SHOWERCSS=(()=>{ try{ const st=document.createElement('style'); 
     '@media (pointer:coarse){.bulkfold{min-height:36px}}';
   document.head.appendChild(st); }catch(e){} return 1; })();
 const CHANGELOG=[
+  {v:'2026.12.14-d', note:"LESS REPEATING ON THE DATE LIST. Every row under Today on Lists \u203a By date ended in the word today (and every row under Wed in Wed), which only repeated the day heading and squeezed the names onto two lines. Those rows now show a small calendar instead. Tapping it still moves the item to another day, and late counts (8d late) and times still show as words.",
+    check:[
+      {t:"On Lists \u203a By date, look at the rows under Today: the grey word today on the right should be a small calendar icon. Tap one: the date picker should open so you can move it to another day.", go:'lists', at:'.dsec.dday .dwhen.dsame', on:'phone'}
+    ]},
   {v:'2026.12.14-c', note:"PHONE OR PC ON EVERY CHECK. Each check in the Check this build list now starts with a small tag saying where to try it: On your phone, On a PC, or Phone or PC, so you know whether to pick up your phone before you start. The same tag shows in Settings \u203a About & backup under What's new.",
     check:[
       {t:"Open the checklist from the glowing pill at the top of Today: this item should have a small ON YOUR PHONE tag above its text, and older items without a tag should look the same as before.", go:'home', at:'.ckpill', on:'phone'}
@@ -18696,6 +18705,16 @@ window.addEventListener('storage',e=>{ if(e.key==='protocol_sync_v1'||e.key===CK
 .sheet .aqrow input:focus,.sheet .ltcustom input:focus{outline:none;border-color:var(--acc);box-shadow:0 0 0 3px color-mix(in srgb,var(--acc) 22%,transparent);}
 .sheet .shact.on{border-color:color-mix(in srgb,var(--acc) 45%,transparent);}
 .sheet .aqchip.on{background:color-mix(in srgb,var(--acc) 16%,transparent);}
+</style>
+<style id="date-same-css">
+/* 2026.12.14-d: the date list's day label, when it only repeats the day heading */
+.dsec.dday span.dwhen.dsame{display:none;}
+.dsec.dday .dwhen.dsame{font-size:0!important;line-height:0;color:transparent!important;width:30px;height:30px;padding:0!important;margin:0 -4px 0 0!important;
+  display:inline-flex;align-items:center;justify-content:center;border-radius:10px;align-self:center;}
+.dsec.dday .dwhen.dsame::before{content:'';width:15px;height:15px;background:currentColor;color:var(--dimmer,#8a8f98);opacity:.75;
+  -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3.5' y='5' width='17' height='15.5' rx='3'/%3E%3Cpath d='M3.5 10h17M8 3v4M16 3v4'/%3E%3C/svg%3E") center/contain no-repeat;
+          mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3.5' y='5' width='17' height='15.5' rx='3'/%3E%3Cpath d='M3.5 10h17M8 3v4M16 3v4'/%3E%3C/svg%3E") center/contain no-repeat;}
+.dsec.dday .dwhen.dsame::before{background:var(--dimmer,#8a8f98);}
 </style>
 <style id="lists-aurora-css">
 /* ============================================================
