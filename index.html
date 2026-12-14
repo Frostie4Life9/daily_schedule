@@ -16084,6 +16084,10 @@ const CHANGELOG_SHOWERCSS=(()=>{ try{ const st=document.createElement('style'); 
     '@media (pointer:coarse){.bulkfold{min-height:36px}}';
   document.head.appendChild(st); }catch(e){} return 1; })();
 const CHANGELOG=[
+  {v:'2026.12.14-q', note:"FOCUS CARD TOP LINE FITS. While the glowing check pill sits on the focus card's top line, there wasn't room for everything, so TICK TO START THE CLOCK (or how far behind you are) was cut short with \u2026. The step count on that line steps out while the pill shows, since the same count is on the Your day bar at the bottom.",
+    check:[
+      {t:"On the focus card while the check pill is showing, read the top line: the time and the status next to it (like TICK TO START THE CLOCK or 6 MIN BEHIND) should show in full, with no \u2026.", go:'focus', at:'#focus .fostate', on:'phone'}
+    ]},
   {v:'2026.12.14-p', note:"ROOM TO TYPE IN A LIST. On Lists \u203a By list, the box for adding to a list was squeezed beside the due date picker, so its hint was cut off (Add to Things I w\u2026) and so was the date. The box now has its own full-width line reading Add an item, with the optional due date and Add on the line under it.",
     check:[
       {t:"On Lists, switch to By list and open any list: the Add an item box should span the card, with the date and Add button underneath. Type something and tap Add: it should land in that list.", go:'lists', at:'[data-lview="list"]', on:'phone'}
@@ -18826,6 +18830,12 @@ window.addEventListener('storage',e=>{ if(e.key==='protocol_sync_v1'||e.key===CK
 .lbody > .ladd input[type=text]{flex:1 1 100%;min-width:0;}
 .lbody > .ladd input.ldate{flex:1 1 auto;min-width:0;}
 .lbody > .ladd button{flex:0 0 auto;}
+</style>
+<style id="fotop-fit-css">
+/* 2026.12.14-q: with the check pill on the focus card's top line there was no room,
+   and TICK TO START THE CLOCK read TICK TO START THE C…. The step count there
+   repeats the Your day line at the bottom, so it steps out while the pill shows. */
+#focus .fotop:has(.ckpill) .focount{display:none;}
 </style>
 <style id="lists-aurora-css">
 /* ============================================================
