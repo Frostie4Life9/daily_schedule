@@ -10740,8 +10740,9 @@ function canvasApply(evs,opts){
         have.l.items=have.l.items.filter(x=>x!==have.i);
         dest.items=dest.items||[]; dest.items.push(have.i); relisted++;
       }
-      if(!have.i.done && e.due && (have.i.due!==e.due || (have.i.at||null)!==(e.at||null))){
-        have.i.due=e.due; if(e.at) have.i.at=e.at; else if(!have.i.win) delete have.i.at; moved++;
+      /* A time window you set by hand keeps its own opens/closes: the feed's date must not overwrite it. */
+      if(!have.i.done && !have.i.win && e.due && (have.i.due!==e.due || (have.i.at||null)!==(e.at||null))){
+        have.i.due=e.due; if(e.at) have.i.at=e.at; else delete have.i.at; moved++;
       }
       return;
     }
@@ -10760,7 +10761,7 @@ function canvasApply(evs,opts){
     if(twin){
       twin.cv=e.uid; c.seen[e.uid]=1; linked++;
       if(renamed) twin.text=e.text;             /* follow the new name */
-      if(!twin.done && e.due){ twin.due=e.due; if(e.at) twin.at=e.at; }
+      if(!twin.done && !twin.win && e.due){ twin.due=e.due; if(e.at) twin.at=e.at; }
       return;
     }
     const it={id:newId('i'), text:e.text, done:false, cv:e.uid, added:new Date().toISOString()};
@@ -10909,7 +10910,7 @@ function lsApply(feed,dest,evs,o){
       }
       if(!have.i.done){
         let ch=false;
-        if(e.due && have.i.due!==e.due){ have.i.due=e.due; ch=true; }
+        if(!have.i.win && e.due && have.i.due!==e.due){ have.i.due=e.due; ch=true; }   /* a window you made keeps its closing day too */
         /* A window you made keeps the opens day you gave it. */
         if(!have.i.win){
           if(e.opens && have.i.opens!==e.opens){ have.i.opens=e.opens; ch=true; }
@@ -10937,7 +10938,7 @@ function lsApply(feed,dest,evs,o){
       (e.due && twins.length===1 && !twins[0].done && twins[0].due && Math.abs((new Date(twins[0].due+'T00:00:00')-new Date(e.due+'T00:00:00'))/864e5)<=14 ? twins[0] : null);
     if(twin){
       twin.ls=key; feed.seen[e.uid]=1; linked++;
-      if(!twin.done && e.due) twin.due=e.due;
+      if(!twin.done && !twin.win && e.due) twin.due=e.due;
       if(!twin.done && e.opens && !twin.win) twin.opens=e.opens;
       return;
     }
@@ -16084,6 +16085,10 @@ const CHANGELOG_SHOWERCSS=(()=>{ try{ const st=document.createElement('style'); 
     '@media (pointer:coarse){.bulkfold{min-height:36px}}';
   document.head.appendChild(st); }catch(e){} return 1; })();
 const CHANGELOG=[
+  {v:'2026.12.15-a', note:"TIME WINDOWS STAY PUT. The Canvas and Learning Suite syncs were putting their own due date back on a task every time they ran, which wiped the window you had set by hand. A task with a time window of your own is now left alone by both syncs.",
+    check:[
+      {t:"Open the late exam task, tap its date, Time window, set the open and close, then pull to sync (Settings › Sync). The window should still be there afterwards and stay after a few minutes.", go:'lists', at:'', on:'phone'}
+    ]},
   {v:'2026.12.14-t', note:"CLAUDE WIDGET: STAR AND BULB COUNTS. The widget's keyless door on the sync Worker now also sends the two counts your Scriptable widget shows beside the flame (the star and the bulb, numbers only), so the Claude widget's bottom row can match it.",
     check:[
       {t:"On the medium Claude widget, the star and bulb numbers in the bottom row should match the ones on your Scriptable widget.", go:'home', at:'', on:'phone'}
