@@ -719,6 +719,8 @@ function pubView(L, st) {
     pace: w.x && w.x.pace ? String(w.x.pace).slice(0, 30) : '',
     streak: w.x && w.x.streak != null ? +w.x.streak || 0 : null,
     best: st && st.best != null && isFinite(+st.best) ? +st.best : null,
+    ex: w.x && Array.isArray(w.x.ex) ? [+w.x.ex[0] || 0, +w.x.ex[1] || 0] : null,
+    sc: w.x && Array.isArray(w.x.sc) ? [+w.x.sc[0] || 0, +w.x.sc[1] || 0] : null,
     days: pubDays(st, L.day),
     q: (L.q || []).slice(0, PUB_Q).map(x => ({ id: String(x.id).slice(0, 60), l: String(x.l || '').slice(0, 60),
       num: String(x.num || '').slice(0, 6), b: x.b == null ? null : String(x.b).slice(0, 30),
