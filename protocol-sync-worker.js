@@ -696,7 +696,19 @@ function pubSpend(tk, day) {
   return true;
 }
 
-function pubView(L) {
+/* the last 14 days from the app's own history: date and the share done, nothing else */
+function pubDays(st, day) {
+  const h = (st && st.hist) || {}, out = [];
+  const t0 = Date.parse(String(day || '') + 'T12:00:00Z');
+  if (!isFinite(t0)) return out;
+  for (let i = 13; i >= 0; i--) {
+    const d = new Date(t0 - i * 864e5).toISOString().slice(0, 10), v = h[d];
+    out.push({ d: d, p: Array.isArray(v) && +v[1] > 0 ? Math.round(Math.min(1, +v[0] / +v[1]) * 100) / 100 : null });
+  }
+  return out;
+}
+
+function pubView(L, st) {
   const w = liveWidget(L);
   if (!w) return { ok: false, nosync: true };
   const b = w.x && w.x.blk;
@@ -706,6 +718,8 @@ function pubView(L) {
     blk: b ? { n: String(b.n || '').slice(0, 30), d: +b.d || 0, t: +b.t || 0 } : null,
     pace: w.x && w.x.pace ? String(w.x.pace).slice(0, 30) : '',
     streak: w.x && w.x.streak != null ? +w.x.streak || 0 : null,
+    best: st && st.best != null && isFinite(+st.best) ? +st.best : null,
+    days: pubDays(st, L.day),
     q: (L.q || []).slice(0, PUB_Q).map(x => ({ id: String(x.id).slice(0, 60), l: String(x.l || '').slice(0, 60),
       num: String(x.num || '').slice(0, 6), b: x.b == null ? null : String(x.b).slice(0, 30),
       due: x.proj || x.due == null ? null : Math.round(x.due) }))
@@ -723,7 +737,7 @@ async function pubRoute(request, env, url, now) {
 
   if (url.pathname === '/pub/upnext') {
     if (request.method !== 'GET') return send({ error: 'method not allowed' }, 405);
-    return send(pubView(L));
+    return send(pubView(L, st));
   }
   if (request.method !== 'POST') return send({ error: 'method not allowed' }, 405);
   const body = await request.text();
@@ -739,12 +753,12 @@ async function pubRoute(request, env, url, now) {
     await env.STATE.put(TICKS, JSON.stringify(tk));
     L = liveFrom(st, tk, now);
     try { await nudgePut(env, L.pending.length ? liveNudge(L) : nudgeOf(st)); } catch (e) {}
-    return send(Object.assign({ undone: x.ids }, pubView(L)));
+    return send(Object.assign({ undone: x.ids }, pubView(L, st)));
   }
   if (url.pathname !== '/pub/tick') return send({ error: 'not found' }, 404);
   const id = String(d.id || '');
   const at = L.q.findIndex(x => x.id === id);
-  if (!id || at < 0) return send(Object.assign({ error: 'gone' }, pubView(L)), 409);
+  if (!id || at < 0) return send(Object.assign({ error: 'gone' }, pubView(L, st)), 409);
   const top = L.q[at];
   const ids = Array.isArray(top.ids) && top.ids.length ? top.ids.map(String).slice(0, 40) : [top.id];
   if (tk.day !== L.w.day) tk = { day: L.w.day, items: [], pub: tk.pub };
@@ -755,7 +769,7 @@ async function pubRoute(request, env, url, now) {
   await env.STATE.put(TICKS, JSON.stringify(tk));
   L = liveFrom(st, tk, now);
   try { await nudgePut(env, liveNudge(L)); } catch (e) {}
-  return send(Object.assign({ ticked: ids }, pubView(L)));
+  return send(Object.assign({ ticked: ids }, pubView(L, st)));
 }
 
 async function tickRoute(request, env, url, now) {
