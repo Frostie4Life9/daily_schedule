@@ -3189,13 +3189,18 @@ html.g-open .dockin{animation:g-open-dock .5s cubic-bezier(.2,.8,.2,1) .3s both}
 
   <section id="dayend">
     <div class="shelfhead" id="dayendhead" role="button" tabindex="0" aria-expanded="false">
-      <h2>Day ends at</h2><span class="caret">Open</span>
+      <h2>Night &amp; day end</h2><span class="caret">Open</span>
     </div>
     <div class="shelfbody">
       <div class="slot">
         <label>The day ends at</label>
         <div class="hstarts" id="hstarts"></div>
         <div class="hint">Everything in the app uses this, not just the streak — the board stops clearing itself out from under you, and a routine checked after midnight logs against the evening it belonged to. Set it later than you have ever been awake, earlier than you have ever woken up.</div>
+      </div>
+      <div class="slot">
+        <label>Night steps take over at</label>
+        <div class="hstarts" id="nstarts"></div>
+        <div class="hint">From this time Up Next and the widgets show your night steps first, even if lunch or dinner is still unticked. With Overdue nudges on, your phone gets one reminder then if no night step is ticked yet.</div>
       </div>
     </div>
   </section>
@@ -4081,6 +4086,8 @@ function summarize(){
           /* the step you are on and when it is due, for the Worker's overdue nudges */
           nudge:(()=>{ try{ return typeof nudgeNow==='function' ? nudgeNow() : null; }catch(e){ return null; } })(),
           /* the step on top for the Windows widget, see WINDOWS WIDGET */
+          /* when Up Next turns to the night steps, see NIGHT TAKES OVER */
+          night:(()=>{ try{ return nightNow(); }catch(e){ return null; } })(),
           widget:(()=>{ try{ return typeof widgetNow==='function' ? widgetNow() : null; }catch(e){ return null; } })()};
 }
 /* MORNING LINE. The Reminders Shortcut runs before the app has opened that
@@ -7574,7 +7581,7 @@ function dtPlan(){
     /* offsets from the block's start, in ms */
     const off={}; let t=0;
     chain.forEach((r,i)=>{ if(i>0) t+=dtMin(r)*6e4; off[r.dataset.n]=t; });
-    const start=k===0 ? b.t : (first ? first.v-off[first.id] : Math.max(prevEnd, now, dtMidnight()+dtTypical(k)*6e4));
+    const start=k===0 ? b.t : (first ? first.v-off[first.id] : k===3 && nightOn() ? now : Math.max(prevEnd, now, dtMidnight()+dtTypical(k)*6e4));
     /* due: the step's OWN timer. A finished step's is the tick before it plus its minutes; the
        first open step's is your latest tick plus its minutes; the open steps after it follow on
        from that (or from now, once it is overdue). This is what the chips and Up Next show. */
@@ -7613,7 +7620,7 @@ function dtPlan(){
 function dtLag(p){
   p=p||dtPlan(); if(!p) return null;
   const st=dtStamps(), now=Date.now();
-  const nx=p.rows.find(o=>!o.r.classList.contains('done')); if(!nx || nx.proj) return null;
+  const nx=dtNext(p); if(!nx || nx.proj) return null;
   const mine=p.rows.filter(o=>o.blk===nx.blk);
   let last=null, li=-1;
   mine.forEach((o,i)=>{ const v=o.r.classList.contains('done')&&st[o.id]; if(v && (!last || v>=last.v)){ last={o:o,v:v}; li=i; } });
@@ -7636,7 +7643,7 @@ function dtStepPace(due){
 function dtPace(at){
   let s='Done by '+fmtClock(at), late=false, lag=null, p=null;
   try{ p=dtPlan(); lag=dtLag(p); }catch(e){}
-  const nx=p&&p.rows.find(o=>!o.r.classList.contains('done'));
+  const nx=p&&dtNext(p);
   if(nx && nx.proj) return {s:'Ticking this starts the '+['morning','lunch','dinner','night'][nx.blk]+' clock',late:false};
   if(lag==null) return {s:s,late:false};
   if(lag>=DT_LATE){ s+=' · '+dtSpan(lag)+' behind'; late=true; }
@@ -7895,8 +7902,49 @@ setInterval(function(){
 },30000);
 
 let UPKEY=null, UPFLIP=false;
-function upNextRow(){
-  return dailyRows().find(r=>!r.classList.contains('done') && !r.classList.contains('later') && !r.closest('.phase.folded'))||null;
+/* NIGHT TAKES OVER (2026.12.21-a). Up Next used to be strictly the first unticked step, so a lunch
+   you never ticked sat on the card all evening and the night steps never came up. From S.nightAt
+   (minutes after the day's midnight, 11pm unless changed; -1 is off) until the day ends, the open
+   End of day steps go first and whatever else is still open waits behind them. The list itself
+   keeps its order; only Up Next, the widgets and the clock look at things this way round. */
+const NIGHT_DEF=1380, NIGHT_KEEP=['pm_floss','pm_brush','sl_out'];
+function nightMin(){ const v=S.nightAt; return v==null||!isFinite(+v) ? NIGHT_DEF : +v; }
+function nightStart(){ const m=nightMin(); return m<0 ? null : dtMidnight()+m*6e4; }
+function nightOn(){ const t=nightStart(); return t!=null && Date.now()>=t; }
+function upOpenRows(){
+  const open=dailyRows().filter(r=>!r.classList.contains('done') && !r.classList.contains('later') && !r.closest('.phase.folded'));
+  if(!nightOn()) return open;
+  const n=open.filter(r=>dtBlockOf(r)===3);
+  return n.length ? n.concat(open.filter(r=>dtBlockOf(r)!==3)) : open;
+}
+function upNextRow(){ return upOpenRows()[0]||null; }
+/* the same choice made on dtPlan()'s rows */
+function dtNext(p){
+  const open=p.rows.filter(o=>!o.r.classList.contains('done'));
+  return (nightOn() && open.find(o=>o.blk===3)) || open[0];
+}
+/* Short night: the open night steps that can wait, or none when there is nothing to trim. */
+function nightTrim(){
+  if(!nightOn()) return [];
+  const n=upOpenRows().filter(r=>dtBlockOf(r)===3), keep=n.filter(r=>NIGHT_KEEP.indexOf(r.dataset.n)>-1);
+  return keep.length ? n.filter(r=>NIGHT_KEEP.indexOf(r.dataset.n)===-1 && r.querySelector(':scope > .skiprow [data-nt]')) : [];
+}
+function nightShort(){
+  const cut=nightTrim(); if(!cut.length) return;
+  const snap=asideSnap(), keys=cut.map(r=>r.dataset.n), had=keys.filter(k=>((S.ntlog||{})[k]||[]).indexOf(today())>-1);
+  cut.forEach(r=>asideToday(r));
+  commit({rebuild:true}); try{ paintLists(); }catch(e){}
+  toast('Short night: '+keys.length+' step'+(keys.length===1?'':'s')+' set to Not today',()=>{
+    keys.forEach(k=>{ if(had.indexOf(k)===-1 && S.ntlog && S.ntlog[k]) S.ntlog[k]=S.ntlog[k].filter(d=>d!==today()); });
+    asideRestore(snap);
+  },null,8000);
+}
+/* What the sync Worker needs to turn to the night steps by itself while the app is closed: when
+   night starts, how far along it is, and whether to send its one reminder (summary.night). */
+function nightNow(){
+  const at=nightStart(); if(at==null) return null;
+  const rows=dailyRows().filter(r=>dtBlockOf(r)===3 && !r.classList.contains('later')), done=rows.filter(r=>r.classList.contains('done')).length;
+  return {day:today(), due:at, d:done, t:rows.length, nudge:!!(S.nudge&&S.nudge.on) && !done && rows.length>0};
 }
 function paintUpNext(){
   const box=document.getElementById('upnext'); if(!box) return;
@@ -7942,6 +7990,9 @@ function paintUpNext(){
         `<button class="unlt" type="button" data-uplater="1" aria-label="Bring back up in">Bring back up in\u2026</button>`:'')+
       ((r.querySelector(':scope > .skiprow [data-nt]') || key.indexOf('c:')===0)?
         `<button class="unnt" type="button" data-upnt="1">Not today</button>`:'')+
+      (()=>{ if(dtBlockOf(r)!==3 || !nightTrim().length) return '';
+        const k=upOpenRows().filter(x=>dtBlockOf(x)===3 && NIGHT_KEEP.indexOf(x.dataset.n)>-1).map(upLabel);
+        return `<button class="unlt unshort" type="button" data-upshort="1">Short night<span>just ${esc(k.join(', ').toLowerCase())}</span></button>`; })()+
     `</div>`+
     /* In a block you cannot reach the screen through (the shower), the
        section's own Finish button is offered right here as well. */
@@ -8002,7 +8053,7 @@ function upqRects(){
 }
 function paintUpQueue(cur,changed,oldQ){
   const q=document.getElementById('upq'); if(!q) return false;
-  const rows=dailyRows().filter(x=>!x.classList.contains('done') && !x.classList.contains('later') && !x.closest('.phase.folded'));
+  const rows=upOpenRows();
   const at=rows.indexOf(cur);
   /* the shower counts as one line, and the rest of it is not "next" while it is on the tile */
   const units=at<0?[]:upUnits(rows.slice(at));
@@ -8102,6 +8153,7 @@ document.getElementById('timerpin').addEventListener('click',e=>{
 document.getElementById('upnext').addEventListener('click',e=>{
   const r=UPKEY&&document.querySelector('.step[data-n="'+cssEsc(UPKEY)+'"]'); if(!r) return;
   if(e.target.closest('[data-updone]')){ toggle(r); return; }
+  if(e.target.closest('[data-upshort]')){ nightShort(); return; }
   if(e.target.closest('[data-uplater]')){ openLater(r.dataset.n); return; }
   const ube=e.target.closest('[data-upbulkat]');
   if(ube){ const ph=PHASES.find(x=>x.name===ube.dataset.upbulkat); if(!ph) return;
@@ -13471,9 +13523,18 @@ function paintHist(){
   hs.innerHTML=[0,2,3,4,5,6].map(h=>
     `<button class="hsbtn" data-daystart="${h}" aria-pressed="${cur===h}">${h===0?'Midnight':h+'am'}</button>`
   ).join('');
+  const ns=document.getElementById('nstarts');
+  if(ns) ns.innerHTML=[[1260,'9pm'],[1320,'10pm'],[1380,'11pm'],[1440,'Midnight'],[1500,'1am'],[-1,'Off']].map(([m,l])=>
+    `<button class="hsbtn" data-nightat="${m}" aria-pressed="${nightMin()===m}">${l}</button>`).join('');
   const fs=document.getElementById('footstart');
   if(fs) fs.textContent = cur===0?'midnight':cur+'am';
 }
+document.addEventListener('click',e=>{
+  const b=e.target.closest('[data-nightat]'); if(!b) return;
+  const m=+b.dataset.nightat; if(m===nightMin()) return;
+  S.nightAt=m; save(S); paintHist(); paintUpNext(); try{ paintPace(); }catch(err){}
+  toast(m<0?'Night steps wait their turn':'Night steps take over at '+b.textContent.toLowerCase());
+});
 document.addEventListener('click',e=>{
   const b=e.target.closest('[data-daystart]'); if(!b) return;
   const h=+b.dataset.daystart;
@@ -13679,11 +13740,11 @@ document.getElementById('histcopy').addEventListener('click',()=>{
 const SETGROUPS=[
   ['Every day',[['buildcheck','Check this build'],['review','Review'],['grades','Grades'],['hours','Pre-med hours'],['hist','Streak & history']]],
   ['Your routine',[['@opt','Show optional steps'],['plan','Full schedule'],['alerts','Reminders'],['shelf','Products']]],
-  ['@setup',[['sync','Sync'],['feeds','School feeds'],['nudges','Overdue nudges'],['shortcuts','Shortcuts & widget'],['timers','Phone timers'],['dayend','Day ends at']]],
+  ['@setup',[['sync','Sync'],['feeds','School feeds'],['nudges','Overdue nudges'],['shortcuts','Shortcuts & widget'],['timers','Phone timers'],['dayend','Night & day end']]],
   ['',[['about','About & backup']]]
 ];
 const SETTITLE={grades:'Grades',hours:'Pre-med hours',canvas:'Canvas',lsuite:'Learning Suite',review:'Review',hist:'Streak & history',alerts:'Reminders',plan:'Full schedule',
-  shelf:'Products',guide:'Products',money:'Products',sync:'Sync',about:'About & backup',nudges:'Overdue nudges',timers:'Phone timers',shortcuts:'Shortcuts & widget',feeds:'School feeds',dayend:'Day ends at'};
+  shelf:'Products',guide:'Products',money:'Products',sync:'Sync',about:'About & backup',nudges:'Overdue nudges',timers:'Phone timers',shortcuts:'Shortcuts & widget',feeds:'School feeds',dayend:'Night & day end'};
 /* Product guide and Monthly cost are tabs of Products, not rows of their own. */
 const PRODTABS=[['shelf','Yours'],['guide','What they are'],['money','Cost']];
 function setSub(id){
@@ -15308,6 +15369,7 @@ document.getElementById('jump').addEventListener('click',()=>{
   /* One button: the next protocol step, and once those are all ticked, the
      next extra. */
   const d=dailyRows().filter(r=>!r.classList.contains('done'));
+  if(nightOn() && upNextRow()){ scrollToRow(upNextRow()); return; }
   if(d.length || !extraRows().some(r=>!r.classList.contains('done')))
     jumpIn(dailyRows(),'Everything is clear','Nothing on the list');
   else jumpIn(extraRows(),'Extras are all clear','No extras today');
@@ -16085,6 +16147,12 @@ const CHANGELOG_SHOWERCSS=(()=>{ try{ const st=document.createElement('style'); 
     '@media (pointer:coarse){.bulkfold{min-height:36px}}';
   document.head.appendChild(st); }catch(e){} return 1; })();
 const CHANGELOG=[
+  {v:'2026.12.21-a', note:"NIGHT TAKES OVER AT 11. Up Next always showed the first unticked step, so a lunch you never ticked could sit there all evening and hide the night steps. From 11pm the night steps go first, on the card, the widgets and Coming up, and anything else still open waits behind them. If Overdue nudges are on, your phone gets one reminder at that time when no night step is ticked yet, even with the app closed. A Short night button on the card keeps floss, brush and lights out and sets the rest to Not today, with Undo. Change the time or turn it off in Settings \u203a Night & day end.",
+    check:[
+      {t:"After 11pm with a night step still open, look at Up Next: it should be on a night step even if lunch or dinner is unticked.", go:'home', at:'#upnext', on:'phone'},
+      {t:"After 11pm, tap Short night on the Up Next card: only floss, brush and lights out should be left for the night, and Undo should bring the rest back.", go:'home', at:'.unshort', on:'phone'},
+      {t:"Open Protocol once during the day, tick no night steps, and leave it closed at 11pm: one notification should arrive saying your night steps are up.", go:'set:dayend', at:'#nstarts', on:'phone'}
+    ]},
   {v:'2026.12.15-a', note:"TIME WINDOWS STAY PUT. The Canvas and Learning Suite syncs were putting their own due date back on a task every time they ran, which wiped the window you had set by hand. A task with a time window of your own is now left alone by both syncs.",
     check:[
       {t:"Open the late exam task, tap its date, Time window, set the open and close, then pull to sync (Settings › Sync). The window should still be there afterwards and stay after a few minutes.", go:'lists', at:'', on:'phone'}
@@ -17187,7 +17255,7 @@ function paceView(){
       break;
     }
     needle=u;
-    const nx=rows.find(o=>!o.r.classList.contains('done'));
+    const nx=dtNext(plan);
     if(nx){
       const p=dtPace(nx.at), bit=String(p.s).split(' · ')[1]||'';
       state={late:!!p.late, text:bit||'', kind:p.late?'late':(/ahead/.test(bit)?'ahead':(/on pace/.test(bit)?'on':'')), id:nx.id};
@@ -17223,7 +17291,7 @@ function paintPace(){
   if(INS.clock!==clk){ if(INS.clock){ ce.classList.remove('tick'); void ce.offsetWidth; ce.classList.add('tick'); } ce.textContent=clk; INS.clock=clk; }
   const st=el.querySelector('.pstate');
   let txt, kind='';
-  if(!v.started){ const f=dailyRows()[0]; txt='Tick '+(f?upLabel(f):'your first step')+' to start the clock'; }
+  if(!v.started){ const f=upNextRow()||dailyRows()[0]; txt='Tick '+(f?upLabel(f):'your first step')+' to start the clock'; }
   else { txt=v.state.text?(v.state.kind==='late'?'▼ ':(v.state.kind==='ahead'?'▲ ':''))+v.state.text:''; kind=v.state.kind; }
   if(INS.state!==kind+txt){ st.textContent=txt; st.className='pstate'+(kind?' is-'+kind:'')+(INS.state?' flip':''); INS.state=kind+txt; }
   el.querySelector('.pend').textContent=v.started?'ends ~'+fmtClock(v.end):'';
@@ -17967,8 +18035,7 @@ function widgetNow(){
   const sec=r.closest('section'), ph=sec&&sec.querySelector('.phead h2');
   const num=((r.querySelector('.num')||{}).textContent||'').trim();
   let o=null; try{ const p=dtPlan(); o=p&&p.rows.find(x=>x.r===r); }catch(e){}
-  const i=rows.indexOf(r);
-  const q=widgetQueue(rows,i), top=q[0]||{};
+  const q=widgetQueue(), top=q[0]||{};
   const then=q.slice(1,3).map(x=>String(x.l).slice(0,40));
   return Object.assign(base,{id:r.dataset.n, l:String(top.l||upLabel(r)).slice(0,80), num:top.ids?'':num.slice(0,6),
     ph:ph?ph.textContent.replace(/\s+/g,' ').trim().slice(0,40):'',
@@ -17997,11 +18064,11 @@ function widgetMore(rows,r){
    them from the iPhone Shortcut and to keep the Scriptable widget's times right until the app
    opens again: minutes (to work out the next done-by), block (times only chain inside one),
    bundle (one tap ticks the run, as here). */
-function widgetQueue(rows,i){
+function widgetQueue(){
   let p=null; try{ p=dtPlan(); }catch(e){}
   const plan=new Map(); if(p) p.rows.forEach(o=>plan.set(o.r,o));
-  const open=rows.slice(i).filter(x=>!x.classList.contains('done') && !x.classList.contains('later') && !x.closest('.phase.folded'));
-  return upUnits(open).slice(0,12).map(u=>{
+  /* twelve, plus any night steps past that, so the Worker can bring them up once night starts */
+  return upUnits(upOpenRows()).filter((u,i)=>i<12 || dtBlockOf(u.r)===3).map(u=>{
       const x=u.r;
       /* the shower is one entry: its label, its total minutes, its one done-by, and every step it ticks */
       if(u.ph){
@@ -18096,8 +18163,8 @@ if(WIDGET_OK){
    ========================================================= */
 function eodStats(){
   const p=dtPlan(); if(!p || !p.rows.length) return null;
-  const nx=p.rows.find(o=>!o.r.classList.contains('done'));
-  if(nx && dtBlockOf(nx.r)!==3) return null;
+  const nx=dtNext(p);
+  if(nx && dtBlockOf(nx.r)!==3 && !nightOn()) return null;
   const st=(S.tickAt && S.tickAt.d===today()) ? S.tickAt.m||{} : {};
   const es=(S.tickEst && S.tickEst.d===today()) ? S.tickEst.m||{} : {};
   let on=0, timed=0, run=0, best=0;
@@ -18818,6 +18885,11 @@ window.addEventListener('storage',e=>{ if(e.key==='protocol_sync_v1'||e.key===CK
 .pneedle{background:linear-gradient(to bottom,#fff 0,#fff 6px,rgba(255,255,255,.28) 6px,rgba(255,255,255,.28) calc(100% - 6px),#fff calc(100% - 6px))!important;
   box-shadow:none!important;}
 .pneedle::after{box-shadow:0 0 12px rgba(255,255,255,.7);}
+</style>
+<style id="night-css">
+/* Short night: its own full row under the other buttons, with what stays spelled out */
+#upnext .unshort{order:4;flex:1 1 100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;}
+#upnext .unshort span{font-size:12.5px;font-weight:400;opacity:.75;}
 </style>
 <style id="unlt-oneline-css">
 /* 2026.12.14-k: Did it earlier and Bring back up in… broke onto two lines even on a

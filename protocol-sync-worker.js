@@ -536,8 +536,13 @@ function nudgeOf(state) {
 async function nudgeStore(env, state) {
   let n = nudgeOf(state);
   /* a step ticked from the iPhone that this sync has not heard of yet is not overdue */
-  if (n) { try { n = liveNudge(liveFrom(state, await ticksRead(env), Date.now())); } catch (e) {} }
-  await nudgePut(env, n);
+  let night = null;
+  try {
+    const L = liveFrom(state, await ticksRead(env), Date.now());
+    if (n) n = liveNudge(L);
+    night = nightNudge(L);
+  } catch (e) {}
+  await nudgePut(env, n, night);
 }
 /* Which nudge, if any, is owed now: 1 (first), 2 (the reminder) or 0. */
 function nudgeOwed(n, sent, now) {
@@ -559,8 +564,18 @@ async function nudgeTick(env, now) {
   now = now || Date.now();
   let n = null;
   try { n = JSON.parse((await env.STATE.get(NUDGE)) || 'null'); } catch (e) {}
+  /* night has started and nothing in it is ticked: its one reminder, instead of a buzz about lunch */
+  const nt = n && n.night;
+  if (nt && now >= nt.due && now - nt.due <= NUDGE_STALE) {
+    const p = await pushRead(env);
+    if (p.night === nt.due || !p.subs.length) return { why: p.subs.length ? 'already sent' : 'no subscriptions' };
+    const r = await pushAll(env, p, { title: 'Protocol', body: 'Time for your night steps. First up: ' + nt.l + '. Short on time? Tap Short night.', tag: 'protocol-nudge' });
+    if (r.sent) p.night = nt.due;   /* a send that failed is tried again next minute */
+    if (r.sent || r.dropped) await env.STATE.put(PUSH, JSON.stringify(p));
+    return Object.assign({ which: 'night' }, r);
+  }
   /* the cheap exit: most minutes nothing is due, and this is the only read */
-  if (!n || now - n.due < n.grace * 6e4 || now - n.due > NUDGE_STALE) return { why: 'nothing due' };
+  if (!n || !n.due || now - n.due < n.grace * 6e4 || now - n.due > NUDGE_STALE) return { why: 'nothing due' };
   const p = await pushRead(env);
   const which = nudgeOwed(n, p.sent, now);
   if (!which || !p.subs.length) return { why: which ? 'no subscriptions' : 'already sent' };
@@ -600,6 +615,10 @@ function stepMs(x) { const m = +x.m; return (isFinite(m) && m > 0 ? m : 1) * 6e4
 
 /* Up Next once queued ticks are taken out. Pure, so it can be tested. Only ticks of
    steps the last sync still had open count (the rest the app has filed already). */
+function nightAt(st, day) {
+  const n = st && st.summary && st.summary.night;
+  return n && typeof n === 'object' && isFinite(+n.due) && +n.due > 0 && n.day === day ? n : null;
+}
 function liveFrom(st, tk, now) {
   const sm = (st && st.summary) || {};
   const w = sm.widget && typeof sm.widget === 'object' ? sm.widget : null;
@@ -612,7 +631,15 @@ function liveFrom(st, tk, now) {
   const q = w.q.filter(x => x && x.id && !gone[x.id]).map(x => Object.assign({}, x));
   /* done-by times, as the app works them out: the first open step in the block is due its
      minutes after your last tick; the ones after it follow on (from now, once it is overdue) */
-  const last = L.pending[L.pending.length - 1];
+  let last = L.pending[L.pending.length - 1];
+  /* NIGHT TAKES OVER: once night has started its steps go first, as in the app, even when the
+     app has been closed since before then */
+  const nt = nightAt(st, day);
+  if (nt && now >= nt.due && q.some(x => x.b === 3)) {
+    L.night = nt;
+    q.sort((x, y) => (y.b === 3) - (x.b === 3));   /* stable: each part keeps its order */
+    last = L.pending.filter(x => x.b === 3).pop() || null;
+  }
   const b = last ? last.b : (q[0] && q[0].b);
   let cur = null;
   q.forEach(x => {
@@ -642,6 +669,12 @@ function liveWidget(L) {
     const k = L.pending.reduce((a, x) => a + x.ids.filter(id => inB[id]).length, 0);
     out.x = Object.assign({}, w.x, { blk: Object.assign({}, w.x.blk, { d: Math.min(+w.x.blk.t || 0, (+w.x.blk.d || 0) + k) }) });
   }
+  /* last synced before night started: the block count and sky are still the afternoon's */
+  if (L.night && w.x && w.x.blk && w.x.blk.b !== 3) {
+    const k = L.pending.reduce((a, x) => a + (x.b === 3 ? x.ids.length : 0), 0), t = +L.night.t || 0;
+    out.au = 'night';
+    out.x = Object.assign({}, w.x, { pace: '', blk: { b: 3, n: 'Night', d: Math.min(t, (+L.night.d || 0) + k), t: t } });
+  }
   const top = L.q[0];
   if (!top) return Object.assign(out, { all: true, id: null, l: '', due: null, then: [] });
   return Object.assign(out, { all: false, id: top.id, l: top.l, num: top.num || '', ph: top.ph || '',
@@ -660,7 +693,15 @@ function liveNudge(L) {
 async function stateRead(env) {
   try { return JSON.parse((await env.STATE.get(KEYNAME)) || 'null'); } catch (e) { return null; }
 }
-async function nudgePut(env, n) {
+/* the one reminder when night starts: owed only while no night step is ticked, here or in the app */
+function nightNudge(L) {
+  const n = nightAt(L.st, L.day);
+  if (!n || !n.nudge || L.pending.some(x => x.b === 3)) return null;
+  const top = (L.q || []).find(x => x.b === 3);
+  return top ? { due: +n.due, l: String(top.l || '').slice(0, 80) } : null;
+}
+async function nudgePut(env, n, night) {
+  if (night) n = Object.assign({}, n || {}, { night: night });
   const v = JSON.stringify(n);
   if ((await env.STATE.get(NUDGE)) !== v) await env.STATE.put(NUDGE, v);
 }
@@ -754,7 +795,7 @@ async function pubRoute(request, env, url, now) {
     tk.items = tk.items.filter(y => y.id !== x.id);
     await env.STATE.put(TICKS, JSON.stringify(tk));
     L = liveFrom(st, tk, now);
-    try { await nudgePut(env, L.pending.length ? liveNudge(L) : nudgeOf(st)); } catch (e) {}
+    try { await nudgePut(env, L.pending.length ? liveNudge(L) : nudgeOf(st), nightNudge(L)); } catch (e) {}
     return send(Object.assign({ undone: x.ids }, pubView(L, st)));
   }
   if (url.pathname !== '/pub/tick') return send({ error: 'not found' }, 404);
@@ -770,7 +811,7 @@ async function pubRoute(request, env, url, now) {
   while (tk.items.length > TICK_MAX) tk.items.shift();
   await env.STATE.put(TICKS, JSON.stringify(tk));
   L = liveFrom(st, tk, now);
-  try { await nudgePut(env, liveNudge(L)); } catch (e) {}
+  try { await nudgePut(env, liveNudge(L), nightNudge(L)); } catch (e) {}
   return send(Object.assign({ ticked: ids }, pubView(L, st)));
 }
 
@@ -809,7 +850,7 @@ async function tickRoute(request, env, url, now) {
     tk.items = tk.items.filter(y => y.id !== x.id);
     await env.STATE.put(TICKS, JSON.stringify(tk));
     L = liveFrom(st, tk, now);
-    try { await nudgePut(env, L.pending.length ? liveNudge(L) : nudgeOf(st)); } catch (e) {}
+    try { await nudgePut(env, L.pending.length ? liveNudge(L) : nudgeOf(st), nightNudge(L)); } catch (e) {}
     return reply({ ok: true, undone: x.ids, say: 'Undone: ' + x.l + (x.ids.length > 1 ? ' + ' + (x.ids.length - 1) + ' more' : '') + ' back on Up Next.' });
   }
 
@@ -836,7 +877,7 @@ async function tickRoute(request, env, url, now) {
   while (tk.items.length > TICK_MAX) tk.items.shift();
   await env.STATE.put(TICKS, JSON.stringify(tk));
   L = liveFrom(st, tk, now);
-  try { await nudgePut(env, liveNudge(L)); } catch (e) {}
+  try { await nudgePut(env, liveNudge(L), nightNudge(L)); } catch (e) {}
   const names = Array.isArray(top.ids) && top.ids.length ? [String(top.l)] : ids.map(id => { const x = (L.w.q || []).find(y => y.id === id); return x ? x.l : id; });
   const nx = L.q[0] || null;
   return reply({ ok: true, ticked: ids, at: now, say: tickSay(L, names, now),
