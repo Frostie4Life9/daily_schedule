@@ -624,11 +624,26 @@ function liveFrom(st, tk, now) {
   const w = sm.widget && typeof sm.widget === 'object' ? sm.widget : null;
   const tz = tzOf(w), day = dayKeyAt(now, sm, tz);
   const L = { st: st, sm: sm, w: w, tz: tz, day: day, stale: !w || w.day !== day, q: null, pending: [] };
+  L.skips = [];
   if (!w || !Array.isArray(w.q)) return L;
   const open = {}; w.q.forEach(x => { if (x && x.id) open[x.id] = 1; });
   L.pending = (tk && tk.day === w.day ? tk.items : []).filter(x => x && Array.isArray(x.ids) && x.ids.some(id => open[id]));
   const gone = {}; L.pending.forEach(x => x.ids.forEach(id => { gone[id] = 1; }));
-  const q = w.q.filter(x => x && x.id && !gone[x.id]).map(x => Object.assign({}, x));
+  /* "Not today" from the widget: out of the list and the count, never counted as done */
+  L.skips = (tk && tk.day === w.day && Array.isArray(tk.skips) ? tk.skips : [])
+    .filter(x => x && Array.isArray(x.ids) && x.ids.some(id => open[id] && !gone[id]));
+  const skipped = {}; L.skips.forEach(x => x.ids.forEach(id => { if (open[id] && !gone[id]) skipped[id] = 1; }));
+  /* the steps behind a skipped one move up by its minutes (a later tick retimes them below) */
+  const early = {};
+  const q = [];
+  w.q.forEach(x => {
+    if (!x || !x.id || gone[x.id]) return;
+    if (skipped[x.id]) { if (x.due != null) early[x.b] = (early[x.b] || 0) + stepMs(x); return; }
+    const c = Object.assign({}, x);
+    if (early[x.b] && c.due != null) c.due -= early[x.b];
+    q.push(c);
+  });
+  L.skipped = Object.keys(skipped);
   /* done-by times, as the app works them out: the first open step in the block is due its
      minutes after your last tick; the ones after it follow on (from now, once it is overdue) */
   let last = L.pending[L.pending.length - 1];
@@ -662,16 +677,19 @@ function liveWidget(L) {
   const w = L.w; if (!w) return null;
   if (!L.q) return w;
   const n = L.pending.reduce((a, x) => a + x.ids.length, 0);
-  const out = Object.assign({}, w, { done: Math.min(+w.total || 0, (+w.done || 0) + n), q: L.q, pending: n });
+  const sk = L.skipped || [], total = Math.max(0, (+w.total || 0) - sk.length);
+  const out = Object.assign({}, w, { total: total, done: Math.min(total, (+w.done || 0) + n), q: L.q, pending: n });
   /* the widget's block count moves with queued ticks too */
-  if (n && w.x && w.x.blk) {
+  if ((n || sk.length) && w.x && w.x.blk) {
     const inB = {}; (w.q || []).forEach(x => { if (x && x.b === w.x.blk.b) (Array.isArray(x.ids) ? x.ids : [x.id]).forEach(id => { inB[id] = 1; }); });
     const k = L.pending.reduce((a, x) => a + x.ids.filter(id => inB[id]).length, 0);
-    out.x = Object.assign({}, w.x, { blk: Object.assign({}, w.x.blk, { d: Math.min(+w.x.blk.t || 0, (+w.x.blk.d || 0) + k) }) });
+    const t = Math.max(0, (+w.x.blk.t || 0) - sk.filter(id => inB[id]).length);
+    out.x = Object.assign({}, w.x, { blk: Object.assign({}, w.x.blk, { t: t, d: Math.min(t, (+w.x.blk.d || 0) + k) }) });
   }
   /* last synced before night started: the block count and sky are still the afternoon's */
   if (L.night && w.x && w.x.blk && w.x.blk.b !== 3) {
-    const k = L.pending.reduce((a, x) => a + (x.b === 3 ? x.ids.length : 0), 0), t = +L.night.t || 0;
+    const k = L.pending.reduce((a, x) => a + (x.b === 3 ? x.ids.length : 0), 0);
+    const t = Math.max(0, (+L.night.t || 0) - (w.q || []).filter(x => x && x.b === 3 && sk.indexOf(x.id) > -1).length);
     out.au = 'night';
     out.x = Object.assign({}, w.x, { pace: '', blk: { b: 3, n: 'Night', d: Math.min(t, (+L.night.d || 0) + k), t: t } });
   }
@@ -684,7 +702,7 @@ function liveWidget(L) {
 /* the nudge to keep in KV: the app's settings, pointed at the live top step */
 function liveNudge(L) {
   const base = nudgeOf(L.st);
-  if (!base || !L.q || !L.pending.length) return base;
+  if (!base || !L.q || !(L.pending.length + L.skips.length)) return base;
   const top = L.q[0];
   if (!top || top.proj || top.due == null) return null;
   return Object.assign(base, { id: String(top.id).slice(0, 60), l: String(top.l).slice(0, 80),
@@ -721,9 +739,13 @@ function tickSay(L, done, now) {
                         done/total and the block. No notes, no school, no grades.
      POST /pub/tick     {"id":"floss"} queues a tick of that one open step,
                         exactly like a tap on the Scriptable widget's row.
-     POST /pub/undo     takes back the last tick made here, until the app files it.
-   Ticks only ever queue (the app files them when it opens, and you can untick
-   there). Ticks and undos here share a cap of PUB_DAY_MAX a day, counted in the
+     POST /pub/skip     {"id":"floss"} queues "Not today" for that one open step,
+                        only where the app offers it (never the bundled shower).
+     POST /pub/undo     takes back the last tick or skip made here, until the
+                        app files it.
+   Ticks and skips only ever queue (the app files them when it opens, and you can
+   untick or bring back there). Skips wait in their own list, so a copy of the app
+   from before them can never file one as done. All writes here share a cap of PUB_DAY_MAX a day, counted in the
    same KV write, so nobody can spend your KV write quota through this door.
    Turn it all off with a Worker variable PUBLIC_WIDGET = off.
    ========================================================= */
@@ -765,7 +787,7 @@ function pubView(L, st) {
     days: pubDays(st, L.day),
     q: (L.q || []).slice(0, PUB_Q).map(x => ({ id: String(x.id).slice(0, 60), l: String(x.l || '').slice(0, 60),
       num: String(x.num || '').slice(0, 6), b: x.b == null ? null : String(x.b).slice(0, 30),
-      due: x.proj || x.due == null ? null : Math.round(x.due) }))
+      due: x.proj || x.due == null ? null : Math.round(x.due), skip: !!x.ns }))
   };
 }
 
@@ -789,30 +811,34 @@ async function pubRoute(request, env, url, now) {
   if (!L.w || !L.q || L.stale) return send({ ok: false, error: 'stale', say: 'Open Protocol once today first.' }, 409);
 
   if (url.pathname === '/pub/undo') {
-    const x = L.pending.filter(y => y.src === 'pub').pop();
+    const x = L.pending.filter(y => y.src === 'pub').concat(L.skips).sort((a, b) => a.t - b.t).pop();
     if (!x) return send({ ok: false, say: 'Nothing to undo.' });
     if (!pubSpend(tk, L.day)) return send({ ok: false, error: 'daily limit' }, 429);
     tk.items = tk.items.filter(y => y.id !== x.id);
+    if (tk.skips) tk.skips = tk.skips.filter(y => y.id !== x.id);
     await env.STATE.put(TICKS, JSON.stringify(tk));
     L = liveFrom(st, tk, now);
-    try { await nudgePut(env, L.pending.length ? liveNudge(L) : nudgeOf(st), nightNudge(L)); } catch (e) {}
+    try { await nudgePut(env, L.pending.length + L.skips.length ? liveNudge(L) : nudgeOf(st), nightNudge(L)); } catch (e) {}
     return send(Object.assign({ undone: x.ids }, pubView(L, st)));
   }
-  if (url.pathname !== '/pub/tick') return send({ error: 'not found' }, 404);
+  const skip = url.pathname === '/pub/skip';
+  if (!skip && url.pathname !== '/pub/tick') return send({ error: 'not found' }, 404);
   const id = String(d.id || '');
   const at = L.q.findIndex(x => x.id === id);
   if (!id || at < 0) return send(Object.assign({ error: 'gone' }, pubView(L, st)), 409);
   const top = L.q[at];
+  if (skip && !top.ns) return send(Object.assign({ error: 'no skip' }, pubView(L, st)), 409);
   const ids = Array.isArray(top.ids) && top.ids.length ? top.ids.map(String).slice(0, 40) : [top.id];
   if (tk.day !== L.w.day) tk = { day: L.w.day, items: [], pub: tk.pub };
   if (!pubSpend(tk, L.day)) return send({ ok: false, error: 'daily limit' }, 429);
-  tk.items.push({ id: 't' + now.toString(36) + Math.random().toString(36).slice(2, 6), ids: ids, t: now,
+  const list = skip ? (tk.skips = tk.skips || []) : tk.items;
+  list.push({ id: (skip ? 's' : 't') + now.toString(36) + Math.random().toString(36).slice(2, 6), ids: ids, t: now,
     b: top.b, l: String(top.l).slice(0, 80), src: 'pub' });
-  while (tk.items.length > TICK_MAX) tk.items.shift();
+  while (list.length > TICK_MAX) list.shift();
   await env.STATE.put(TICKS, JSON.stringify(tk));
   L = liveFrom(st, tk, now);
   try { await nudgePut(env, liveNudge(L), nightNudge(L)); } catch (e) {}
-  return send(Object.assign({ ticked: ids }, pubView(L, st)));
+  return send(Object.assign(skip ? { skipped: ids } : { ticked: ids }, pubView(L, st)));
 }
 
 async function tickRoute(request, env, url, now) {
@@ -833,7 +859,10 @@ async function tickRoute(request, env, url, now) {
     if (!Array.isArray(d.ids)) return reply({ error: 'expected {"ids":[...]}' }, 400);
     const tk = await ticksRead(env);
     const left = tk.items.filter(x => d.ids.indexOf(x.id) === -1);
-    if (left.length !== tk.items.length) { tk.items = left; await env.STATE.put(TICKS, JSON.stringify(tk)); }
+    const skips = (tk.skips || []).filter(x => d.ids.indexOf(x.id) === -1);
+    if (left.length !== tk.items.length || skips.length !== (tk.skips || []).length) {
+      tk.items = left; if (tk.skips) tk.skips = skips; await env.STATE.put(TICKS, JSON.stringify(tk));
+    }
     return reply({ ok: true, left: left.length });
   }
 
@@ -926,7 +955,7 @@ export default {
     const url = new URL(request.url);
 
     // ---- Claude Home Screen widget: no key, limited on purpose (see PUBLIC WIDGET) ----
-    if (url.pathname === '/pub/upnext' || url.pathname === '/pub/tick' || url.pathname === '/pub/undo') {
+    if (url.pathname === '/pub/upnext' || url.pathname === '/pub/tick' || url.pathname === '/pub/skip' || url.pathname === '/pub/undo') {
       return pubRoute(request, env, url);
     }
 
