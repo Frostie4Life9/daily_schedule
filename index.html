@@ -7486,7 +7486,8 @@ list.addEventListener('keydown',e=>{
    Estimates are a minute a step, a step's own timer when it has one, and a
    few longer ones (meals, the trim) set below. Tap a time chip to step that
    one step's estimate up; it is stored per step and survives the day.
-   The day runs in four blocks (morning, lunch, dinner, night). Each block's
+   The day runs in four blocks (morning, lunch, dinner, night). Meals and the
+   Ask Mia steps each keep a clock of their own (DT_SOLO). Every other block's
    clock starts when you tick its first step, so lunch never reads as 9am and
    a late start does not push bedtime past midnight. A block you have not
    started yet shows when it would end if you started it now. Ticked rows
@@ -7511,6 +7512,12 @@ function dtBlockOf(r){
   if(t && /^End of day/.test(t.textContent.trim())) return 3;
   return 0;
 }
+/* OWN CLOCKS (2026.12.23-a). Asking Mia about a meal and eating it do not go together, so ticking
+   one must not start a countdown on the other. These six steps each keep their own clock: an open
+   one only has a likely time (dtTypicalOf), is never late and is never nudged, and time spent on
+   one does not count as falling behind on the steps after it. */
+const DT_SOLO=['ask_mia_b','breakfast','ask_mia_l','lunch','ask_mia_d','dinner'];
+function dtSolo(id){ return DT_SOLO.indexOf(id)>-1; }
 /* The steps the plan walks: today's daily steps plus the ones set aside for today only (Not today
    rows also carry .off, so dailyRows() drops them). Steps skipped for good stay out. */
 function dtChainRows(){
@@ -7524,10 +7531,16 @@ function dtStamps(){ return (S.tickAt && S.tickAt.d===today()) ? S.tickAt.m : {}
    places the projected times; nothing is late against it. Minutes are counted from midnight of
    the day the board belongs to, so a night started at 12:30am is 1470, not 30. */
 function dtMidnight(){ const k=today().split('-'); return +new Date(+k[0],+k[1]-1,+k[2]); }
-function dtTypical(k){
-  const def=[0,720,1050,1290][k], h=S.blockAt&&S.blockAt[k]; if(!h) return def;
+function dtTypical(k,def){
+  if(def==null) def=[0,720,1050,1290][k];
+  const h=S.blockAt&&S.blockAt[k]; if(!h) return def;
   const v=Object.keys(h).filter(d=>d!==today()).map(d=>h[d]).sort((a,b)=>a-b); if(v.length<3) return def;
   return v.length%2 ? v[(v.length-1)/2] : (v[v.length/2-1]+v[v.length/2])/2;
+}
+/* The same for one lunch or dinner step. Until it has three days of its own, it goes by when that
+   part of the day usually starts, plus the step's minutes for the meal itself. */
+function dtTypicalOf(r,k){
+  const id=r.dataset.n; return dtTypical(id, dtTypical(k)+(id.indexOf('ask_')===0?0:dtMin(r)));
 }
 /* Keep today's start of a block in step with its earliest tick: set when it starts, moved if an
    earlier tick appears, gone if every tick in it is taken back. */
@@ -7536,8 +7549,15 @@ function dtNoteBlock(k){
   const st=dtStamps(), d=today(); let first=0;
   dailyRows().forEach(r=>{ if(dtBlockOf(r)!==k) return; const v=st[r.dataset.n]; if(v && (!first || v<first)) first=v; });
   S.blockAt=S.blockAt||{}; const h=S.blockAt[k]=S.blockAt[k]||{};
-  if(first) h[d]=Math.round((first-dtMidnight())/6e4); else delete h[d];
-  const ks=Object.keys(h).sort(); while(ks.length>14) delete h[ks.shift()];
+  const put=(h,v)=>{
+    if(v) h[d]=Math.round((v-dtMidnight())/6e4); else delete h[d];
+    const ks=Object.keys(h).sort(); while(ks.length>14) delete h[ks.shift()];
+  };
+  put(h,first);
+  /* lunch and dinner steps also keep their own times; a guessed time teaches nothing */
+  const est=(S.tickEst && S.tickEst.d===d) ? S.tickEst.m||{} : {};
+  dailyRows().forEach(r=>{ const id=r.dataset.n; if(dtBlockOf(r)!==k || !dtSolo(id)) return;
+    put(S.blockAt[id]=S.blockAt[id]||{}, est[id]?0:st[id]); });
 }
 /* One formatter, made once: toLocaleTimeString builds a new one on every call,
    and the board writes dozens of clock times on each tick (about a quarter of
@@ -7574,6 +7594,16 @@ function dtPlan(){
   blocks.forEach((rs,k)=>{
     const live=rs.filter(r=>!r.classList.contains('notoday')&&!r.classList.contains('later'));
     if(!live.length) return;
+    if(k===1 || k===2){
+      /* lunch and dinner: every step stands alone, in the order they usually happen */
+      live.forEach(r=>{
+        const id=r.dataset.n, v=r.classList.contains('done') && st[id];
+        const typ=dtMidnight()+dtTypicalOf(r,k)*6e4, at=v || Math.max(typ, Math.max(prevEnd,now)+dtMin(r)*6e4);
+        out.push({r:r,id:id,at:at,due:at,blk:k,proj:!v,solo:1,typ:typ});
+        prevEnd=Math.max(prevEnd,at);
+      });
+      return;
+    }
     let first=null;
     if(k>0) rs.forEach(r=>{ const v=st[r.dataset.n]; if(v && (!first || v<first.v)) first={id:r.dataset.n,v:v}; });
     const started=k===0 || !!first;
@@ -7586,6 +7616,20 @@ function dtPlan(){
        first open step's is your latest tick plus its minutes; the open steps after it follow on
        from that (or from now, once it is overdue). This is what the chips and Up Next show. */
     const mine=live.map(r=>({r:r,id:r.dataset.n,at:start+off[r.dataset.n],blk:k,proj:!started}));
+    /* breakfast and its check-in: whatever they take past their minutes moves the targets after
+       them, so a long breakfast never reads as behind on the shower */
+    let slip=0;
+    if(k===0) mine.forEach((o,i)=>{
+      if(dtSolo(o.id)){
+        o.solo=1;
+        const v=o.r.classList.contains('done') && st[o.id]; o.proj=!v;
+        const ts=mine.filter(x=>x!==o && x.r.classList.contains('done') && st[x.id]).map(x=>st[x.id]);
+        const end=v || (mine.slice(i+1).some(x=>x.r.classList.contains('done')) ? 0 : now);
+        const prev=ts.filter(x=>x<=end).reduce((a,c)=>Math.max(a,c),start);
+        if(end) slip+=Math.max(0,end-prev-dtMin(o.r)*6e4);
+      }
+      o.at+=slip;
+    });
     if(!started) mine.forEach(o=>{ o.due=o.at; });
     else{
       const ticks=mine.filter(o=>o.r.classList.contains('done') && st[o.id]).map(o=>st[o.id]).sort((a,c)=>a-c);
@@ -7593,18 +7637,20 @@ function dtPlan(){
       mine.forEach(o=>{
         const v=o.r.classList.contains('done') && st[o.id]; if(!v) return;
         const prev=ticks.filter(x=>x<v).pop();
+        if(o.solo){ o.due=v; return; }
         o.due = prev!=null ? prev+dtMin(o.r)*6e4 : (k===0 && v>start ? start+off[o.id] : v);
         if(blockFirst!=null && v===blockFirst && k>0) o.due=v;
       });
       let cur=ticks.length?ticks[ticks.length-1]:start, firstOpen=true;
       mine.forEach(o=>{
         if(o.due!=null) return;
+        if(o.solo){ cur=Math.max(cur+dtMin(o.r)*6e4,now); o.due=cur; firstOpen=false; return; }
         if(firstOpen){ o.due=ticks.length ? cur+dtMin(o.r)*6e4 : start+off[o.id]; o.now=1; firstOpen=false; cur=Math.max(o.due,now); }
         else { cur+=dtMin(o.r)*6e4; o.due=cur; }
       });
     }
     mine.forEach(o=>out.push(o));
-    prevEnd=Math.max(start+t, mine.length?mine[mine.length-1].due:0);
+    prevEnd=Math.max(start+t+slip, mine.length?mine[mine.length-1].due:0);
   });
   if(!out.length) return {rows:out,end:b.t,start:b.t};
   return {rows:out,end:out[out.length-1].at,start:b.t};
@@ -7644,6 +7690,7 @@ function dtPace(at){
   let s='Done by '+fmtClock(at), late=false, lag=null, p=null;
   try{ p=dtPlan(); lag=dtLag(p); }catch(e){}
   const nx=p&&dtNext(p);
+  if(nx && nx.solo && nx.proj) return {s:'On its own clock, '+(nx.blk ? 'usually around '+fmtClock(nx.typ) : 'about '+dtSpan(dtMin(nx.r))),late:false};
   if(nx && nx.proj) return {s:'Ticking this starts the '+['morning','lunch','dinner','night'][nx.blk]+' clock',late:false};
   if(lag==null) return {s:s,late:false};
   if(lag>=DT_LATE){ s+=' · '+dtSpan(lag)+' behind'; late=true; }
@@ -7762,6 +7809,7 @@ function dtDur(m){
    on a short step included, because that is exactly the drift this is meant to show. */
 function dtLearn(n){
   const rows=dailyRows(), me=rows.find(r=>r.dataset.n===n); if(!me) return;
+  if(dtSolo(n)) return;   /* the gap before a meal or a check-in is not time spent on it */
   const blk=dtBlockOf(me), at=S.tickAt.m[n];
   let pm=0, pk=null;
   rows.forEach(r=>{ if(r===me || dtBlockOf(r)!==blk) return; const v=S.tickAt.m[r.dataset.n]; if(v && v<=at && v>pm){ pm=v; pk=r.dataset.n; } });
@@ -7779,7 +7827,7 @@ function dtLearn(n){
 function dtReport(){
   const out=[]; if(!S.pace) return out;
   dailyRows().forEach(r=>{
-    const id=r.dataset.n, o=S.pace[id]; if(!o) return;
+    const id=r.dataset.n, o=S.pace[id]; if(!o || dtSolo(id)) return;
     const v=Object.keys(o).map(k=>o[k]).sort((a,b)=>a-b); if(v.length<3) return;
     const m=v.length%2 ? v[(v.length-1)/2] : (v[v.length/2-1]+v[v.length/2])/2;
     const tgt=dtMin(r), over=m-tgt; if(over<0.5) return;
@@ -7794,7 +7842,7 @@ function dtSlipToday(){
   if(!S.pace) return null;
   const d=today(); let best=null, n=0;
   dailyRows().forEach(r=>{
-    const o=S.pace[r.dataset.n]; if(!o || o[d]==null) return;
+    const o=S.pace[r.dataset.n]; if(!o || o[d]==null || dtSolo(r.dataset.n)) return;
     n++; const over=o[d]-dtMin(r);
     if(over>=2 && (!best || over>best.over)) best={name:dtName(r), over:over};
   });
@@ -7856,7 +7904,8 @@ function paintTimes(){
     b.dataset.eta=o.id; if(!isDone && o.now) b.dataset.at=at;
     const vs=(isDone && stamped[o.id]) ? Math.round((stamped[o.id]-due)/6e4) : 0;
     b.title=(isDone && stamped[o.id] ? (gs?'Estimated: about ':'Ticked at ')+fmtClock(at)+' · its own timer said '+fmtClock(due)+(vs>0?' ('+vs+' min over)':vs<0?' ('+(-vs)+' min early)':'')
-      : (o.proj ? 'Done by about '+fmtClock(at)+' if you start this part of the day now' : 'Should be done by '+fmtClock(at)))+
+      : (o.solo ? 'Likely around '+fmtClock(at)+' · on its own clock, so it never runs late'
+      : o.proj ? 'Done by about '+fmtClock(at)+' if you start this part of the day now' : 'Should be done by '+fmtClock(at)))+
       ' · about '+dtSpan(dtMin(o.r))+' — tap to change the estimate';
     b.textContent=(gs?'~':'')+fmtClock(at);
     meta.insertBefore(b,meta.firstChild);
@@ -16163,6 +16212,11 @@ const CHANGELOG_SHOWERCSS=(()=>{ try{ const st=document.createElement('style'); 
     '@media (pointer:coarse){.bulkfold{min-height:36px}}';
   document.head.appendChild(st); }catch(e){} return 1; })();
 const CHANGELOG=[
+  {v:'2026.12.23-a', note:"MEALS AND ASK MIA, EACH ON ITS OWN CLOCK. Ticking Ask Mia about lunch used to start a 20-minute countdown on Lunch, so lunch read late whenever the two did not go together. Now breakfast, lunch, dinner and the three Ask Mia steps are all separate: ticking one never makes the next one late. Each shows a likely time instead of a deadline, lunch and dinner learn their own usual time over a few days, and a long breakfast no longer puts you behind on the shower. Because they cannot be late, these six do not send overdue nudges or appear in the pace report.",
+    check:[
+      {t:"Tick Ask Mia about lunch (or dinner) on its own. Up Next should move to the meal and say On its own clock, usually around a time, with no countdown, and it should never turn late.", go:'home', at:'#upnext', on:'phone'},
+      {t:"Tick Ask Mia about breakfast, eat, then tick Breakfast whenever you finish. Breakfast should never read late, and the shower should get its full time from that tick.", go:'home', at:'#upnext', on:'phone'}
+    ]},
   {v:'2026.12.22-a', note:"SKIP FROM THE WIDGET. The Claude widget can now skip the step on top, not only tick it. Skip means Not today: the step leaves today's list without counting as done and comes back on its schedule (a one-off moves to tomorrow). Undo on the widget takes it back until Protocol files it, and in the app the message that appears has its own Undo.",
     check:[
       {t:"Open Protocol once, then tap Skip on the Protocol Up Next widget: the next step should move up and the total should drop by one. Undo on the widget should bring it back.", go:'home', at:'#upnext', on:'phone'},
@@ -17663,6 +17717,8 @@ function dtAnchor(k,t,skip){
    with none, they are spaced back from now. All of them are guesses. */
 function dtEstimateRun(keys,anchor,now){
   const mins=keys.map(k=>{ const r=dtRowOf(k); return r?dtMin(r):1; });
+  /* a meal or check-in does not follow on from the tick before it: with room to spare, count back from now */
+  if(anchor!=null && keys.some(dtSolo) && now-anchor>mins.reduce((a,m)=>a+m,0)*6e4) anchor=null;
   let times;
   if(anchor!=null && anchor<now){
     let c=anchor; times=mins.map(m=>c+=m*6e4);
@@ -18106,6 +18162,7 @@ function widgetQueue(){
         ph:h?h.textContent.replace(/\s+/g,' ').trim().slice(0,30):'', m:Math.round(dtMin(x)*10)/10, b:b,
         due:(o && o.due!=null)?Math.round(o.due):null, proj:!!(!o || o.proj)};
       if(bun) it.bun=bun;
+      if(dtSolo(it.id)) it.solo=1;   /* so a tick from the widget does not start its countdown either */
       /* the Claude widget offers Skip only where Up Next offers Not today */
       if(x.dataset.n.indexOf('c:')===0 || x.querySelector(':scope > .skiprow [data-nt]')) it.ns=1;
       return it;

@@ -659,7 +659,14 @@ function liveFrom(st, tk, now) {
   let cur = null;
   q.forEach(x => {
     /* a tick starts its block, so steps the app only projected there get real times */
-    if (x.b !== b || (x.proj && !last)) return;
+    if (x.b !== b) return;
+    /* meals and Ask Mia keep their own clock: never due, though the steps after one still wait for it */
+    if (x.solo) {
+      x.proj = true;
+      if (last || cur != null) { cur = Math.max((cur == null ? last.t : cur) + stepMs(x), now); x.due = cur; }
+      return;
+    }
+    if (x.proj && !last) return;
     if (last) x.proj = false;
     if (cur == null) {
       if (last) x.due = last.t + stepMs(x);
