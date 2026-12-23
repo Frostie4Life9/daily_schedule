@@ -3678,10 +3678,15 @@ const PHASES = [
   {id:'ask_mia_l', l:"Ask Mia about lunch", group:'Through the day', sched:{dow:[0,1,2,3,4,5,6]}, note:"Every day, ahead of lunch. Ask her before the gap in your schedule closes, not once you are already hungry."},
   {id:'lunch', l:"Lunch", note:"An actual meal, sitting down. Grabbing something between classes and eating it walking isn't the same thing \u2014 check this when you've had a real one.\n\nThe failure mode on a campus day is a long block with no gap wide enough to eat in, so it slides to 4pm and then wrecks dinner. If your schedule has that shape, the fix is packing something the night before rather than finding time you don't have."},
   {id:'ask_mia_d', l:"Ask Mia about dinner", group:'Through the day', sched:{dow:[0,1,2,3,4,5,6]}, note:"Every day, ahead of dinner, so there is time to cook or go out before the kitchen closes."},
-  {id:'dinner', l:"Dinner", note:"Lands before the night sequence, not after. Step {pm_brush} closes the kitchen, so this has to happen earlier than it tends to feel like it should.\n\nA late study session is the thing most likely to push it past that line. Eating at 10pm and then closing the kitchen twenty minutes later means the cutoff is doing nothing."}
+  {id:'dinner', l:"Dinner", note:"Lands before the night sequence, not after. Step {pm_brush} closes the kitchen, so this has to happen earlier than it tends to feel like it should.\n\nA late study session is the thing most likely to push it past that line. Eating at 10pm and then closing the kitchen twenty minutes later means the cutoff is doing nothing."},
+  {id:'journal', l:"Journal", group:'Through the day', sched:{dow:[0,1,2,3,4,5,6]}, link:1, note:"Digital, on the phone, sitting up \u2014 desk, chair, edge of the bed, anywhere that is not lying down. It sits after dinner and ahead of the night steps, while your contacts are still in and you are awake enough to write. Open the journal, not everything else.\n\nThe button on this row opens Day One straight to a new entry. Paste a different URL under Full schedule \u2192 Through the day if you ever switch apps."}
  ]},
  {name:"End of day", steps:[
    {id:'bottle_rinse', l:"Rinse the Owala", note:"Empty it, hot water through the bottle and the straw. Fifteen seconds, and it's what makes twice-weekly deep cleaning enough instead of underkill \u2014 the manufacturer and every food-safety source say daily.\n\nOVERNIGHT ON THE RACK IS NOT THE REQUIREMENT. The actual rule is: never seal it while damp. Mold needs standing moisture in a closed dark space, and the only part that reliably holds it is the groove behind the spout gasket. So if you use the bottle around the clock, do this instead \u2014 rinse, pop the gasket off with its pull tab, dry the gasket and the lid nooks with a towel or paper towel, reassemble, and go. Thirty seconds and it's genuinely as good as air-drying, because you removed the water rather than waiting for it to leave.\n\nEven simpler if you're refilling immediately: a bottle FULL of clean water isn't the risk. A sealed bottle with a damp air pocket and yesterday's residue is. Refilling right away and leaving the spout cover open is fine on the nights the towel feels like too much."},
+  {id:'plug_laptop', l:"Plug in laptop and mouse", pin:"Both at the desk, not the bed \u2014 they charge where they live.", note:"Every night, whatever the battery says. A laptop that only gets plugged in when it is low is one that dies in the middle of a class or an exam; one that charges overnight starts every day full and never needs thinking about.\n\nThe mouse goes on the same trip: a wireless one gives almost no warning before it dies, and it always picks the worst moment. First thing at night, while you can still see the cables."},
+  {id:'pm_brush', l:"Brush", slot:'toothpaste', timer:120, pin:["Spit \u2014 don't rinse; it matters most at night. Nothing but water after this.","Then your tongue \u2014 back to front, 3\u20134 passes, rinse the tool between."]},
+  {id:'nightguard', l:"Nightguard", opt:1, note:"If you grind."},
+  {id:'contacts_out', l:"Contacts out", pin:"Wash and dry your hands first. Then in the trash, not the sink.", note:"After everything you need to see for, and right after brushing because you are already at the sink. Before moisturizer and lotion on purpose: AmLactin is an acid, and it should not be on your fingers when they touch your eyes.\n\nDaily disposables, so there is no case and no solution. Never sleep in them, even for a nap that might turn into a night."},
   {id:'cleanse1', l:"First cleanse", slot:'oilcleanser', hideIf:'noOil', pin:"Pat dry after.", pinIf:'singleCleanse', always:"THIS IS A DIFFERENT PRODUCT from your face cleanser \u2014 that's why the slot is empty. First cleanse is an OIL or BALM cleanser, used on dry skin with dry hands, before any water touches your face. Second cleanse is your normal water-based cleanser. Running the same water-based cleanser twice is not a double cleanse; it's just washing twice, and it doesn't solve the problem this step exists for.\n\nTHE PROBLEM: sunscreen, cooking grease and your own sebum are all oil-based, and a water-based cleanser slides over them rather than lifting them. Oil dissolves oil, then water rinses the whole thing off. If you wear SPF daily and work a fryer-adjacent shift, this is the step that decides whether the rest of your night routine reaches skin at all.\n\nIF YOU DON'T OWN ONE you have two honest options: buy one (any basic cleansing oil or balm \u2014 this is a commodity, not a place to spend), or set the single-cleanse flag in your product settings so this row disappears instead of sitting here unattached. Leaving it empty and ignoring it is the worst of the three."},
   {id:'cleanse2', sub:1, l:"Second cleanse", slot:'facecleanser', hideIf:'singleCleanse', pin:"Pat dry after.", always:"Your regular face cleanser, the same one from the shower \u2014 not a second product. Now that the oil layer is gone it can actually reach skin instead of sitting on top of sunscreen."},
   {id:'drydown', sub:1, l:"Wait until fully dry", dryOf:'treatment', showIf:'retinoid'},
@@ -3691,20 +3696,11 @@ const PHASES = [
   {id:'pm_moist', l:"Moisturizer", slot:'moisturizer', warns:[
     {when:'retinoid', text:"If the adapalene is irritating you, moisturize BEFORE it as well as after. Buffering doesn't kill the effect — quitting does."}
   ]},
+  {id:'pm_lips', l:"Lip balm", slot:'lipbalm', note:"The overnight one is the one that matters, which is why it sits after the oral block and not before it. Toothpaste is a detergent \u2014 stripping an occlusive is exactly what SLS does. Applied here it's still on you eight hours later. If your lips are already cracked and toothpaste stings them, a throwaway smear beforehand is fine; this is the coat that does the work."},
   {id:'pm_lotion', l:"Body lotion", opt:1, hideIf:'noBodyLotion', note:"Your main body lotion now (AmLactin): its lactic acid makes skin more sun-sensitive, so at night it works while you're out of the sun. Dry skin is fine; it may sting a little on chapped spots. Shins and forearms first if you're only doing part of it \u2014 fewest oil glands, first to crack.", warns:[
     {when:'exfoliant', text:"Your body wash is an exfoliating acid, so this stops being optional at night. An acid with no moisturizer behind it makes the dryness you were treating worse, not better."}
   ]},
-  {id:'pm_floss', l:"Floss", slot:'floss', note:"If one thing survives a bad day, it's this."},
-  {id:'pm_rinse', l:"Mouthwash", slot:'mouthwash', warns:[
-    {when:'fluorideRinse', text:"Same problem as step {am_rinse} — a fluoride rinse here undoes the toothpaste. Midday is its slot."}
-  ]},
-  {id:'pm_brush', l:"Brush", slot:'toothpaste', timer:120, pin:["Spit \u2014 don't rinse; it matters most at night. Nothing but water after this.","Then your tongue \u2014 back to front, 3\u20134 passes, rinse the tool between."]},
-  {id:'nightguard', l:"Nightguard", opt:1, note:"If you grind."},
-  {id:'pm_lips', l:"Lip balm", slot:'lipbalm', note:"The overnight one is the one that matters, which is why it sits after the oral block and not before it. Floss drags across your lips, mouthwash swishes over them and toothpaste is a detergent \u2014 stripping an occlusive is exactly what SLS does. Applied here it's still on you eight hours later. If your lips are already cracked and toothpaste stings them, a throwaway smear beforehand is fine; this is the coat that does the work."},
-  {id:'journal', l:"Journal", group:'End of day', sched:{dow:[0,1,2,3,4,5,6]}, link:1, note:"Digital, on the phone, sitting up \u2014 desk, chair, edge of the bed, anywhere that is not lying down. Last thing before sleep, which is also the risk. Open the journal, not everything else.\n\nThe reason it is not \u201Cin bed\u201D: on a night you drop off in minutes it makes no difference, but on a night you do not, it turns the mattress into the place you lie awake scrolling. Sitting up costs nothing on the good nights and protects the bad ones.\n\nThe button on this row opens Day One straight to a new entry. Paste a different URL under Full schedule \u2192 End of day if you ever switch apps."},
-  {id:'sl_screens', l:"Screens down", note:"The cutoff, not the bedtime. This is the row that makes the next one possible \u2014 deciding to sleep while still holding the phone has never once worked.\n\nTHIS CAN BE THE SAME MOMENT AS LIGHTS OUT. Thirty to sixty minutes of buffer is the standard advice, but it is aimed at people who lie awake after putting the phone down. If you set it down and drop off, there is nothing for a buffer to fix and no reason to sit through one. Phone down, light off \u2014 that is a complete version of this block, not a shortcut through it.\n\nThe mechanism usually quoted for the buffer (blue light suppressing melatonin) is the weaker half of the case for it. The stronger half is that a phone is an engagement machine: the content keeps you awake far more reliably than the wavelength does. Night Shift and dark mode address the weak half and none of the strong half. Which is also why the buffer stops mattering once the phone is genuinely down \u2014 the engagement was the problem, and you have left it.\n\nPut the phone across the room if it charges there. The journal step above is deliberately the LAST thing on the phone, so this row is the handoff.\n\nIf you ever do start lying awake, the note on Lights out has what to do with that time."},
-  {id:'plug_laptop', l:"Plug in the laptop", pin:"At the desk, not the bed \u2014 it charges where it lives.", note:"Every night, whatever the battery says. A laptop that only gets plugged in when it is low is one that dies in the middle of a class or an exam; one that charges overnight starts every day full and never needs thinking about.\n\nIt sits right after {sl_screens} because that is the moment it gets closed anyway."},
-  {id:'plug_mouse', sub:1, l:"Plug in the mouse", note:"Same trip to the desk. A wireless mouse gives almost no warning before it dies, and it always picks the worst moment."},
+  {id:'sl_screens', l:"Screens down", note:"The cutoff, not the bedtime. This is the row that makes the next one possible \u2014 deciding to sleep while still holding the phone has never once worked.\n\nTHIS CAN BE THE SAME MOMENT AS LIGHTS OUT. Thirty to sixty minutes of buffer is the standard advice, but it is aimed at people who lie awake after putting the phone down. If you set it down and drop off, there is nothing for a buffer to fix and no reason to sit through one. Phone down, light off \u2014 that is a complete version of this block, not a shortcut through it.\n\nThe mechanism usually quoted for the buffer (blue light suppressing melatonin) is the weaker half of the case for it. The stronger half is that a phone is an engagement machine: the content keeps you awake far more reliably than the wavelength does. Night Shift and dark mode address the weak half and none of the strong half. Which is also why the buffer stops mattering once the phone is genuinely down \u2014 the engagement was the problem, and you have left it.\n\nPut the phone across the room if it charges there. The journal is already done after dinner, so nothing on the phone is left to do tonight.\n\nIf you ever do start lying awake, the note on Lights out has what to do with that time."},
   {id:'sl_out', l:"Lights out", note:"A target, not a rule you can fail. The point of putting it on the board is that it becomes a decision you make once rather than one you renegotiate nightly at 1am.\n\nCONSISTENCY BEATS DURATION. A steady window \u2014 same lights-out, same wake time, weekends included \u2014 does more for how you feel than an extra hour grabbed at random. Shifting your wake time by hours on the weekend produces something close to jet lag, which is why Monday feels like it does.\n\nWAKE TIME IS THE ANCHOR, not bedtime. It is the one you can actually control, because you cannot force sleep but you can force getting up. Fix the wake time and the bedtime follows within a week or two.\n\nSEVEN TO NINE HOURS is the adult range and college students are the most under-slept group there is. If you are hitting five, adding one hour will do more for training, skin, mood and recall than anything else on this board \u2014 including the training.\n\nIF YOU ARE LYING AWAKE MORE THAN TWENTY MINUTES, get up. Do not lie there waiting for it. Time spent awake in bed teaches your brain that bed is where you are awake, and that is how a few bad nights turn into a pattern.\n\nWhat to do with that time, best first: read a physical book under dim warm light \u2014 fiction, not anything you are studying. It occupies attention enough that you stop running tomorrow\u2019s list, without waking you up the way retrieval practice does. Or do tomorrow\u2019s prep: clothes out, bag packed, bottle filled. Dull, physical, fine in low light, and it clears the undone thing that is often what you were lying there thinking about. Light stretching works too. A screen does not, and neither do flashcards.\n\nGo back when you feel sleepy, not when the clock says you should. None of this is a nightly routine \u2014 it is only what the twenty-minute rule hands you off to on the nights it fires."}
  ]}
 ];
@@ -4450,7 +4446,7 @@ const EFFECTS={
   deoSet:'adds a 3-min set timer to step {deo} that starts when you tick it',
   retinoid:'adds step {drydown} (10min dry-down) · makes {spf} mandatory · warns {shave_body}, {shave_face}, {pm_moist}',
   scented:'warns step {cologne} if cologne is on',
-  fluorideRinse:'warns steps {am_rinse} and {pm_rinse}',
+  fluorideRinse:'warns step {am_rinse}',
   noStyling:'removes step {styling}',
   noCologne:'removes step {cologne}',
   noTreatment:'removes steps {drydown}, {treatment}',
@@ -7499,24 +7495,24 @@ var DTS={edit:false};
 function dtBase(){ return {contacts:3, weigh:1, am_water:1, breakfast:15, shave_face:5, shave_body:4, bodywash:2,
   bath_fill:5, bath_pre:1, am_patdry:3, blowdry:5, styling:2, dressed:3, lunch:20, dinner:30, cleanse1:2, journal:5,
   noseear:2, brows:2, creatine:5, sh_temp:6, shampoo_rinse:0.5, cond_rinse:0.5, scrubber:0.5,
-  body_rinse:0.5, sh_face_rinse:0.5, plug_mouse:0.5, cleanse2:0.5}; }
+  body_rinse:0.5, sh_face_rinse:0.5, cleanse2:0.5}; }
 /* Late means two minutes past a target, everywhere: the chips, the shower button, Up Next. */
 var DT_LATE=2;
-/* Which block a step belongs to. Lunch and dinner are their two steps each; the night is the
+/* Which block a step belongs to. Lunch is its two steps, dinner its two plus the journal; the night is the
    whole End of day section; everything else is the morning. */
 function dtBlockOf(r){
   const id=r.dataset.n;
   if(id==='ask_mia_l'||id==='lunch') return 1;
-  if(id==='ask_mia_d'||id==='dinner') return 2;
+  if(id==='ask_mia_d'||id==='dinner'||id==='journal') return 2;
   const h=r.closest('section.phase'), t=h&&h.querySelector('.phead h2');
   if(t && /^End of day/.test(t.textContent.trim())) return 3;
   return 0;
 }
 /* OWN CLOCKS (2026.12.23-a). Asking Mia about a meal and eating it do not go together, so ticking
-   one must not start a countdown on the other. These six steps each keep their own clock: an open
+   one must not start a countdown on the other. These steps (and the journal, which has no set time after dinner) each keep their own clock: an open
    one only has a likely time (dtTypicalOf), is never late and is never nudged, and time spent on
    one does not count as falling behind on the steps after it. */
-const DT_SOLO=['ask_mia_b','breakfast','ask_mia_l','lunch','ask_mia_d','dinner'];
+const DT_SOLO=['ask_mia_b','breakfast','ask_mia_l','lunch','ask_mia_d','dinner','journal'];
 function dtSolo(id){ return DT_SOLO.indexOf(id)>-1; }
 /* The steps the plan walks: today's daily steps plus the ones set aside for today only (Not today
    rows also carry .off, so dailyRows() drops them). Steps skipped for good stay out. */
@@ -7540,7 +7536,9 @@ function dtTypical(k,def){
 /* The same for one lunch or dinner step. Until it has three days of its own, it goes by when that
    part of the day usually starts, plus the step's minutes for the meal itself. */
 function dtTypicalOf(r,k){
-  const id=r.dataset.n; return dtTypical(id, dtTypical(k)+(id.indexOf('ask_')===0?0:dtMin(r)));
+  const id=r.dataset.n;
+  if(id==='journal') return dtTypical(id, dtTypical('dinner',dtTypical(k)+dtBase().dinner)+dtMin(r));
+  return dtTypical(id, dtTypical(k)+(id.indexOf('ask_')===0?0:dtMin(r)));
 }
 /* Keep today's start of a block in step with its earliest tick: set when it starts, moved if an
    earlier tick appears, gone if every tick in it is taken back. */
@@ -7956,7 +7954,7 @@ let UPKEY=null, UPFLIP=false;
    (minutes after the day's midnight, 11pm unless changed; -1 is off) until the day ends, the open
    End of day steps go first and whatever else is still open waits behind them. The list itself
    keeps its order; only Up Next, the widgets and the clock look at things this way round. */
-const NIGHT_DEF=1380, NIGHT_KEEP=['pm_floss','pm_brush','sl_out'];
+const NIGHT_DEF=1380, NIGHT_KEEP=['pm_brush','contacts_out','sl_out'];
 function nightMin(){ const v=S.nightAt; return v==null||!isFinite(+v) ? NIGHT_DEF : +v; }
 function nightStart(){ const m=nightMin(); return m<0 ? null : dtMidnight()+m*6e4; }
 function nightOn(){ const t=nightStart(); return t!=null && Date.now()>=t; }
@@ -16212,6 +16210,12 @@ const CHANGELOG_SHOWERCSS=(()=>{ try{ const st=document.createElement('style'); 
     '@media (pointer:coarse){.bulkfold{min-height:36px}}';
   document.head.appendChild(st); }catch(e){} return 1; })();
 const CHANGELOG=[
+  {v:'2026.12.23-b', note:"A SHORTER NIGHT, IN AN ORDER YOU CAN SEE. End of day is now: Plug in laptop and mouse (one step), Brush, Contacts out (new), Moisturizer, Lip balm, Body lotion, Screens down, Lights out. Everything you need to see for comes before Contacts out, and only by-feel steps come after it. Floss and Mouthwash are off the night list; the morning ones stay. Journal moved to Through the day, right after Dinner, on its own clock so it never runs late. Short night now keeps Brush, Contacts out and Lights out.",
+    check:[
+      {t:"Open the full list and look at End of day: it should run Plug in laptop and mouse, Brush, Contacts out, Moisturizer, Lip balm, Body lotion, Screens down, Lights out, with no Floss or Mouthwash.", go:'today', at:'.step[data-n="contacts_out"]', on:'phone'},
+      {t:"Journal should sit right after Dinner under Through the day, and its button should still open Day One.", go:'today', at:'.step[data-n="journal"]', on:'phone'},
+      {t:"After 11pm, tap Short night on Up Next: Brush, Contacts out and Lights out should be what's left (this replaces the older check that says floss).", go:'home', at:'.unshort', on:'phone'}
+    ]},
   {v:'2026.12.23-a', note:"MEALS AND ASK MIA, EACH ON ITS OWN CLOCK. Ticking Ask Mia about lunch used to start a 20-minute countdown on Lunch, so lunch read late whenever the two did not go together. Now breakfast, lunch, dinner and the three Ask Mia steps are all separate: ticking one never makes the next one late. Each shows a likely time instead of a deadline, lunch and dinner learn their own usual time over a few days, and a long breakfast no longer puts you behind on the shower. Because they cannot be late, these six do not send overdue nudges or appear in the pace report.",
     check:[
       {t:"Tick Ask Mia about lunch (or dinner) on its own. Up Next should move to the meal and say On its own clock, usually around a time, with no countdown, and it should never turn late.", go:'home', at:'#upnext', on:'phone'},
